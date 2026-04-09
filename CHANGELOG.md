@@ -10,6 +10,9 @@ The release workflow uses the section matching the current `Version` in `iFate.c
 - Hardened Rotation Solver Reborn handoff so live combat evidence can arm the backend even when static FATE classification is imperfect.
 - Added explicit Rotation Solver defer logging for sync, dialog, NPC-interaction, and out-of-bounds wait states.
 
+## [0.2.2-beta] - 2026-04-09
+- Bump version to 0.2.2-beta
+
 ## [0.1.11] - 2026-04-06
 - Added a self-installer that detects XIVLauncher or Dalamud configuration automatically, installs `iFate` as a dev plugin, and updates `dalamudConfig.json` safely.
 - Added a Windows setup bootstrapper built with Inno Setup around the raw self-installer.
