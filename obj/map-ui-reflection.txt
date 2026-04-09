@@ -1,0 +1,865 @@
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkImageNode* MapFrameImage
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkImageNode* BaseMapImage
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkImageNode* DiscoveryPartsImage
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkImageNode* PlayerCone
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentNode* MarkerTemplate5
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentNode* MarkerTemplate6
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentNode* MarkerTemplate4
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentNode* MarkerTemplate3
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentNode* MarkerTemplate2
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentNode* MarkerTemplate8
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkResourceRendererManager ResourceRendererManager
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+DiscoveryRenderer m_DiscoveryRenderer
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkRenderTexture DiscoveryRenderTexture
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture* DiscoveryPartsTexture
+  FIELD System.Single MapScale
+  FIELD System.Single MapOffsetX
+  FIELD System.Single MapOffsetY
+  FIELD System.Single MapWidth
+  FIELD System.Single MapHeight
+  FIELD System.UInt32 NumMarkersType0
+  FIELD System.UInt32 NumMarkersType1
+  FIELD System.UInt32 NumMarkersType2
+  FIELD System.UInt32 NumMarkersType3
+  FIELD System.UInt32 NumMarkersType4
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.MapMarkerNodeContainer* MarkerNodeContainerMemoryType0
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.MapMarkerNodeContainer* MarkerNodeContainerMemoryType1
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.MapMarkerNodeContainer* MarkerNodeContainerMemoryType2
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.MapMarkerNodeContainer* MarkerNodeContainerMemoryType3
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.MapMarkerNodeContainer* MarkerNodeContainerMemoryType4
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkGrid Grid
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentBase AtkComponentBase
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkUldManager UldManager
+  FIELD System.UInt32 ComponentFlags
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkResNode* AtkResNode
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentNode* OwnerNode
+  FIELD System.Int32 SoundEffectId
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkCursorNavigationInfo CursorNavigationInfo
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+AtkComponentMapVirtualTable* VirtualTable
+  FIELD System.Int32 StructSize
+  METHOD Void Ctor()
+  METHOD Void SetMapScale(Single scale)
+  METHOD Void SetMapOffset(Single x, Single y)
+  METHOD Void SetMapSize(Single width, Single height)
+  METHOD ComponentType GetComponentType()
+  METHOD AtkResNode* GetNodeById(UInt32 id)
+  METHOD AtkComponentBase* GetComponentById(UInt32 id)
+  METHOD AtkImageNode* GetImageNodeById(UInt32 id)
+  METHOD AtkTextNode* GetTextNodeById(UInt32 id)
+  METHOD AtkComponentListItemRenderer* GetComponentItemRendererById(UInt32 id)
+  METHOD AtkUldAsset* GetUldAssetByImageNodeId(UInt32 id)
+  METHOD Boolean IsOwnerNodeAncestorOf(AtkResNode* node)
+  METHOD Void CopyCursorNavigationInfoFrom(AtkComponentBase* component)
+  METHOD Void SetCursorNavigationInfo(AtkCursorNavigationInfo* cursorNavigationInfo, AtkCursorNavigationStopFlag stopFlags)
+  METHOD Void ClearCursorNavigationInfo(Boolean clearStopFlags)
+  METHOD Void SetCursorNavigationIndex(AtkCursorNavigationDirection direction, Byte index)
+  METHOD AtkCursorNavigationStopFlag GetCursorNavigationStopFlags()
+  METHOD Void SetAtkResNodeById(UInt32 id)
+  METHOD AtkEventListener* Dtor(Byte freeFlags)
+  METHOD Void ReceiveGlobalEvent(AtkEventType eventType, Int32 eventParam, AtkEvent* atkEvent, AtkEventData* atkEventData)
+  METHOD Void ReceiveEvent(AtkEventType eventType, Int32 eventParam, AtkEvent* atkEvent, AtkEventData* atkEventData)
+  METHOD Void Initialize()
+  METHOD Void Deinitialize()
+  METHOD Void Update(Single delta)
+  METHOD Void Draw()
+  METHOD Void Setup()
+  METHOD Void SetEnabledState(Boolean enabled)
+  METHOD Void PlaySoundEffect()
+  METHOD AtkResNode* GetAtkResNode()
+  METHOD AtkResNode* GetFocusNode()
+  METHOD Void InitializeFromComponentData(Void* data)
+  METHOD AtkResNode* GetResNodeById(UInt32 id)
+  METHOD AtkNineGridNode* GetNineGridNodeById(UInt32 id)
+  METHOD AtkCounterNode* GetCounterNodeById(UInt32 id)
+  METHOD AtkCollisionNode* GetCollisionNodeById(UInt32 id)
+  METHOD AtkClippingMaskNode* GetClippingMaskNodeById(UInt32 id)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Addresses
+  FIELD InteropGenerator.Runtime.Address Ctor
+  FIELD InteropGenerator.Runtime.Address SetMapScale
+  FIELD InteropGenerator.Runtime.Address SetMapOffset
+  FIELD InteropGenerator.Runtime.Address SetMapSize
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+AtkComponentMapVirtualTable
+  FIELD  Dtor
+  FIELD  ReceiveGlobalEvent
+  FIELD  ReceiveEvent
+  FIELD  Initialize
+  FIELD  Deinitialize
+  FIELD  Update
+  FIELD  Draw
+  FIELD  Setup
+  FIELD  SetEnabledState
+  FIELD  PlaySoundEffect
+  FIELD  GetAtkResNode
+  FIELD  GetFocusNode
+  FIELD  InitializeFromComponentData
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates+Ctor
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkComponentMap* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkComponentMap* thisPtr, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates+Deinitialize
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkComponentMap* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkComponentMap* thisPtr, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates+Draw
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkComponentMap* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkComponentMap* thisPtr, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates+Dtor
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD AtkEventListener* Invoke(AtkComponentMap* thisPtr, Byte freeFlags)
+  METHOD IAsyncResult BeginInvoke(AtkComponentMap* thisPtr, Byte freeFlags, AsyncCallback callback, Object object)
+  METHOD AtkEventListener* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates+GetAtkResNode
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD AtkResNode* Invoke(AtkComponentMap* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkComponentMap* thisPtr, AsyncCallback callback, Object object)
+  METHOD AtkResNode* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates+GetFocusNode
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD AtkResNode* Invoke(AtkComponentMap* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkComponentMap* thisPtr, AsyncCallback callback, Object object)
+  METHOD AtkResNode* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates+Initialize
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkComponentMap* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkComponentMap* thisPtr, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates+InitializeFromComponentData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkComponentMap* thisPtr, Void* data)
+  METHOD IAsyncResult BeginInvoke(AtkComponentMap* thisPtr, Void* data, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates+PlaySoundEffect
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkComponentMap* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkComponentMap* thisPtr, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates+ReceiveEvent
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkComponentMap* thisPtr, AtkEventType eventType, Int32 eventParam, AtkEvent* atkEvent, AtkEventData* atkEventData)
+  METHOD IAsyncResult BeginInvoke(AtkComponentMap* thisPtr, AtkEventType eventType, Int32 eventParam, AtkEvent* atkEvent, AtkEventData* atkEventData, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates+ReceiveGlobalEvent
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkComponentMap* thisPtr, AtkEventType eventType, Int32 eventParam, AtkEvent* atkEvent, AtkEventData* atkEventData)
+  METHOD IAsyncResult BeginInvoke(AtkComponentMap* thisPtr, AtkEventType eventType, Int32 eventParam, AtkEvent* atkEvent, AtkEventData* atkEventData, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates+SetEnabledState
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkComponentMap* thisPtr, Boolean enabled)
+  METHOD IAsyncResult BeginInvoke(AtkComponentMap* thisPtr, Boolean enabled, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates+SetMapOffset
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkComponentMap* thisPtr, Single x, Single y)
+  METHOD IAsyncResult BeginInvoke(AtkComponentMap* thisPtr, Single x, Single y, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates+SetMapScale
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkComponentMap* thisPtr, Single scale)
+  METHOD IAsyncResult BeginInvoke(AtkComponentMap* thisPtr, Single scale, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates+SetMapSize
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkComponentMap* thisPtr, Single width, Single height)
+  METHOD IAsyncResult BeginInvoke(AtkComponentMap* thisPtr, Single width, Single height, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates+Setup
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkComponentMap* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkComponentMap* thisPtr, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+Delegates+Update
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkComponentMap* thisPtr, Single delta)
+  METHOD IAsyncResult BeginInvoke(AtkComponentMap* thisPtr, Single delta, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+DiscoveryRenderer
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap* ComponentMap
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentMap+MemberFunctionPointers
+  PROP  Ctor
+  PROP  SetMapScale
+  PROP  SetMapOffset
+  PROP  SetMapSize
+  METHOD  get_Ctor()
+  METHOD  get_SetMapScale()
+  METHOD  get_SetMapOffset()
+  METHOD  get_SetMapSize()
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkImageNode
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkUldPartsList* PartsList
+  FIELD System.UInt16 PartId
+  FIELD System.Byte WrapMode
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.ImageNodeFlags Flags
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkImageNode+AtkImageNodeVirtualTable* VirtualTable
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkResNode AtkResNode
+  FIELD System.UInt32 NodeId
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkTimeline* Timeline
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkEventManager AtkEventManager
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkResNode* ParentNode
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkResNode* PrevSiblingNode
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkResNode* NextSiblingNode
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkResNode* ChildNode
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.NodeType Type
+  FIELD System.UInt16 ChildCount
+  FIELD System.Single X
+  FIELD System.Single Y
+  FIELD System.Single ScaleX
+  FIELD System.Single ScaleY
+  FIELD System.Single Rotation
+  FIELD FFXIVClientStructs.FFXIV.Common.Math.Matrix2x2 Transform
+  FIELD System.Single ScreenX
+  FIELD System.Single ScreenY
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.ByteColor Color
+  FIELD System.Single Depth
+  FIELD System.Single Depth_2
+  FIELD System.Int16 AddRed
+  FIELD System.Int16 AddGreen
+  FIELD System.Int16 AddBlue
+  FIELD System.Int16 AddRed_2
+  FIELD System.Int16 AddGreen_2
+  FIELD System.Int16 AddBlue_2
+  FIELD System.Byte MultiplyRed
+  FIELD System.Byte MultiplyGreen
+  FIELD System.Byte MultiplyBlue
+  FIELD System.Byte MultiplyRed_2
+  FIELD System.Byte MultiplyGreen_2
+  FIELD System.Byte MultiplyBlue_2
+  FIELD System.Byte Alpha_2
+  FIELD System.UInt16 Width
+  FIELD System.UInt16 Height
+  FIELD System.Single OriginX
+  FIELD System.Single OriginY
+  FIELD System.UInt16 Priority
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.NodeFlags NodeFlags
+  FIELD System.UInt32 DrawFlags
+  FIELD System.Int32 StructSize
+  PROP FFXIVClientStructs.FFXIV.Component.GUI.AtkImageNode+AtkImageNodeVirtualTable* StaticVirtualTablePointer
+  PROP System.Boolean IsDirty
+  PROP System.Boolean IsStoppingRapidCursorNavigationUp
+  PROP System.Boolean IsStoppingRapidCursorNavigationDown
+  PROP System.Boolean IsStoppingRapidCursorNavigationLeft
+  PROP System.Boolean IsStoppingRapidCursorNavigationRight
+  PROP System.Boolean IsClickableCursorOnHover
+  PROP System.Boolean IsTextInputCursorOnHover
+  PROP System.Boolean IsEllipticalCollision
+  PROP System.Byte ClipCount
+  METHOD Void Ctor()
+  METHOD Void LoadTexture(CStringPointer texturePath, Int32 scale)
+  METHOD Void LoadIconTexture(UInt32 iconId, Int32 language)
+  METHOD Void UnloadTexture()
+  METHOD AtkImageNodeVirtualTable* get_StaticVirtualTablePointer()
+  METHOD Void LoadTexture(String texturePath, Int32 scale)
+  METHOD Void LoadTexture(ReadOnlySpan`1 texturePath, Int32 scale)
+  METHOD NodeType GetNodeType()
+  METHOD UInt32 GetBaseNodeId()
+  METHOD Boolean IsDuplicatedNode()
+  METHOD AtkImageNode* GetAsAtkImageNode()
+  METHOD AtkTextNode* GetAsAtkTextNode()
+  METHOD AtkNineGridNode* GetAsAtkNineGridNode()
+  METHOD AtkCounterNode* GetAsAtkCounterNode()
+  METHOD AtkCollisionNode* GetAsAtkCollisionNode()
+  METHOD AtkClippingMaskNode* GetAsAtkClippingMaskNode()
+  METHOD AtkComponentNode* GetAsAtkComponentNode()
+  METHOD AtkComponentBase* GetComponent()
+  METHOD AtkComponentButton* GetAsAtkComponentButton()
+  METHOD AtkComponentWindow* GetAsAtkComponentWindow()
+  METHOD AtkComponentCheckBox* GetAsAtkComponentCheckBox()
+  METHOD AtkComponentRadioButton* GetAsAtkComponentRadioButton()
+  METHOD AtkComponentGaugeBar* GetAsAtkComponentGaugeBar()
+  METHOD AtkComponentSlider* GetAsAtkComponentSlider()
+  METHOD AtkComponentTextInput* GetAsAtkComponentTextInput()
+  METHOD AtkComponentNumericInput* GetAsAtkComponentNumericInput()
+  METHOD AtkComponentList* GetAsAtkComponentList()
+  METHOD AtkComponentDropDownList* GetAsAtkComponentDropdownList()
+  METHOD AtkComponentTab* GetAsAtkComponentTab()
+  METHOD AtkComponentTreeList* GetAsAtkComponentTreeList()
+  METHOD AtkComponentScrollBar* GetAsAtkComponentScrollBar()
+  METHOD AtkComponentListItemRenderer* GetAsAtkComponentListItemRenderer()
+  METHOD AtkComponentIcon* GetAsAtkComponentIcon()
+  METHOD AtkComponentIconText* GetAsAtkComponentIconText()
+  METHOD AtkComponentDragDrop* GetAsAtkComponentDragDrop()
+  METHOD AtkComponentGuildLeveCard* GetAsAtkComponentGuildLeveCard()
+  METHOD AtkComponentTextNineGrid* GetAsAtkComponentTextNineGrid()
+  METHOD AtkComponentJournalCanvas* GetAsAtkComponentJournalCanvas()
+  METHOD AtkComponentMultipurpose* GetAsAtkComponentMultipurpose()
+  METHOD AtkComponentMap* GetAsAtkComponentMap()
+  METHOD AtkComponentPreview* GetAsAtkComponentPreview()
+  METHOD AtkComponentHoldButton* GetAsAtkComponentHoldButton()
+  METHOD AtkComponentPortrait* GetAsAtkComponentPortrait()
+  METHOD Boolean CheckCollisionAtCoords(Int16 x, Int16 y, Boolean inclusive)
+  METHOD Void AddEvent(AtkEventType eventType, UInt32 eventParam, AtkEventListener* listener, AtkResNode* nodeParam, Boolean isGlobalEvent)
+  METHOD Void RemoveEvent(AtkEventType eventType, UInt32 eventParam, AtkEventListener* listener, Boolean isGlobalEvent)
+  METHOD Void RemoveAllEventsFromListener(AtkEventListener* listener)
+  METHOD Void ClearEvents()
+  METHOD Boolean DispatchEvent(Event* evt)
+  METHOD Boolean IsEventRegistered(AtkEventType eventType)
+  METHOD UInt32 GetEventParam(AtkEventType eventType)
+  METHOD Void GetBounds(Bounds* outBounds)
+  METHOD Void GetPositionFloat(Single* outX, Single* outY)
+  METHOD Void SetPositionFloat(Single X, Single Y)
+  METHOD Void GetPositionShort(Int16* outX, Int16* outY)
+  METHOD Void SetPositionShort(Int16 X, Int16 Y)
+  METHOD Void GetScale(Single* outX, Single* outY)
+  METHOD Single GetScaleX()
+  METHOD Single GetScaleY()
+  METHOD Void SetScale(Single X, Single Y)
+  METHOD Void SetScaleX(Single x)
+  METHOD Void SetScaleY(Single y)
+  METHOD Single GetXFloat()
+  METHOD Single GetYFloat()
+  METHOD Int16 GetXShort()
+  METHOD Int16 GetYShort()
+  METHOD Void SetXFloat(Single x)
+  METHOD Void SetYFloat(Single y)
+  METHOD Void SetXShort(Int16 x)
+  METHOD Void SetYShort(Int16 y)
+  METHOD UInt16 GetWidth()
+  METHOD UInt16 GetHeight()
+  METHOD Void SetWidth(UInt16 width)
+  METHOD Void SetHeight(UInt16 height)
+  METHOD Single GetRotation()
+  METHOD Void SetRotation(Single rotation)
+  METHOD Single GetRotationDegrees()
+  METHOD Void SetRotationDegrees(Single rotation)
+  METHOD Void SetAlpha(Byte alpha)
+  METHOD UInt16 GetPriority()
+  METHOD Void SetPriority(UInt16 priority)
+  METHOD Boolean IsVisible()
+  METHOD Void ToggleVisibility(Boolean enable)
+  METHOD Void SetUseDepthBasedPriority(Boolean enable)
+  METHOD Void SetOrigin(Single originX, Single originY)
+  METHOD UInt16 GetTimelineLabel()
+  METHOD Void EnableTimeline()
+  METHOD Void DisableTimeline()
+  METHOD Boolean IsAnimated()
+  METHOD Void Destroy(Boolean free)
+  METHOD Void UpdateFromTimeline()
+  METHOD Boolean get_IsDirty()
+  METHOD Void set_IsDirty(Boolean value)
+  METHOD Boolean get_IsStoppingRapidCursorNavigationUp()
+  METHOD Void set_IsStoppingRapidCursorNavigationUp(Boolean value)
+  METHOD Boolean get_IsStoppingRapidCursorNavigationDown()
+  METHOD Void set_IsStoppingRapidCursorNavigationDown(Boolean value)
+  METHOD Boolean get_IsStoppingRapidCursorNavigationLeft()
+  METHOD Void set_IsStoppingRapidCursorNavigationLeft(Boolean value)
+  METHOD Boolean get_IsStoppingRapidCursorNavigationRight()
+  METHOD Void set_IsStoppingRapidCursorNavigationRight(Boolean value)
+  METHOD Boolean get_IsClickableCursorOnHover()
+  METHOD Void set_IsClickableCursorOnHover(Boolean value)
+  METHOD Boolean get_IsTextInputCursorOnHover()
+  METHOD Void set_IsTextInputCursorOnHover(Boolean value)
+  METHOD Boolean get_IsEllipticalCollision()
+  METHOD Void set_IsEllipticalCollision(Boolean value)
+  METHOD Byte get_ClipCount()
+  METHOD Void set_ClipCount(Byte value)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkImageNode+Addresses
+  FIELD InteropGenerator.Runtime.Address LoadTexture
+  FIELD InteropGenerator.Runtime.Address LoadIconTexture
+  FIELD InteropGenerator.Runtime.Address UnloadTexture
+  FIELD InteropGenerator.Runtime.Address StaticVirtualTable
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkImageNode+AtkImageNodeVirtualTable
+  FIELD  Destroy
+  FIELD  UpdateFromTimeline
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkImageNode+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkImageNode+Delegates+Destroy
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkImageNode* thisPtr, Boolean free)
+  METHOD IAsyncResult BeginInvoke(AtkImageNode* thisPtr, Boolean free, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkImageNode+Delegates+LoadIconTexture
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkImageNode* thisPtr, UInt32 iconId, Int32 language)
+  METHOD IAsyncResult BeginInvoke(AtkImageNode* thisPtr, UInt32 iconId, Int32 language, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkImageNode+Delegates+LoadTexture
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkImageNode* thisPtr, CStringPointer texturePath, Int32 scale)
+  METHOD IAsyncResult BeginInvoke(AtkImageNode* thisPtr, CStringPointer texturePath, Int32 scale, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkImageNode+Delegates+UnloadTexture
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkImageNode* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkImageNode* thisPtr, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkImageNode+Delegates+UpdateFromTimeline
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkImageNode* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkImageNode* thisPtr, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkImageNode+MemberFunctionPointers
+  PROP  LoadTexture
+  PROP  LoadIconTexture
+  PROP  UnloadTexture
+  METHOD  get_LoadTexture()
+  METHOD  get_LoadIconTexture()
+  METHOD  get_UnloadTexture()
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkResNode+Delegates+GetAsAtkComponentMap
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD AtkComponentMap* Invoke(AtkResNode* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkResNode* thisPtr, AsyncCallback callback, Object object)
+  METHOD AtkComponentMap* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkResNode+Delegates+GetAsAtkImageNode
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD AtkImageNode* Invoke(AtkResNode* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkResNode* thisPtr, AsyncCallback callback, Object object)
+  METHOD AtkImageNode* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResource* Resource
+  FIELD System.Void* Crest
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture* KernelTexture
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.TextureType TextureType
+  FIELD System.Boolean CachedIsTextureReady
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+AtkTextureVirtualTable* VirtualTable
+  FIELD System.Int32 StructSize
+  METHOD Void Ctor()
+  METHOD Int32 LoadIconTexture(UInt32 iconId, IconSubFolder iconSubFolder)
+  METHOD Int32 LoadTexture(CStringPointer path, Int32 scale)
+  METHOD UInt32 GetTextureWidth()
+  METHOD UInt32 GetTextureHeight()
+  METHOD Int32 ReleaseTexture()
+  METHOD Int32 GetLoadState()
+  METHOD Boolean IsTextureReady()
+  METHOD Texture* GetKernelTexture()
+  METHOD Int32 GetIconPath(Byte* buffer, UInt32 iconId, Int32 textureScale, IconSubFolder iconSubFolder)
+  METHOD Void Destroy(Boolean free)
+  METHOD Int32 LoadTextureWithDefaultVersion(CStringPointer path)
+  METHOD Int32 LoadTexture(String path, Int32 scale)
+  METHOD Int32 LoadTexture(ReadOnlySpan`1 path, Int32 scale)
+  METHOD Int32 LoadTextureWithDefaultVersion(String path)
+  METHOD Int32 LoadTextureWithDefaultVersion(ReadOnlySpan`1 path)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Addresses
+  FIELD InteropGenerator.Runtime.Address Ctor
+  FIELD InteropGenerator.Runtime.Address LoadIconTexture
+  FIELD InteropGenerator.Runtime.Address LoadTexture
+  FIELD InteropGenerator.Runtime.Address GetTextureWidth
+  FIELD InteropGenerator.Runtime.Address GetTextureHeight
+  FIELD InteropGenerator.Runtime.Address ReleaseTexture
+  FIELD InteropGenerator.Runtime.Address GetLoadState
+  FIELD InteropGenerator.Runtime.Address IsTextureReady
+  FIELD InteropGenerator.Runtime.Address GetKernelTexture
+  FIELD InteropGenerator.Runtime.Address GetIconPath
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+AtkTextureVirtualTable
+  FIELD  Destroy
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+Ctor
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkTexture* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+Destroy
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkTexture* thisPtr, Boolean free)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, Boolean free, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+GetIconPath
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Int32 Invoke(Byte* buffer, UInt32 iconId, Int32 textureScale, IconSubFolder iconSubFolder)
+  METHOD IAsyncResult BeginInvoke(Byte* buffer, UInt32 iconId, Int32 textureScale, IconSubFolder iconSubFolder, AsyncCallback callback, Object object)
+  METHOD Int32 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+GetKernelTexture
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Texture* Invoke(AtkTexture* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, AsyncCallback callback, Object object)
+  METHOD Texture* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+GetLoadState
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Int32 Invoke(AtkTexture* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, AsyncCallback callback, Object object)
+  METHOD Int32 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+GetTextureHeight
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD UInt32 Invoke(AtkTexture* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, AsyncCallback callback, Object object)
+  METHOD UInt32 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+GetTextureWidth
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD UInt32 Invoke(AtkTexture* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, AsyncCallback callback, Object object)
+  METHOD UInt32 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+IsTextureReady
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AtkTexture* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+LoadIconTexture
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Int32 Invoke(AtkTexture* thisPtr, UInt32 iconId, IconSubFolder iconSubFolder)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, UInt32 iconId, IconSubFolder iconSubFolder, AsyncCallback callback, Object object)
+  METHOD Int32 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+LoadTexture
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Int32 Invoke(AtkTexture* thisPtr, CStringPointer path, Int32 scale)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, CStringPointer path, Int32 scale, AsyncCallback callback, Object object)
+  METHOD Int32 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+ReleaseTexture
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Int32 Invoke(AtkTexture* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, AsyncCallback callback, Object object)
+  METHOD Int32 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+MemberFunctionPointers
+  PROP  Ctor
+  PROP  LoadIconTexture
+  PROP  LoadTexture
+  PROP  GetTextureWidth
+  PROP  GetTextureHeight
+  PROP  ReleaseTexture
+  PROP  GetLoadState
+  PROP  IsTextureReady
+  PROP  GetKernelTexture
+  PROP  GetIconPath
+  METHOD  get_Ctor()
+  METHOD  get_LoadIconTexture()
+  METHOD  get_LoadTexture()
+  METHOD  get_GetTextureWidth()
+  METHOD  get_GetTextureHeight()
+  METHOD  get_ReleaseTexture()
+  METHOD  get_GetLoadState()
+  METHOD  get_IsTextureReady()
+  METHOD  get_GetKernelTexture()
+  METHOD  get_GetIconPath()
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResource
+  FIELD System.UInt32 TexPathHash
+  FIELD System.UInt32 IconId
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.TextureResourceHandle* TexFileResourceHandle
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture* KernelTextureObject
+  FIELD System.UInt16 Count
+  FIELD System.Byte Version
+  FIELD System.Byte ShareCount
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResourceManager
+  FIELD FFXIVClientStructs.STD.StdLinkedList`1[[FFXIVClientStructs.Interop.Pointer`1[[FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResource, FFXIVClientStructs, Version=0.0.7664.0, Culture=neutral, PublicKeyToken=null]], FFXIVClientStructs, Version=0.0.7664.0, Culture=neutral, PublicKeyToken=null]] LoadedTextures
+  FIELD System.Int32 DefaultTextureScale
+  FIELD FFXIVClientStructs.FFXIV.Component.Exd.ExdModule* ExdModule
+  FIELD System.Int32 IconLanguageSheetId
+  FIELD System.Int32 IconLanguage
+  FIELD FFXIVClientStructs.Interop.Generated.FixedSizeArray4`1[[FFXIVClientStructs.STD.StdPair`2[[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]], FFXIVClientStructs, Version=0.0.7664.0, Culture=neutral, PublicKeyToken=null]] _localizedIconRange
+  FIELD System.UInt32 LocalizedIconRangeCount
+  FIELD System.Int32 StructSize
+  PROP System.Span`1[[FFXIVClientStructs.STD.StdPair`2[[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]], FFXIVClientStructs, Version=0.0.7664.0, Culture=neutral, PublicKeyToken=null]] LocalizedIconRange
+  METHOD Int32 UnloadTexture(TextureResourceHandle* textureHandle)
+  METHOD AtkTextureResource* LoadIconTexture(Int32 iconId, IconSubFolder folder)
+  METHOD AtkTextureResource* LoadTexture(CStringPointer path, Int32 textureScale)
+  METHOD AtkTextureResource* LoadTexture(String path, Int32 textureScale)
+  METHOD AtkTextureResource* LoadTexture(ReadOnlySpan`1 path, Int32 textureScale)
+  METHOD Span`1 get_LocalizedIconRange()
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResourceManager+Addresses
+  FIELD InteropGenerator.Runtime.Address UnloadTexture
+  FIELD InteropGenerator.Runtime.Address LoadIconTexture
+  FIELD InteropGenerator.Runtime.Address LoadTexture
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResourceManager+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResourceManager+Delegates+LoadIconTexture
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD AtkTextureResource* Invoke(AtkTextureResourceManager* thisPtr, Int32 iconId, IconSubFolder folder)
+  METHOD IAsyncResult BeginInvoke(AtkTextureResourceManager* thisPtr, Int32 iconId, IconSubFolder folder, AsyncCallback callback, Object object)
+  METHOD AtkTextureResource* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResourceManager+Delegates+LoadTexture
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD AtkTextureResource* Invoke(AtkTextureResourceManager* thisPtr, CStringPointer path, Int32 textureScale)
+  METHOD IAsyncResult BeginInvoke(AtkTextureResourceManager* thisPtr, CStringPointer path, Int32 textureScale, AsyncCallback callback, Object object)
+  METHOD AtkTextureResource* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResourceManager+Delegates+UnloadTexture
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Int32 Invoke(AtkTextureResourceManager* thisPtr, TextureResourceHandle* textureHandle)
+  METHOD IAsyncResult BeginInvoke(AtkTextureResourceManager* thisPtr, TextureResourceHandle* textureHandle, AsyncCallback callback, Object object)
+  METHOD Int32 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResourceManager+MemberFunctionPointers
+  PROP  UnloadTexture
+  PROP  LoadIconTexture
+  PROP  LoadTexture
+  METHOD  get_UnloadTexture()
+  METHOD  get_LoadIconTexture()
+  METHOD  get_LoadTexture()
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.MapMarkerNodeContainer
+  FIELD System.Byte Unk80
+

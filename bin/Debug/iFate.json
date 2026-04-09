@@ -1,0 +1,25 @@
+{
+  "Author": "Shi",
+  "Name": "iFate",
+  "InternalName": "iFate",
+  "AssemblyVersion": "0.0.0.0",
+  "Description": "A modern Dalamud FATE companion focused on discovery, routing, and zone awareness.",
+  "ApplicableVersion": "any",
+  "RepoUrl": "https://example.com/replace-with-your-repo",
+  "Tags": [
+    "fate",
+    "tracker",
+    "ui",
+    "open-world"
+  ],
+  "CategoryTags": [
+    "ui"
+  ],
+  "DalamudApiLevel": 14,
+  "LoadRequiredState": 0,
+  "LoadSync": false,
+  "CanUnloadAsync": false,
+  "LoadPriority": 0,
+  "Punchline": "Track FATE activity with a cleaner in-game workflow.",
+  "AcceptsFeedback": true
+}

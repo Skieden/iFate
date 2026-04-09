@@ -1,0 +1,396 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using iFate.Services;
+
+namespace iFate.Windows;
+
+public sealed partial class MainWindow
+{
+    private readonly RuntimeDiagnostics diagnostics;
+    private bool showInformationalDiagnostics;
+    private bool autoScrollDiagnostics = true;
+    private bool showManualActivityEntries = true;
+    private bool showAutomatedActivityEntries = true;
+    private bool showSystemActivityEntries = true;
+    private bool autoScrollActivityJournal = true;
+
+    private void ProcessRealtimeDiagnostics()
+    {
+        if (!string.IsNullOrEmpty(this.toastMessage) && DateTime.UtcNow <= this.toastExpirationUtc)
+        {
+            return;
+        }
+
+        if (!this.diagnostics.TryDequeueToast(out var entry) || entry is null)
+        {
+            return;
+        }
+
+        var durationMs = entry.Severity == RuntimeDiagnosticSeverity.Error ? 6500 : 4500;
+        var sourcePrefix = string.IsNullOrWhiteSpace(entry.Source) ? string.Empty : $"{entry.Source}: ";
+        this.ShowToast($"{GetDiagnosticSeverityLabel(entry.Severity)}: {sourcePrefix}{entry.Message}", durationMs, GetDiagnosticSeverityColor(entry.Severity));
+    }
+
+    private void DrawDiagnosticsTab()
+    {
+        var summary = this.diagnostics.GetSummary();
+        var entries = this.diagnostics.GetSnapshot();
+
+        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Realtime diagnostics");
+        ImGui.TextWrapped("Warnings, errors, swallowed UI exceptions, operational failures, and profiled slow runtime scopes are captured here in-session as they happen.");
+
+        var summaryColor = summary.ErrorCount > 0
+            ? GetDiagnosticSeverityColor(RuntimeDiagnosticSeverity.Error)
+            : summary.WarningCount > 0
+                ? GetDiagnosticSeverityColor(RuntimeDiagnosticSeverity.Warning)
+                : new Vector4(0.44f, 0.86f, 0.58f, 1f);
+        var summaryText = summary.TotalCount == 0
+            ? "No diagnostics captured in this session."
+            : $"Errors {summary.ErrorCount}  |  Warnings {summary.WarningCount}  |  Info {summary.InfoCount}";
+        ImGui.TextColored(summaryColor, summaryText);
+
+        if (summary.LatestEntry is not null)
+        {
+            ImGui.TextColored(
+                new Vector4(0.68f, 0.68f, 0.74f, 1f),
+                $"Latest: {summary.LatestEntry.LastSeenUtc.ToLocalTime():HH:mm:ss}  |  {TruncateText($"{summary.LatestEntry.Source}: {summary.LatestEntry.Message}", 120)}");
+        }
+
+        // Recent movement recovery metrics (from activity journal)
+        try
+        {
+            var recentWindow = TimeSpan.FromMinutes(30);
+            var cutoff = DateTime.UtcNow - recentWindow;
+            var activity = this.activityJournal.GetSnapshot();
+            var recentAttempts = activity.Count(e => string.Equals(e.Action, "MovementRecoveryAttempt", StringComparison.Ordinal));
+            var recentSucceeded = activity.Count(e => string.Equals(e.Action, "MovementRecoverySucceeded", StringComparison.Ordinal));
+            if (recentAttempts > 0 || recentSucceeded > 0)
+            {
+                ImGui.Spacing();
+                ImGui.TextColored(new Vector4(0.95f, 0.78f, 0.34f, 1f), $"Recent movement recoveries (30m): Attempts {recentAttempts}  |  Successes {recentSucceeded}");
+            }
+        }
+        catch { }
+
+        if (ImGui.Button("Clear feed"))
+        {
+            this.diagnostics.Clear();
+            this.toastMessage = null;
+        }
+
+        ImGui.SameLine();
+        var hasLatestEntry = summary.LatestEntry is not null;
+        ImGui.BeginDisabled(!hasLatestEntry);
+        if (ImGui.Button("Copy latest") && summary.LatestEntry is not null)
+        {
+            ImGui.SetClipboardText(this.BuildDiagnosticClipboardText(summary.LatestEntry));
+        }
+
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.Checkbox("Show info entries", ref this.showInformationalDiagnostics);
+        ImGui.SameLine();
+        ImGui.Checkbox("Auto-scroll", ref this.autoScrollDiagnostics);
+
+        ImGui.Spacing();
+        this.DrawRuntimeFunctionProfiler();
+        ImGui.Spacing();
+        if (!this.BeginCollapsiblePanel("iFateDiagnosticsFeed", "Diagnostics feed", new Vector2(0f, 0f)))
+        {
+            return;
+        }
+
+        var renderedAny = false;
+        foreach (var entry in entries)
+        {
+            if (!this.showInformationalDiagnostics && entry.Severity == RuntimeDiagnosticSeverity.Info)
+            {
+                continue;
+            }
+
+            renderedAny = true;
+            this.DrawDiagnosticEntry(entry);
+        }
+
+        if (!renderedAny)
+        {
+            ImGui.TextWrapped("No diagnostics match the current filters yet.");
+        }
+        else if (this.autoScrollDiagnostics)
+        {
+            ImGui.SetScrollHereY(1f);
+        }
+
+        EndCollapsiblePanel();
+
+        ImGui.Spacing();
+        this.DrawActivityJournalPanel();
+    }
+
+    private void DrawActivityJournalPanel()
+    {
+        var summary = this.activityJournal.GetSummary();
+        var entries = this.activityJournal.GetSnapshot();
+
+        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Activity journal");
+        ImGui.TextWrapped("Manual interventions, automation stage changes, route/status updates, mapped-completion work, and mirrored trace/diagnostic details are recorded here and appended to the session journal file. Entries older than 12 hours are filtered out and pruned automatically.");
+
+        var summaryColor = summary.ManualCount > 0
+            ? GetActivityOriginColor(ActivityJournalOrigin.Manual)
+            : summary.AutomatedCount > 0
+                ? GetActivityOriginColor(ActivityJournalOrigin.Automated)
+                : new Vector4(0.44f, 0.86f, 0.58f, 1f);
+        var summaryText = summary.TotalCount == 0
+            ? "No activity entries captured in this session yet."
+            : $"Manual {summary.ManualCount}  |  Automated {summary.AutomatedCount}  |  System {summary.SystemCount}";
+        ImGui.TextColored(summaryColor, summaryText);
+
+        if (summary.LatestEntry is not null)
+        {
+            ImGui.TextColored(
+                new Vector4(0.68f, 0.68f, 0.74f, 1f),
+                $"Latest: {summary.LatestEntry.TimestampUtc.ToLocalTime():HH:mm:ss}  |  {TruncateText($"{summary.LatestEntry.Area}: {summary.LatestEntry.Action}", 120)}");
+        }
+
+        if (ImGui.Button("Clear session journal"))
+        {
+            this.activityJournal.ClearSession();
+        }
+
+        ImGui.SameLine();
+        if (ImGui.Button("Copy journal path"))
+        {
+            ImGui.SetClipboardText(summary.LogFilePath);
+        }
+
+        ImGui.SameLine();
+        if (ImGui.Button("Run self-audit"))
+        {
+            try
+            {
+                if (this.selfAuditService is null)
+                {
+                    this.ShowToast("Self-audit unavailable", 3000);
+                }
+                else
+                {
+                    var path = this.selfAuditService.RunAudit();
+                    if (!string.IsNullOrWhiteSpace(path))
+                    {
+                        ImGui.SetClipboardText(path);
+                        this.ShowToast($"Audit saved: {System.IO.Path.GetFileName(path)}", 4200);
+                        try { this.activityJournal.Record(ActivityJournalOrigin.Manual, "SelfAudit", "Manual run", path); } catch { }
+                    }
+                    else
+                    {
+                        this.ShowToast("Audit failed", 3000);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                this.ShowToast("Audit error", 3000);
+                this.pluginLog?.Warning(ex, "Run self-audit UI handler threw");
+            }
+        }
+
+        ImGui.SameLine();
+        ImGui.Checkbox("Manual", ref this.showManualActivityEntries);
+        ImGui.SameLine();
+        ImGui.Checkbox("Automated", ref this.showAutomatedActivityEntries);
+        ImGui.SameLine();
+        ImGui.Checkbox("System", ref this.showSystemActivityEntries);
+        ImGui.SameLine();
+        ImGui.Checkbox("Auto-scroll journal", ref this.autoScrollActivityJournal);
+
+        if (!this.BeginCollapsiblePanel("iFateActivityJournalFeed", "Activity journal feed", new Vector2(0f, this.configuration.CompactWindow ? 240f : 320f)))
+        {
+            return;
+        }
+
+        var renderedAny = false;
+        foreach (var entry in entries)
+        {
+            if (!this.ShouldRenderActivityEntry(entry))
+            {
+                continue;
+            }
+
+            renderedAny = true;
+            this.DrawActivityJournalEntry(entry);
+        }
+
+        if (!renderedAny)
+        {
+            ImGui.TextWrapped("No activity journal entries match the current filters yet.");
+        }
+        else if (this.autoScrollActivityJournal)
+        {
+            ImGui.SetScrollHereY(1f);
+        }
+
+        EndCollapsiblePanel();
+    }
+
+    private void DrawDiagnosticEntry(RuntimeDiagnosticEntry entry)
+    {
+        var headerColor = GetDiagnosticSeverityColor(entry.Severity);
+        var label = $"{entry.LastSeenUtc.ToLocalTime():HH:mm:ss} [{GetDiagnosticSeverityLabel(entry.Severity)}] {entry.Source}: {TruncateText(entry.Message, 120)}";
+        if (entry.Count > 1)
+        {
+            label += $"  x{entry.Count}";
+        }
+
+        ImGui.PushID(entry.Id);
+        ImGui.PushStyleColor(ImGuiCol.Header, BuildHeaderColor(headerColor, 0.24f));
+        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, BuildHeaderColor(headerColor, 0.34f));
+        ImGui.PushStyleColor(ImGuiCol.HeaderActive, BuildHeaderColor(headerColor, 0.42f));
+        var isOpen = ImGui.CollapsingHeader(label, ImGuiTreeNodeFlags.SpanAvailWidth);
+        ImGui.PopStyleColor(3);
+
+        if (isOpen)
+        {
+            ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), $"First seen: {entry.FirstSeenUtc.ToLocalTime():G}");
+            ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), $"Last seen: {entry.LastSeenUtc.ToLocalTime():G}");
+            ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), $"Occurrences: {entry.Count}");
+
+            if (!string.IsNullOrWhiteSpace(entry.Details))
+            {
+                ImGui.Spacing();
+                ImGui.TextWrapped(entry.Details);
+            }
+        }
+
+        ImGui.PopID();
+    }
+
+    private void DrawActivityJournalEntry(ActivityJournalEntry entry)
+    {
+        var headerColor = GetActivityOriginColor(entry.Origin);
+        var originLabel = entry.Origin switch
+        {
+            ActivityJournalOrigin.Manual => "Manual",
+            ActivityJournalOrigin.Automated => "Automated",
+            _ => "System",
+        };
+        var label = $"{entry.TimestampUtc.ToLocalTime():HH:mm:ss} [{originLabel}] {entry.Area}: {TruncateText(entry.Action, 110)}";
+
+        ImGui.PushID($"activity-{entry.Id}");
+        ImGui.PushStyleColor(ImGuiCol.Header, BuildHeaderColor(headerColor, 0.24f));
+        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, BuildHeaderColor(headerColor, 0.34f));
+        ImGui.PushStyleColor(ImGuiCol.HeaderActive, BuildHeaderColor(headerColor, 0.42f));
+        var isOpen = ImGui.CollapsingHeader(label, ImGuiTreeNodeFlags.SpanAvailWidth);
+        ImGui.PopStyleColor(3);
+
+        if (isOpen)
+        {
+            ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), $"When: {entry.TimestampUtc.ToLocalTime():G}");
+            if (!string.IsNullOrWhiteSpace(entry.FateName))
+            {
+                ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), $"FATE: {entry.FateName}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(entry.FateKey))
+            {
+                ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), $"Key: {entry.FateKey}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(entry.Detail))
+            {
+                ImGui.Spacing();
+                ImGui.TextWrapped(entry.Detail);
+            }
+        }
+
+        ImGui.PopID();
+    }
+
+    private void ReportRuntimeWarning(string source, string message, Exception? exception = null, string? details = null, bool showToast = false)
+    {
+        this.diagnostics.ReportWarning(source, message, exception, details, showToast, mirrorToExternalLog: true);
+    }
+
+    private void ReportRuntimeError(string source, string message, Exception exception, bool showToast = true)
+    {
+        this.diagnostics.ReportError(source, message, exception, enqueueToast: showToast, mirrorToExternalLog: true);
+    }
+
+    private static bool ShouldCaptureStatusDiagnostic(Vector4 color)
+        => color.X >= 0.9f && color.Y <= 0.5f && color.Z <= 0.5f;
+
+    private static Vector4 GetDiagnosticSeverityColor(RuntimeDiagnosticSeverity severity)
+        => severity switch
+        {
+            RuntimeDiagnosticSeverity.Error => new Vector4(0.92f, 0.42f, 0.42f, 1f),
+            RuntimeDiagnosticSeverity.Warning => new Vector4(0.95f, 0.78f, 0.34f, 1f),
+            _ => new Vector4(0.44f, 0.86f, 0.58f, 1f),
+        };
+
+    private static Vector4 GetActivityOriginColor(ActivityJournalOrigin origin)
+        => origin switch
+        {
+            ActivityJournalOrigin.Manual => new Vector4(0.52f, 0.82f, 0.95f, 1f),
+            ActivityJournalOrigin.Automated => new Vector4(0.95f, 0.78f, 0.34f, 1f),
+            _ => new Vector4(0.68f, 0.68f, 0.74f, 1f),
+        };
+
+    private static string GetDiagnosticSeverityLabel(RuntimeDiagnosticSeverity severity)
+        => severity switch
+        {
+            RuntimeDiagnosticSeverity.Error => "Error",
+            RuntimeDiagnosticSeverity.Warning => "Warning",
+            _ => "Info",
+        };
+
+    private static Vector4 BuildHeaderColor(Vector4 baseColor, float alpha)
+        => new(baseColor.X, baseColor.Y, baseColor.Z, alpha);
+
+    private static string TruncateText(string? value, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Length <= maxLength)
+        {
+            return value ?? string.Empty;
+        }
+
+        return value[..Math.Max(0, maxLength - 3)] + "...";
+    }
+
+    private bool ShouldRenderActivityEntry(ActivityJournalEntry entry)
+        => entry.Origin switch
+        {
+            ActivityJournalOrigin.Manual => this.showManualActivityEntries,
+            ActivityJournalOrigin.Automated => this.showAutomatedActivityEntries,
+            _ => this.showSystemActivityEntries,
+        };
+
+    private string BuildDiagnosticClipboardText(RuntimeDiagnosticEntry entry)
+    {
+        var lines = new List<string>
+        {
+            $"Severity: {GetDiagnosticSeverityLabel(entry.Severity)}",
+            $"Source: {entry.Source}",
+            $"Message: {entry.Message}",
+            $"First seen: {entry.FirstSeenUtc:O}",
+            $"Last seen: {entry.LastSeenUtc:O}",
+            $"Occurrences: {entry.Count}",
+        };
+
+        if (!string.IsNullOrWhiteSpace(entry.Details))
+        {
+            lines.Add(string.Empty);
+            lines.Add(entry.Details);
+        }
+
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    private string? BuildDiagnosticStatusLine(RuntimeDiagnosticSummary summary)
+    {
+        if (summary.LatestEntry is null)
+        {
+            return null;
+        }
+
+        return TruncateText($"Latest: {summary.LatestEntry.Source}: {summary.LatestEntry.Message}", 110);
+    }
+}

@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to this project should be recorded in this file.
+
+The release workflow uses the section matching the current `Version` in `iFate.csproj` as the GitHub release notes body, so keep each released version section current before pushing a `v<version>` tag.
+
+## [0.2.1-beta] - 2026-04-07
+- Added a dedicated NPC FATE action engine that can locate event NPCs or objects, walk into range, and interact automatically.
+- Restored missing teleport quick actions in the main UI and field-intel pane.
+- Hardened Rotation Solver Reborn handoff so live combat evidence can arm the backend even when static FATE classification is imperfect.
+- Added explicit Rotation Solver defer logging for sync, dialog, NPC-interaction, and out-of-bounds wait states.
+
+## [0.1.11] - 2026-04-06
+- Added a self-installer that detects XIVLauncher or Dalamud configuration automatically, installs `iFate` as a dev plugin, and updates `dalamudConfig.json` safely.
+- Added a Windows setup bootstrapper built with Inno Setup around the raw self-installer.
+- Added GitHub Actions release automation that builds the plugin package, raw installer, and setup wrapper.
+- Fixed installer path resolution so `--root` never reuses stale `iFate.dll` paths outside the selected XIVLauncher root.
+- Fixed installer config updates so only one active `iFate` dev-plugin registration remains for the selected root.
+
+## [0.1.10] - 2026-04-06
+- Added explicit Lakeland FATE classification overrides for `Behind Anemone Lines`, `Draconian Measures`, `A Beast among Men`, and `Calm a Chameleon`.
+- Confirmed that `Creeping Nightshade` remains correctly classified as generic combat.
+
+## [0.1.9] - 2026-04-06
+- Stabilized vnavmesh custom route playback instead of incorrectly falling back to `SimpleMove`.
+- Fixed mount-up routing handoff so long-distance routes resume correctly after mounting.
+- Added arrival finalization so routes land and dismount cleanly near the target FATE.

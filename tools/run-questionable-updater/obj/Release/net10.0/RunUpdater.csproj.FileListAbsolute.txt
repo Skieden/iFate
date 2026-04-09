@@ -1,0 +1,14 @@
+c:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\tools\run-questionable-updater\bin\Release\net10.0\RunUpdater.exe
+c:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\tools\run-questionable-updater\bin\Release\net10.0\RunUpdater.deps.json
+c:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\tools\run-questionable-updater\bin\Release\net10.0\RunUpdater.runtimeconfig.json
+c:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\tools\run-questionable-updater\bin\Release\net10.0\RunUpdater.dll
+c:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\tools\run-questionable-updater\bin\Release\net10.0\RunUpdater.pdb
+c:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\tools\run-questionable-updater\obj\Release\net10.0\RunUpdater.GeneratedMSBuildEditorConfig.editorconfig
+c:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\tools\run-questionable-updater\obj\Release\net10.0\RunUpdater.AssemblyInfoInputs.cache
+c:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\tools\run-questionable-updater\obj\Release\net10.0\RunUpdater.AssemblyInfo.cs
+c:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\tools\run-questionable-updater\obj\Release\net10.0\RunUpdater.csproj.CoreCompileInputs.cache
+c:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\tools\run-questionable-updater\obj\Release\net10.0\RunUpdater.dll
+c:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\tools\run-questionable-updater\obj\Release\net10.0\refint\RunUpdater.dll
+c:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\tools\run-questionable-updater\obj\Release\net10.0\RunUpdater.pdb
+c:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\tools\run-questionable-updater\obj\Release\net10.0\RunUpdater.genruntimeconfig.cache
+c:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\tools\run-questionable-updater\obj\Release\net10.0\ref\RunUpdater.dll

@@ -1,0 +1,78 @@
+<Project Sdk="Dalamud.NET.Sdk/14.0.1">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+    <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
+    <GenerateAssemblyVersionAttribute>false</GenerateAssemblyVersionAttribute>
+    <GenerateAssemblyFileVersionAttribute>false</GenerateAssemblyFileVersionAttribute>
+    <GenerateAssemblyInformationalVersionAttribute>false</GenerateAssemblyInformationalVersionAttribute>
+    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
+    <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
+    <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
+    <AssemblyName>iFate</AssemblyName>
+    <RootNamespace>iFate</RootNamespace>
+    <Version>0.2.1-beta</Version>
+    <Author>Shi</Author>
+    <Name>iFate</Name>
+    <InternalName>iFate</InternalName>
+    <AssemblyVersion>0.2.1.0</AssemblyVersion>
+    <Description>A modern Dalamud FATE companion focused on discovery, routing, and zone awareness.</Description>
+    <Punchline>Track FATE activity with a cleaner in-game workflow.</Punchline>
+    <RepoUrl>https://example.com/replace-with-your-repo</RepoUrl>
+    <Tags>fate;tracker;ui;open-world</Tags>
+    <CategoryTags>ui</CategoryTags>
+    <DalamudApiLevel>14</DalamudApiLevel>
+    <CanUnloadAsync>false</CanUnloadAsync>
+    <AcceptsFeedback>true</AcceptsFeedback>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(APPDATA)' != ''">
+    <DalamudDevPluginRoot>$(APPDATA)\XIVLauncher</DalamudDevPluginRoot>
+    <DalamudDevPluginDir>$(DalamudDevPluginRoot)\addon\Hooks\dev\$(InternalName)\</DalamudDevPluginDir>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <OutputPath>artifacts\plugin\$(Configuration)\</OutputPath>
+  </PropertyGroup>
+
+    <Target Name="DeployDalamudDevPlugin"
+      AfterTargets="Build"
+      DependsOnTargets="DefaultDalamudPackagerDebug;DefaultDalamudPackagerRelease"
+          Condition="'$(RunDalamudPackager)' == 'true' and '$(DalamudDevPluginDir)' != '' and Exists('$(DalamudDevPluginRoot)')">
+    <MakeDir Directories="$(DalamudDevPluginDir)" />
+
+    <ItemGroup>
+      <DalamudDevPluginPayload Include="$(OutputPath)$(AssemblyName).dll" Condition="Exists('$(OutputPath)$(AssemblyName).dll')" />
+      <DalamudDevPluginPayload Include="$(OutputPath)$(AssemblyName).deps.json" Condition="Exists('$(OutputPath)$(AssemblyName).deps.json')" />
+      <DalamudDevPluginPayload Include="$(OutputPath)$(InternalName).json" Condition="Exists('$(OutputPath)$(InternalName).json')" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Compile Include="Services\INavMovementIpc.cs" />
+      <Compile Include="Services\NavMovementIpcAdapter.cs" />
+      <Compile Include="Services\NavigationRecovery.cs" />
+    </ItemGroup>
+
+    <Copy SourceFiles="@(DalamudDevPluginPayload)"
+          DestinationFolder="$(DalamudDevPluginDir)"
+          SkipUnchangedFiles="false"
+          Condition="'@(DalamudDevPluginPayload)' != ''" />
+  </Target>
+
+  <!-- Exclude decompiled inspection artifacts from the build -->
+  <ItemGroup>
+    <Compile Remove="gbr_decompiled\**\*.cs" />
+    <Compile Remove="Installer\**\*.cs" />
+    <Compile Remove="TelemetryCollector\**\*.cs" />
+    <Compile Remove="Tests\**\*.cs" />
+  </ItemGroup>
+</Project>
+
+
+

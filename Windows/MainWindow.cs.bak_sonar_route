@@ -1,0 +1,1334 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Game.ClientState.Fates;
+using Dalamud.Interface.Windowing;
+using Dalamud.Plugin.Services;
+using iFate.Content;
+
+namespace iFate.Windows;
+
+public sealed class MainWindow : Window, IDisposable
+{
+    private static readonly string[] BossNameHints =
+    [
+        "boss", "king", "queen", "lord", "lady", "chief", "alpha", "prime", "proto", "behemoth", "wyrm", "dragon", "emperor", "empress"
+    ];
+
+    private readonly Configuration configuration;
+    private readonly IFateTable fateTable;
+    private readonly IClientState clientState;
+    private readonly IPlayerState playerState;
+    private readonly IPartyList partyList;
+    private readonly IObjectTable objectTable;
+    private readonly List<FateViewModel> visibleFates = [];
+    private readonly List<FateViewModel> routeRecommendations = [];
+    private string greetingDraft;
+    private string? selectedFateKey;
+    private DateTime lastHistoryPersistUtc = DateTime.MinValue;
+
+    public MainWindow(
+        Configuration configuration,
+        IFateTable fateTable,
+        IClientState clientState,
+        IPlayerState playerState,
+        IObjectTable objectTable,
+        IPartyList partyList)
+        : base("iFate###iFateMainWindow")
+    {
+        this.configuration = configuration;
+        this.fateTable = fateTable;
+        this.clientState = clientState;
+        this.playerState = playerState;
+        this.objectTable = objectTable;
+        this.partyList = partyList;
+        this.greetingDraft = configuration.PreferredGreeting;
+
+        this.SizeConstraints = new WindowSizeConstraints
+        {
+            MinimumSize = new Vector2(760, 520),
+            MaximumSize = new Vector2(1700, 1300),
+        };
+    }
+
+    public void Dispose()
+    {
+    }
+
+    public override void Draw()
+    {
+        this.RefreshFates();
+
+        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), this.configuration.PreferredGreeting);
+        ImGui.TextWrapped("Live FATE activity in your current zone, now with urgency scoring, waypoint-style routing, memory, and farm-focused planning.");
+        ImGui.Spacing();
+
+        this.DrawStatusBar();
+        ImGui.Spacing();
+
+        if (ImGui.CollapsingHeader("Tracker controls", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            this.DrawFilterBar();
+            ImGui.Spacing();
+            this.DrawSettings();
+        }
+
+        if (ImGui.CollapsingHeader("FATE content catalog"))
+        {
+            this.DrawContentCatalogSummary();
+        }
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
+
+        if (!this.clientState.IsLoggedIn || !this.playerState.IsLoaded)
+        {
+            ImGui.TextWrapped("Log into a character to let iFate read live FATE data.");
+            return;
+        }
+
+        if (this.visibleFates.Count == 0)
+        {
+            ImGui.TextWrapped("No active FATEs match your current filters in this territory right now.");
+            return;
+        }
+
+        var selectedFate = this.GetSelectedFate();
+        if (selectedFate is not null)
+        {
+            this.DrawGuidancePanel(selectedFate);
+            ImGui.Spacing();
+        }
+
+        this.DrawPlannerBoard(selectedFate);
+        ImGui.Spacing();
+        this.DrawFateTable();
+    }
+
+    private void DrawStatusBar()
+    {
+        var territory = this.clientState.TerritoryType;
+        var instance = this.clientState.Instance;
+        var partySize = this.GetPartySize();
+
+        ImGui.BeginChild("iFateStatus", new Vector2(0f, this.configuration.CompactWindow ? 70f : 88f), true);
+        ImGui.TextUnformatted(this.playerState.CharacterName.Length > 0 ? this.playerState.CharacterName : "Adventurer");
+        ImGui.SameLine();
+        ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), $"World {this.playerState.CurrentWorld.RowId}");
+        ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), $"Territory {territory}  |  Instance {instance}  |  Matching FATEs {this.visibleFates.Count}  |  Party {partySize}");
+        if (this.configuration.ShowZoneBanner)
+        {
+            ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), this.configuration.EnablePartyAwareRouting
+                ? "Priority scoring is using your live position, recent territory memory, and current party size."
+                : "Priority scoring is using your live position and recent territory memory.");
+        }
+        ImGui.EndChild();
+    }
+
+    private void DrawFilterBar()
+    {
+        var bonusOnly = this.configuration.ShowOnlyBonusFates;
+        if (ImGui.Checkbox("Bonus only", ref bonusOnly))
+        {
+            this.configuration.ShowOnlyBonusFates = bonusOnly;
+            this.configuration.Save();
+        }
+
+        ImGui.SameLine();
+        var bossOnly = this.configuration.ShowOnlyLikelyBossFates;
+        if (ImGui.Checkbox("Likely boss only", ref bossOnly))
+        {
+            this.configuration.ShowOnlyLikelyBossFates = bossOnly;
+            this.configuration.Save();
+        }
+
+        ImGui.SameLine();
+        var farmOnly = this.configuration.ShowOnlyFarmPriority;
+        if (ImGui.Checkbox("Shared / farm lane only", ref farmOnly))
+        {
+            this.configuration.ShowOnlyFarmPriority = farmOnly;
+            this.configuration.Save();
+        }
+
+        ImGui.SameLine();
+        var preferFarmPriority = this.configuration.PreferFarmPrioritySorting;
+        if (ImGui.Checkbox("Prioritize farm routing", ref preferFarmPriority))
+        {
+            this.configuration.PreferFarmPrioritySorting = preferFarmPriority;
+            this.configuration.Save();
+        }
+
+        ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), "Shared / farm lane uses a practical heuristic: bonus FATEs, nearby FATEs, likely boss-style encounters, and healthy completion windows.");
+    }
+
+    private void DrawSettings()
+    {
+        var showBanner = this.configuration.ShowZoneBanner;
+        if (ImGui.Checkbox("Show zone banner", ref showBanner))
+        {
+            this.configuration.ShowZoneBanner = showBanner;
+            this.configuration.Save();
+        }
+
+        var compactWindow = this.configuration.CompactWindow;
+        if (ImGui.Checkbox("Use compact layout", ref compactWindow))
+        {
+            this.configuration.CompactWindow = compactWindow;
+            this.configuration.Save();
+        }
+
+        var enableDebug = this.configuration.EnableDebugDetails;
+        if (ImGui.Checkbox("Enable debug details", ref enableDebug))
+        {
+            this.configuration.EnableDebugDetails = enableDebug;
+            this.configuration.Save();
+        }
+
+        var rememberRecent = this.configuration.RememberRecentSightings;
+        if (ImGui.Checkbox("Remember recent sightings", ref rememberRecent))
+        {
+            this.configuration.RememberRecentSightings = rememberRecent;
+            this.configuration.Save();
+        }
+
+        var showZoneStats = this.configuration.ShowZoneStats;
+        if (ImGui.Checkbox("Show zone stats", ref showZoneStats))
+        {
+            this.configuration.ShowZoneStats = showZoneStats;
+            this.configuration.Save();
+        }
+
+        var partyAware = this.configuration.EnablePartyAwareRouting;
+        if (ImGui.Checkbox("Enable party-aware routing", ref partyAware))
+        {
+            this.configuration.EnablePartyAwareRouting = partyAware;
+            this.configuration.Save();
+        }
+
+        var copyPin = this.configuration.CopyPinToClipboardOnTrack;
+        if (ImGui.Checkbox("Copy pin when tracking", ref copyPin))
+        {
+            this.configuration.CopyPinToClipboardOnTrack = copyPin;
+            this.configuration.Save();
+        }
+        if (ImGui.InputText("Greeting", ref this.greetingDraft, 120))
+        {
+            this.configuration.PreferredGreeting = this.greetingDraft;
+            this.configuration.Save();
+        }
+    }
+
+    private void DrawGuidancePanel(FateViewModel fate)
+    {
+        var guidanceHeight = this.configuration.CompactWindow ? 126f : 150f;
+        ImGui.BeginChild("iFateGuidance", new Vector2(0f, guidanceHeight), true);
+
+        ImGui.TextColored(fate.UrgencyColor, fate.UrgencyLabel);
+        ImGui.SameLine();
+        ImGui.TextUnformatted(fate.Name);
+
+        if (!string.IsNullOrEmpty(fate.ZoneName))
+        {
+            ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), fate.ZoneName);
+        }
+
+        ImGui.TextWrapped(BuildRouteSummary(fate));
+        ImGui.TextWrapped(BuildEngageSummary(fate));
+
+        var tags = BuildTagLine(fate);
+        if (!string.IsNullOrEmpty(tags))
+        {
+            ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), tags);
+        }
+
+        if (this.configuration.EnableDebugDetails)
+        {
+            ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), $"Priority {fate.PriorityScore}  |  Distance {fate.Distance:0}y  |  Remaining {fate.TimeRemainingSeconds}s");
+        }
+
+        ImGui.EndChild();
+    }
+
+    private void DrawPlannerBoard(FateViewModel? selectedFate)
+    {
+        if (!ImGui.BeginTable("iFatePlannerBoard", 4, ImGuiTableFlags.SizingStretchProp))
+        {
+            return;
+        }
+
+        ImGui.TableSetupColumn("RouteBoard");
+        ImGui.TableSetupColumn("ContentBoard");
+        ImGui.TableSetupColumn("ZoneBoard");
+        ImGui.TableSetupColumn("HistoryBoard");
+        ImGui.TableNextRow();
+
+        ImGui.TableSetColumnIndex(0);
+        this.DrawRouteBoard(selectedFate);
+
+        ImGui.TableSetColumnIndex(1);
+        this.DrawContentBoard(selectedFate);
+
+        ImGui.TableSetColumnIndex(2);
+        this.DrawZoneStatsBoard();
+
+        ImGui.TableSetColumnIndex(3);
+        this.DrawRecentSightingsBoard();
+
+        ImGui.EndTable();
+    }
+
+
+    private void DrawRouteBoard(FateViewModel? selectedFate)
+    {
+        var height = this.configuration.CompactWindow ? 210f : 250f;
+        ImGui.BeginChild("iFateRouteBoard", new Vector2(0f, height), true);
+        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Route board");
+
+        if (selectedFate is not null)
+        {
+            ImGui.TextUnformatted(selectedFate.Name);
+            ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), selectedFate.ZoneName);
+            ImGui.TextWrapped(BuildWaypointSummary(selectedFate));
+            ImGui.TextWrapped(this.BuildPartyPlan(selectedFate));
+            ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), BuildManualPinCode(selectedFate));
+            if (ImGui.SmallButton("Copy pin"))
+            {
+                ImGui.SetClipboardText(BuildManualPinCode(selectedFate));
+            }
+        }
+        else
+        {
+            ImGui.TextWrapped("Track a FATE to pin a route card here.");
+        }
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
+        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Best next 3");
+
+        if (this.routeRecommendations.Count == 0)
+        {
+            ImGui.TextWrapped("No route recommendations available in this territory right now.");
+        }
+        else
+        {
+            for (var i = 0; i < this.routeRecommendations.Count; i++)
+            {
+                var fate = this.routeRecommendations[i];
+                ImGui.TextColored(fate.UrgencyColor, $"{i + 1}. {fate.Name}");
+                ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), $"{fate.DistanceLabel}  |  {fate.TimeRemainingLabel}  |  {BuildShortReason(fate)}");
+            }
+        }
+
+        ImGui.EndChild();
+    }
+
+    private void DrawContentCatalogSummary()
+    {
+        ImGui.TextWrapped("Permanent FATE progression currently tracked by iFate. Time-limited crossover events are intentionally left out so the planner stays reliable.");
+        ImGui.Spacing();
+
+        foreach (var campaign in FateContentCatalog.CampaignSummaries())
+        {
+            var progress = this.GetCampaignProgress(campaign);
+            ImGui.PushID(campaign.CampaignKey);
+            ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), $"{campaign.Category}: {campaign.Title}");
+            ImGui.TextWrapped(campaign.Detail);
+            ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), campaign.Goal);
+            ImGui.ProgressBar(progress.Ratio, new Vector2(-1f, 0f), $"{progress.Current}/{progress.Target}");
+            ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), progress.ProgressLabel);
+            if (ImGui.SmallButton("Reset campaign"))
+            {
+                this.ResetCampaignProgress(campaign.CampaignKey);
+            }
+            ImGui.Spacing();
+            ImGui.PopID();
+        }
+    }
+    private void DrawContentBoard(FateViewModel? selectedFate)
+    {
+        var height = this.configuration.CompactWindow ? 210f : 250f;
+        ImGui.BeginChild("iFateContentBoard", new Vector2(0f, height), true);
+        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Why this zone matters");
+
+        var entries = this.GetZoneContentEntries(selectedFate);
+        if (entries.Count == 0)
+        {
+            ImGui.TextWrapped("No permanent relic or Shared FATE progression is catalogued for this zone yet.");
+            ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), "Open the FATE content catalog above for the full tracked campaigns.");
+            ImGui.EndChild();
+            return;
+        }
+
+        var zoneName = selectedFate?.ZoneName ?? entries[0].ZoneName;
+        ImGui.TextUnformatted(zoneName);
+        ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), $"{entries.Count} permanent progression hook(s) tracked here.");
+        ImGui.Spacing();
+
+        foreach (var entry in entries)
+        {
+            var state = this.EnsureProgressState(entry);
+            ImGui.PushID(entry.ProgressKey + entry.ZoneName);
+            ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), $"{entry.Category}: {entry.Title}");
+            ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), entry.Source);
+            ImGui.TextWrapped(entry.Detail);
+            ImGui.ProgressBar(this.GetProgressRatio(state.Current, state.Target), new Vector2(-1f, 0f), $"{state.Current}/{state.Target} {entry.UnitLabel}");
+            ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), entry.Goal);
+            if (ImGui.SmallButton("-1"))
+            {
+                this.AdjustProgress(entry, -1);
+            }
+            ImGui.SameLine();
+            if (ImGui.SmallButton("+1"))
+            {
+                this.AdjustProgress(entry, 1);
+            }
+            ImGui.SameLine();
+            if (ImGui.SmallButton(state.Current >= state.Target ? "Reopen" : "Complete"))
+            {
+                this.SetProgress(entry, state.Current >= state.Target ? 0 : state.Target);
+            }
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Clear"))
+            {
+                this.SetProgress(entry, 0);
+            }
+            ImGui.Spacing();
+            ImGui.PopID();
+        }
+
+        ImGui.EndChild();
+    }
+    private IReadOnlyList<FateZoneContentEntry> GetZoneContentEntries(FateViewModel? selectedFate)
+    {
+        var zoneName = selectedFate?.ZoneName;
+        if (string.IsNullOrWhiteSpace(zoneName))
+        {
+            zoneName = this.visibleFates.FirstOrDefault()?.ZoneName;
+        }
+
+        return FateContentCatalog.ForZone(zoneName ?? string.Empty);
+    }
+
+    private void DrawZoneStatsBoard()
+    {
+        var height = this.configuration.CompactWindow ? 210f : 250f;
+        ImGui.BeginChild("iFateZoneBoard", new Vector2(0f, height), true);
+        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Zone stats");
+
+        if (!this.configuration.ShowZoneStats)
+        {
+            ImGui.TextWrapped("Zone statistics are hidden in tracker controls.");
+            ImGui.EndChild();
+            return;
+        }
+
+        var territory = this.clientState.TerritoryType;
+        var zoneSnapshot = this.configuration.ZoneSnapshots.FirstOrDefault(snapshot => snapshot.TerritoryTypeRowId == territory);
+        if (zoneSnapshot is null)
+        {
+            ImGui.TextWrapped("No zone history collected yet for this territory.");
+            ImGui.EndChild();
+            return;
+        }
+
+        ImGui.TextUnformatted(zoneSnapshot.ZoneName);
+        ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), $"Observed {zoneSnapshot.ObservationCount} ticks  |  Avg live {ComputeAverage(zoneSnapshot.TotalLiveFatesObserved, zoneSnapshot.ObservationCount):0.0}");
+        ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), BuildZoneTrendLabel(zoneSnapshot));
+        ImGui.TextWrapped($"Bonus sightings {zoneSnapshot.BonusObservations}  |  Boss-style windows {zoneSnapshot.BossObservations}  |  Farm-ready windows {zoneSnapshot.FarmPriorityObservations}");
+        ImGui.TextWrapped($"High urgency share {ComputePercent(zoneSnapshot.HighUrgencyObservations, zoneSnapshot.ObservationCount)}  |  Last update {FormatSeenAgo(zoneSnapshot.LastUpdateUtc)}");
+
+        ImGui.EndChild();
+    }
+    private void DrawRecentSightingsBoard()
+    {
+        var height = this.configuration.CompactWindow ? 210f : 250f;
+        ImGui.BeginChild("iFateRecentBoard", new Vector2(0f, height), true);
+        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Recent sightings");
+
+        if (!this.configuration.RememberRecentSightings)
+        {
+            ImGui.TextWrapped("Recent sightings memory is turned off in tracker controls.");
+            ImGui.EndChild();
+            return;
+        }
+
+        if (this.configuration.RecentSightings.Count == 0)
+        {
+            ImGui.TextWrapped("No recent sightings saved yet.");
+            ImGui.EndChild();
+            return;
+        }
+
+        foreach (var memory in this.configuration.RecentSightings.Take(6))
+        {
+            ImGui.TextUnformatted(memory.Name);
+            ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), $"{memory.ZoneName}  |  {FormatSeenAgo(memory.LastSeenUtc)}");
+            if (!string.IsNullOrEmpty(memory.TagLine))
+            {
+                ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), memory.TagLine);
+            }
+        }
+
+        ImGui.EndChild();
+    }
+
+    private void DrawFateTable()
+    {
+        if (!ImGui.BeginTable("iFateTable", 8, ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.ScrollY))
+        {
+            return;
+        }
+
+        ImGui.TableSetupColumn("Track", ImGuiTableColumnFlags.WidthFixed, 58f);
+        ImGui.TableSetupColumn("FATE");
+        ImGui.TableSetupColumn("Signal", ImGuiTableColumnFlags.WidthFixed, 84f);
+        ImGui.TableSetupColumn("Lvl", ImGuiTableColumnFlags.WidthFixed, 52f);
+        ImGui.TableSetupColumn("Progress", ImGuiTableColumnFlags.WidthFixed, 96f);
+        ImGui.TableSetupColumn("Time", ImGuiTableColumnFlags.WidthFixed, 78f);
+        ImGui.TableSetupColumn("Distance", ImGuiTableColumnFlags.WidthFixed, 82f);
+        ImGui.TableSetupColumn("State", ImGuiTableColumnFlags.WidthFixed, 88f);
+        ImGui.TableHeadersRow();
+
+        foreach (var fate in this.visibleFates)
+        {
+            ImGui.TableNextRow();
+
+            ImGui.TableSetColumnIndex(0);
+            var trackLabel = fate.Key == this.selectedFateKey ? "Live" : "Track";
+            if (ImGui.SmallButton($"{trackLabel}##{fate.Key}"))
+            {
+                this.selectedFateKey = fate.Key;
+                if (this.configuration.CopyPinToClipboardOnTrack)
+                {
+                    ImGui.SetClipboardText(BuildManualPinCode(fate));
+                }
+            }
+
+            ImGui.TableSetColumnIndex(1);
+            var nameColor = fate.IsNearest
+                ? new Vector4(0.92f, 0.88f, 0.64f, 1f)
+                : fate.UrgencyColor;
+            ImGui.TextColored(nameColor, fate.Name);
+            if (!string.IsNullOrEmpty(fate.ZoneName))
+            {
+                ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), fate.ZoneName);
+            }
+
+            ImGui.TableSetColumnIndex(2);
+            ImGui.TextColored(fate.UrgencyColor, fate.UrgencyLabel);
+
+            ImGui.TableSetColumnIndex(3);
+            ImGui.TextUnformatted(fate.LevelText);
+
+            ImGui.TableSetColumnIndex(4);
+            ImGui.ProgressBar(fate.ProgressRatio, new Vector2(-1f, 0f), fate.ProgressLabel);
+
+            ImGui.TableSetColumnIndex(5);
+            ImGui.TextUnformatted(fate.TimeRemainingLabel);
+
+            ImGui.TableSetColumnIndex(6);
+            ImGui.TextUnformatted(fate.DistanceLabel);
+
+            ImGui.TableSetColumnIndex(7);
+            ImGui.TextUnformatted(fate.StateLabel);
+        }
+
+        ImGui.EndTable();
+    }
+
+    private FateViewModel? GetSelectedFate()
+    {
+        if (this.visibleFates.Count == 0)
+        {
+            return null;
+        }
+
+        foreach (var fate in this.visibleFates)
+        {
+            if (fate.Key == this.selectedFateKey)
+            {
+                return fate;
+            }
+        }
+
+        return this.visibleFates[0];
+    }
+
+    private void RefreshFates()
+    {
+        this.visibleFates.Clear();
+        this.routeRecommendations.Clear();
+
+        var localPlayer = this.objectTable.LocalPlayer;
+        var localPosition = localPlayer?.Position ?? Vector3.Zero;
+        var hasLocalPosition = localPlayer is not null;
+        var territory = this.clientState.TerritoryType;
+
+        var allFates = new List<FateViewModel>();
+
+        foreach (var fate in this.fateTable)
+        {
+            if (fate is null || !this.fateTable.IsValid(fate))
+            {
+                continue;
+            }
+
+            if (fate.TerritoryType.RowId != territory)
+            {
+                continue;
+            }
+
+            var distance = hasLocalPosition ? Vector3.Distance(localPosition, fate.Position) : float.MaxValue;
+            var zone = fate.TerritoryType.ValueNullable;
+            var zoneName = zone?.PlaceName.ValueNullable?.Name.ToString() ?? $"Territory {fate.TerritoryType.RowId}";
+            var name = fate.Name.ToString();
+            var isLikelyBoss = IsLikelyBossFate(name);
+            var isFarmPriority = IsFarmPriority(fate.HasBonus, distance, fate.Progress, fate.TimeRemaining, isLikelyBoss);
+            var priorityScore = ComputePriorityScore(fate.HasBonus, distance, fate.Progress, fate.TimeRemaining, isLikelyBoss, isFarmPriority, this.configuration.PreferFarmPrioritySorting, this.configuration.EnablePartyAwareRouting, this.GetPartySize());
+            var urgencyLabel = GetUrgencyLabel(priorityScore, fate.TimeRemaining, fate.Progress, fate.HasBonus);
+
+            allFates.Add(new FateViewModel(
+                $"{fate.TerritoryType.RowId}:{name}:{fate.Level}:{fate.Position.X:0}:{fate.Position.Z:0}",
+                fate.TerritoryType.RowId,
+                name,
+                zoneName,
+                $"{fate.Level}-{fate.MaxLevel}",
+                fate.Progress / 100f,
+                $"{fate.Progress}%",
+                FormatTimeRemaining(fate.TimeRemaining),
+                hasLocalPosition ? $"{distance:0}y" : "--",
+                fate.State.ToString(),
+                distance,
+                fate.HasBonus,
+                isLikelyBoss,
+                isFarmPriority,
+                priorityScore,
+                urgencyLabel,
+                GetUrgencyColor(urgencyLabel),
+                fate.TimeRemaining,
+                fate.Progress,
+                fate.Position,
+                false));
+        }
+
+        this.MarkNearest(allFates);
+        this.UpdateRecentSightings(allFates);
+        this.UpdateZoneSnapshots(allFates);
+
+        foreach (var fate in allFates)
+        {
+            if (this.configuration.ShowOnlyBonusFates && !fate.HasBonus)
+            {
+                continue;
+            }
+
+            if (this.configuration.ShowOnlyLikelyBossFates && !fate.IsLikelyBoss)
+            {
+                continue;
+            }
+
+            if (this.configuration.ShowOnlyFarmPriority && !fate.IsFarmPriority)
+            {
+                continue;
+            }
+
+            this.visibleFates.Add(fate);
+        }
+
+        this.visibleFates.Sort((left, right) =>
+        {
+            var priorityComparison = right.PriorityScore.CompareTo(left.PriorityScore);
+            if (priorityComparison != 0)
+            {
+                return priorityComparison;
+            }
+
+            return left.Distance.CompareTo(right.Distance);
+        });
+
+        foreach (var fate in this.visibleFates.Take(3))
+        {
+            this.routeRecommendations.Add(fate);
+        }
+
+        if (this.visibleFates.Count == 0)
+        {
+            this.selectedFateKey = null;
+            return;
+        }
+
+        var selectedStillVisible = false;
+        foreach (var fate in this.visibleFates)
+        {
+            if (fate.Key == this.selectedFateKey)
+            {
+                selectedStillVisible = true;
+                break;
+            }
+        }
+
+        if (!selectedStillVisible)
+        {
+            this.selectedFateKey = this.visibleFates[0].Key;
+        }
+    }
+
+    private void MarkNearest(List<FateViewModel> allFates)
+    {
+        string? nearestKey = null;
+        var nearestDistance = float.MaxValue;
+        foreach (var fate in allFates)
+        {
+            if (fate.Distance < nearestDistance)
+            {
+                nearestDistance = fate.Distance;
+                nearestKey = fate.Key;
+            }
+        }
+
+        if (nearestKey is null)
+        {
+            return;
+        }
+
+        for (var i = 0; i < allFates.Count; i++)
+        {
+            if (allFates[i].Key == nearestKey)
+            {
+                allFates[i] = allFates[i] with { IsNearest = true };
+                break;
+            }
+        }
+    }
+
+    private void UpdateRecentSightings(List<FateViewModel> allFates)
+    {
+        if (!this.configuration.RememberRecentSightings)
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var changed = false;
+
+        foreach (var fate in allFates)
+        {
+            var memory = this.configuration.RecentSightings.FirstOrDefault(entry => entry.Key == fate.Key);
+            if (memory is null)
+            {
+                this.configuration.RecentSightings.Add(new RecentFateMemory
+                {
+                    Key = fate.Key,
+                    Name = fate.Name,
+                    ZoneName = fate.ZoneName,
+                    UrgencyLabel = fate.UrgencyLabel,
+                    TagLine = BuildTagLine(fate),
+                    HasBonus = fate.HasBonus,
+                    IsFarmPriority = fate.IsFarmPriority,
+                    LastDistance = fate.Distance,
+                    LastSeenUtc = now,
+                });
+                changed = true;
+                continue;
+            }
+
+            if ((now - memory.LastSeenUtc).TotalSeconds < 60)
+            {
+                continue;
+            }
+
+            memory.TerritoryTypeRowId = fate.TerritoryTypeRowId;
+            memory.Name = fate.Name;
+            memory.ZoneName = fate.ZoneName;
+            memory.UrgencyLabel = fate.UrgencyLabel;
+            memory.TagLine = BuildTagLine(fate);
+            memory.HasBonus = fate.HasBonus;
+            memory.IsFarmPriority = fate.IsFarmPriority;
+            memory.LastDistance = fate.Distance;
+            memory.LastSeenUtc = now;
+            changed = true;
+        }
+
+        var cutoff = now.AddHours(-3);
+        var beforeTrim = this.configuration.RecentSightings.Count;
+        this.configuration.RecentSightings = this.configuration.RecentSightings
+            .Where(entry => entry.LastSeenUtc >= cutoff)
+            .OrderByDescending(entry => entry.LastSeenUtc)
+            .Take(Math.Clamp(this.configuration.RecentSightingsLimit, 6, 36))
+            .ToList();
+
+        if (this.configuration.RecentSightings.Count != beforeTrim)
+        {
+            changed = true;
+        }
+
+        if (changed && (now - this.lastHistoryPersistUtc).TotalSeconds >= 15)
+        {
+            this.configuration.Save();
+            this.lastHistoryPersistUtc = now;
+        }
+    }
+
+    private void UpdateZoneSnapshots(List<FateViewModel> allFates)
+    {
+        if (!this.configuration.ShowZoneStats || allFates.Count == 0)
+        {
+            return;
+        }
+
+        var territory = this.clientState.TerritoryType;
+        var zoneName = allFates[0].ZoneName;
+        var now = DateTime.UtcNow;
+        var snapshot = this.configuration.ZoneSnapshots.FirstOrDefault(entry => entry.TerritoryTypeRowId == territory);
+        if (snapshot is null)
+        {
+            snapshot = new ZoneSnapshot
+            {
+                TerritoryTypeRowId = territory,
+                ZoneName = zoneName,
+            };
+            this.configuration.ZoneSnapshots.Add(snapshot);
+        }
+
+        if ((now - snapshot.LastUpdateUtc).TotalSeconds < 60)
+        {
+            return;
+        }
+
+        snapshot.ZoneName = zoneName;
+        snapshot.ObservationCount += 1;
+        snapshot.TotalLiveFatesObserved += allFates.Count;
+        snapshot.BonusObservations += allFates.Count(fate => fate.HasBonus);
+        snapshot.BossObservations += allFates.Count(fate => fate.IsLikelyBoss);
+        snapshot.FarmPriorityObservations += allFates.Count(fate => fate.IsFarmPriority);
+        snapshot.HighUrgencyObservations += allFates.Count(fate => fate.UrgencyLabel is "Hot" or "Last call");
+        snapshot.LastUpdateUtc = now;
+
+        this.configuration.ZoneSnapshots = this.configuration.ZoneSnapshots
+            .OrderByDescending(entry => entry.LastUpdateUtc)
+            .Take(20)
+            .ToList();
+
+        if ((now - this.lastHistoryPersistUtc).TotalSeconds >= 15)
+        {
+            this.configuration.Save();
+            this.lastHistoryPersistUtc = now;
+        }
+    }
+    private FateProgressState EnsureProgressState(FateZoneContentEntry entry)
+    {
+        var state = this.configuration.FateProgress.FirstOrDefault(progress => progress.ProgressKey == entry.ProgressKey);
+        if (state is not null)
+        {
+            if (state.Target != entry.TargetCount || state.CampaignKey != entry.CampaignKey || state.Label != entry.Title)
+            {
+                state.Target = entry.TargetCount;
+                state.CampaignKey = entry.CampaignKey;
+                state.Label = entry.Title;
+            }
+
+            return state;
+        }
+
+        state = new FateProgressState
+        {
+            ProgressKey = entry.ProgressKey,
+            CampaignKey = entry.CampaignKey,
+            Label = entry.Title,
+            Current = 0,
+            Target = entry.TargetCount,
+            UpdatedUtc = DateTime.UtcNow,
+        };
+        this.configuration.FateProgress.Add(state);
+        this.configuration.Save();
+        return state;
+    }
+
+    private CampaignProgress GetCampaignProgress(FateCampaignSummary campaign)
+    {
+        var entries = FateContentCatalog.ForCampaign(campaign.CampaignKey)
+            .GroupBy(entry => entry.ProgressKey)
+            .Select(group => group.First())
+            .ToList();
+
+        var target = entries.Sum(entry => entry.TargetCount);
+        if (target <= 0)
+        {
+            target = campaign.TargetCount;
+        }
+
+        var current = 0;
+        foreach (var entry in entries)
+        {
+            var state = this.EnsureProgressState(entry);
+            current += Math.Clamp(state.Current, 0, state.Target);
+        }
+
+        current = Math.Clamp(current, 0, target);
+        var label = target > 0
+            ? $"{current}/{target} complete across {entries.Count} tracked objective(s)."
+            : "No tracked objectives yet.";
+
+        return new CampaignProgress(current, target, label);
+    }
+
+    private void AdjustProgress(FateZoneContentEntry entry, int delta)
+    {
+        var state = this.EnsureProgressState(entry);
+        this.SetProgress(entry, state.Current + delta);
+    }
+
+    private void SetProgress(FateZoneContentEntry entry, int value)
+    {
+        var state = this.EnsureProgressState(entry);
+        var clamped = Math.Clamp(value, 0, state.Target);
+        if (clamped == state.Current)
+        {
+            return;
+        }
+
+        state.Current = clamped;
+        state.Target = entry.TargetCount;
+        state.CampaignKey = entry.CampaignKey;
+        state.Label = entry.Title;
+        state.UpdatedUtc = DateTime.UtcNow;
+        this.configuration.Save();
+    }
+
+    private void ResetCampaignProgress(string campaignKey)
+    {
+        var changed = false;
+        foreach (var state in this.configuration.FateProgress.Where(progress => progress.CampaignKey == campaignKey))
+        {
+            if (state.Current == 0)
+            {
+                continue;
+            }
+
+            state.Current = 0;
+            state.UpdatedUtc = DateTime.UtcNow;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            this.configuration.Save();
+        }
+    }
+
+    private float GetProgressRatio(int current, int target)
+    {
+        if (target <= 0)
+        {
+            return 0f;
+        }
+
+        return Math.Clamp((float)current / target, 0f, 1f);
+    }
+    private string BuildRouteSummary(FateViewModel fate)
+    {
+        var localPlayer = this.objectTable.LocalPlayer;
+        if (localPlayer is null)
+        {
+            return "Route guidance is waiting for your local player position.";
+        }
+
+        var heading = GetDirectionLabel(localPlayer.Position, fate.Position);
+        return $"Route now: head {heading} for about {fate.Distance:0}y, then check the engagement window at {fate.ProgressLabel} completion.";
+    }
+
+    private string BuildWaypointSummary(FateViewModel fate)
+    {
+        var heading = this.objectTable.LocalPlayer is not null
+            ? GetDirectionLabel(this.objectTable.LocalPlayer.Position, fate.Position)
+            : "unknown heading";
+
+        return $"Waypoint card: Territory {fate.TerritoryTypeRowId}, move {heading}, and mark X {fate.Position.X:0.0} / Z {fate.Position.Z:0.0} if you want a manual map reference.";
+    }
+
+    private static string BuildManualPinCode(FateViewModel fate)
+        => $"Manual pin: T{fate.TerritoryTypeRowId}  |  X {fate.Position.X:0.0}  Z {fate.Position.Z:0.0}";
+
+    private string BuildEngageSummary(FateViewModel fate)
+    {
+        if (fate.TimeRemainingSeconds <= 90)
+        {
+            return "Last-call window: move immediately if you want credit before it collapses.";
+        }
+
+        if (fate.ProgressRatio <= 0.20f)
+        {
+            return "Fresh window: ideal if you want full contribution and a cleaner entry into the pull.";
+        }
+
+        if (fate.ProgressRatio >= 0.85f)
+        {
+            return "Late-stage window: still worth pushing if you are already close, but expect a short finish.";
+        }
+
+        if (fate.HasBonus)
+        {
+            return "Bonus window: strong pick for shared farming or a quick zone sweep.";
+        }
+
+        return this.BuildPartyPlan(fate);
+    }
+
+    private string BuildPartyPlan(FateViewModel fate)
+    {
+        var partySize = this.GetPartySize();
+        if (!this.configuration.EnablePartyAwareRouting || partySize <= 1)
+        {
+            return "Party plan: solo weighting is active, so proximity and timer pressure are leading the route.";
+        }
+
+        if (partySize >= 6)
+        {
+            return fate.IsLikelyBoss || fate.HasBonus
+                ? $"Party plan: group size {partySize} can hard-pivot into this pull for fast clear speed."
+                : $"Party plan: group size {partySize} may clear this quickly, but bonus or boss windows still deserve first call if they appear nearby.";
+        }
+
+        return fate.IsFarmPriority
+            ? $"Party plan: group size {partySize} fits a tidy farm lane here, especially if you want steady contribution over brute-force speed."
+            : $"Party plan: group size {partySize} keeps this viable, but the route still values cleaner bonus and boss opportunities above it.";
+    }
+
+    private string BuildZoneTrendLabel(ZoneSnapshot snapshot)
+    {
+        var averageLive = ComputeAverage(snapshot.TotalLiveFatesObserved, snapshot.ObservationCount);
+        var highUrgencyRatio = ComputeRatio(snapshot.HighUrgencyObservations, snapshot.ObservationCount);
+        var farmRatio = ComputeRatio(snapshot.FarmPriorityObservations, snapshot.ObservationCount);
+
+        if (highUrgencyRatio >= 1.5f)
+        {
+            return "Trend: surging, with frequent hot or last-call windows.";
+        }
+
+        if (farmRatio >= 1.5f)
+        {
+            return "Trend: farm-rich, with repeated stable routing opportunities.";
+        }
+
+        if (averageLive >= 3.0f)
+        {
+            return "Trend: busy zone, with steady multi-FATE activity.";
+        }
+
+        return "Trend: calm zone, better suited to selective routing than constant chaining.";
+    }
+    private static string BuildShortReason(FateViewModel fate)
+    {
+        if (fate.HasBonus)
+        {
+            return "bonus lane";
+        }
+
+        if (fate.IsLikelyBoss)
+        {
+            return "boss-style pull";
+        }
+
+        if (fate.IsNearest)
+        {
+            return "closest live target";
+        }
+
+        if (fate.TimeRemainingSeconds <= 120)
+        {
+            return "short timer";
+        }
+
+        return "solid farm window";
+    }
+
+    private static string BuildTagLine(FateViewModel fate)
+    {
+        var tags = new List<string>();
+        if (fate.IsNearest)
+        {
+            tags.Add("Nearest");
+        }
+
+        if (fate.HasBonus)
+        {
+            tags.Add("Bonus");
+        }
+
+        if (fate.IsLikelyBoss)
+        {
+            tags.Add("Likely boss");
+        }
+
+        if (fate.IsFarmPriority)
+        {
+            tags.Add("Farm priority");
+        }
+
+        return string.Join("  |  ", tags);
+    }
+
+    private static string FormatSeenAgo(DateTime lastSeenUtc)
+    {
+        var span = DateTime.UtcNow - lastSeenUtc;
+        if (span.TotalMinutes < 1)
+        {
+            return "just now";
+        }
+
+        if (span.TotalHours < 1)
+        {
+            return $"{Math.Max(1, (int)span.TotalMinutes)}m ago";
+        }
+
+        return $"{Math.Max(1, (int)span.TotalHours)}h ago";
+    }
+
+    private int GetPartySize()
+    {
+        var count = 0;
+        foreach (var member in this.partyList)
+        {
+            if (member.GameObject is not null)
+            {
+                count++;
+            }
+        }
+
+        return Math.Max(1, count);
+    }
+
+    private static float ComputeAverage(int total, int count)
+        => count <= 0 ? 0f : (float)total / count;
+
+    private static string ComputePercent(int total, int count)
+    {
+        if (count <= 0)
+        {
+            return "0%";
+        }
+
+        return $"{(total * 100f / count):0}%";
+    }
+
+    private static float ComputeRatio(int total, int count)
+        => count <= 0 ? 0f : (float)total / count;
+    private static bool IsLikelyBossFate(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return false;
+        }
+
+        var normalized = name.ToLowerInvariant();
+        foreach (var hint in BossNameHints)
+        {
+            if (normalized.Contains(hint))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsFarmPriority(bool hasBonus, float distance, float progressPercent, long timeRemainingSeconds, bool isLikelyBoss)
+    {
+        if (hasBonus)
+        {
+            return true;
+        }
+
+        if (isLikelyBoss && timeRemainingSeconds > 180)
+        {
+            return true;
+        }
+
+        return distance <= 1400f && progressPercent <= 85f && timeRemainingSeconds >= 150;
+    }
+
+    private static int ComputePriorityScore(bool hasBonus, float distance, float progressPercent, long timeRemainingSeconds, bool isLikelyBoss, bool isFarmPriority, bool preferFarmPriority, bool partyAware, int partySize)
+    {
+        var score = 0;
+
+        if (hasBonus)
+        {
+            score += 40;
+        }
+
+        if (isLikelyBoss)
+        {
+            score += 18;
+        }
+
+        if (isFarmPriority)
+        {
+            score += preferFarmPriority ? 22 : 10;
+        }
+
+        if (timeRemainingSeconds <= 90)
+        {
+            score += 26;
+        }
+        else if (timeRemainingSeconds <= 240)
+        {
+            score += 16;
+        }
+        else if (timeRemainingSeconds <= 480)
+        {
+            score += 8;
+        }
+
+        if (distance <= 300f)
+        {
+            score += 24;
+        }
+        else if (distance <= 900f)
+        {
+            score += 16;
+        }
+        else if (distance <= 1800f)
+        {
+            score += 8;
+        }
+
+        if (progressPercent is >= 10f and <= 80f)
+        {
+            score += 12;
+        }
+        else if (progressPercent >= 95f)
+        {
+            score -= 10;
+        }
+
+        return score;
+    }
+
+    private static string GetUrgencyLabel(int priorityScore, long timeRemainingSeconds, float progressPercent, bool hasBonus)
+    {
+        if (timeRemainingSeconds <= 90 || progressPercent >= 90f)
+        {
+            return "Last call";
+        }
+
+        if (hasBonus || priorityScore >= 80)
+        {
+            return "Hot";
+        }
+
+        if (priorityScore >= 55)
+        {
+            return "Active";
+        }
+
+        if (priorityScore >= 32)
+        {
+            return "Watch";
+        }
+
+        return "Low";
+    }
+
+    private static Vector4 GetUrgencyColor(string urgencyLabel)
+        => urgencyLabel switch
+        {
+            "Last call" => new Vector4(0.98f, 0.45f, 0.38f, 1f),
+            "Hot" => new Vector4(0.95f, 0.82f, 0.42f, 1f),
+            "Active" => new Vector4(0.56f, 0.84f, 0.56f, 1f),
+            "Watch" => new Vector4(0.60f, 0.74f, 0.94f, 1f),
+            _ => new Vector4(0.70f, 0.70f, 0.76f, 1f),
+        };
+
+    private static string GetDirectionLabel(Vector3 from, Vector3 to)
+    {
+        var dx = to.X - from.X;
+        var dz = to.Z - from.Z;
+
+        if (MathF.Abs(dx) < 0.01f && MathF.Abs(dz) < 0.01f)
+        {
+            return "here";
+        }
+
+        var angle = MathF.Atan2(dx, -dz);
+        var normalized = angle < 0f ? angle + (MathF.PI * 2f) : angle;
+        var sector = (int)MathF.Round(normalized / (MathF.PI / 4f)) % 8;
+
+        return sector switch
+        {
+            0 => "north",
+            1 => "north-east",
+            2 => "east",
+            3 => "south-east",
+            4 => "south",
+            5 => "south-west",
+            6 => "west",
+            _ => "north-west",
+        };
+    }
+
+    private static string FormatTimeRemaining(long seconds)
+    {
+        if (seconds <= 0)
+        {
+            return "Done";
+        }
+
+        var minutes = seconds / 60;
+        var remainder = seconds % 60;
+        return minutes > 0 ? $"{minutes}m {remainder:00}s" : $"{remainder}s";
+    }
+
+    private sealed record FateViewModel(
+        string Key,
+        uint TerritoryTypeRowId,
+        string Name,
+        string ZoneName,
+        string LevelText,
+        float ProgressRatio,
+        string ProgressLabel,
+        string TimeRemainingLabel,
+        string DistanceLabel,
+        string StateLabel,
+        float Distance,
+        bool HasBonus,
+        bool IsLikelyBoss,
+        bool IsFarmPriority,
+        int PriorityScore,
+        string UrgencyLabel,
+        Vector4 UrgencyColor,
+        long TimeRemainingSeconds,
+        float ProgressPercent,
+        Vector3 Position,
+        bool IsNearest);
+
+    private sealed record CampaignProgress(int Current, int Target, string ProgressLabel)
+    {
+        public float Ratio => Target <= 0 ? 0f : Math.Clamp((float)Current / Target, 0f, 1f);
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

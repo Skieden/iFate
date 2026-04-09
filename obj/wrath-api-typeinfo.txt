@@ -1,0 +1,6 @@
+FullName=WrathCombo.API.WrathIPCWrapper
+IsClass=True
+IsValueType=False
+IsAbstract=True
+IsSealed=True
+BaseType=System.Object

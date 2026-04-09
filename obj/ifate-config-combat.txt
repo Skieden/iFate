@@ -1,0 +1,10 @@
+
+LineNumber Line
+---------- ----
+      4643   "EnableNativeCombat": true,
+      4646   "AutoExecuteCombatFateActions": false,
+      4648   "EnableBossModHandoff": true,
+      4649   "BossModPresetName": "Questionable",
+      4650   "BossModAiPresetName": "",
+
+

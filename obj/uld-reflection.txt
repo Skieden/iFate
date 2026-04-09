@@ -1,0 +1,4082 @@
+TYPE AddonCastBarEnemy+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonCastBarEnemy* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonCastBarEnemy* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.Graphics.Animation.AnimationResourceHandle
+
+TYPE FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture
+  FIELD System.UInt32 ActualWidth
+  FIELD System.UInt32 ActualHeight
+  FIELD System.UInt32 AllocatedWidth
+  FIELD System.UInt32 AllocatedHeight
+  FIELD System.UInt32 Width3
+  FIELD System.UInt32 Height3
+  FIELD System.UInt32 Depth
+  FIELD System.Byte MipLevel
+  FIELD System.Byte Unk55
+  FIELD System.Byte Unk56
+  FIELD System.Byte Unk57
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat TextureFormat
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags Flags
+  FIELD System.Byte ArraySize
+  FIELD System.Void* D3D11Texture2D
+  FIELD System.Void* D3D11ShaderResourceView
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture+TextureVirtualTable* VirtualTable
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Notifier Notifier
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Notifier* Next
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Notifier* Prev
+  FIELD System.Int32 StructSize
+  METHOD Texture* CreateTexture2D(Int32 width, Int32 height, Byte mipLevel, TextureFormat textureFormat, TextureFlags flags, UInt32 unk)
+  METHOD Texture* CreateTexture2D(Int32* size, Byte mipLevel, TextureFormat textureFormat, TextureFlags flags, UInt32 unk)
+  METHOD Boolean InitializeContents(Void* contents)
+  METHOD Void IncRef()
+  METHOD Void DecRef()
+
+TYPE FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture+Addresses
+  FIELD InteropGenerator.Runtime.Address InitializeContents
+
+TYPE FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture+Delegates+DecRef
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(Texture* thisPtr)
+  METHOD IAsyncResult BeginInvoke(Texture* thisPtr, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture+Delegates+IncRef
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(Texture* thisPtr)
+  METHOD IAsyncResult BeginInvoke(Texture* thisPtr, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture+Delegates+InitializeContents
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(Texture* thisPtr, Void* contents)
+  METHOD IAsyncResult BeginInvoke(Texture* thisPtr, Void* contents, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture+MemberFunctionPointers
+  PROP  InitializeContents
+  METHOD  get_InitializeContents()
+
+TYPE FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture+TextureVirtualTable
+  FIELD  IncRef
+  FIELD  DecRef
+
+TYPE FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags
+  FIELD System.UInt32 value__
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags DiscardPerFrame
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags DiscardPerMap
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags Managed
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags UserManaged
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags CpuRead
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags LocationMain
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags NoGpuRead
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags AlignedSize
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags EdgeCulling
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags LocationOnion
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags ReadWrite
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags Immutable
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags TextureRenderTarget
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags TextureDepthStencil
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags TextureType1D
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags TextureType2D
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags TextureType3D
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags TextureType2DArray
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags TextureTypeCube
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags TextureTypeMask
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags TextureSwizzle
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags TextureNoTiled
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags TextureNoSwizzle
+
+TYPE FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat
+  FIELD System.UInt32 value__
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat L8_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat A8_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat R8_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat R8_UINT
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat R16_UINT
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat R32_UINT
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat R8G8_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat B4G4R4A4_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat B5G5R5A1_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat B8G8R8A8_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat B8G8R8X8_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat R16_FLOAT
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat R32_FLOAT
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat R16G16_FLOAT
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat R32G32_FLOAT
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat R11G11B10_FLOAT
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat R16G16B16A16_FLOAT
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat R32G32B32A32_FLOAT
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat BC1_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat BC2_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat BC3_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat D16_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat D24_UNORM_S8_UINT
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat D16_UNORM_2
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat D24_UNORM_S8_UINT_2
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat BC4_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat BC5_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat BC6H_SF16
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat BC7_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat R16_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat R16G16_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat R10G10B10A2_UNORM_2
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat R10G10B10A2_UNORM
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat D24_UNORM_S8_UINT_3
+
+TYPE FFXIVClientStructs.FFXIV.Client.Sound.ISoundData+Delegates+GetSoundResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD SoundResourceHandle* Invoke(ISoundData* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ISoundData* thisPtr, AsyncCallback callback, Object object)
+  METHOD SoundResourceHandle* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.Sound.ISoundData+Delegates+LoadSoundResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(ISoundData* thisPtr, SoundResourceHandle* handle)
+  METHOD IAsyncResult BeginInvoke(ISoundData* thisPtr, SoundResourceHandle* handle, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.Sound.ISoundData+Delegates+SetSoundResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(ISoundData* thisPtr, SoundResourceHandle* handle)
+  METHOD IAsyncResult BeginInvoke(ISoundData* thisPtr, SoundResourceHandle* handle, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.Sound.SoundData+Delegates+GetSoundResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD SoundResourceHandle* Invoke(SoundData* thisPtr)
+  METHOD IAsyncResult BeginInvoke(SoundData* thisPtr, AsyncCallback callback, Object object)
+  METHOD SoundResourceHandle* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.Sound.SoundData+Delegates+LoadSoundResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(SoundData* thisPtr, SoundResourceHandle* handle)
+  METHOD IAsyncResult BeginInvoke(SoundData* thisPtr, SoundResourceHandle* handle, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.Sound.SoundData+Delegates+SetSoundResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(SoundData* thisPtr, SoundResourceHandle* handle)
+  METHOD IAsyncResult BeginInvoke(SoundData* thisPtr, SoundResourceHandle* handle, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ApricotResourceHandle
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType Type
+  FIELD System.UInt32 FileType
+  FIELD System.UInt32 Id
+  FIELD System.UInt32 FileSize
+  FIELD System.UInt32 FileSize2
+  FIELD System.UInt32 FileSize3
+  FIELD System.Byte UserData
+  FIELD FFXIVClientStructs.STD.StdString FileName
+  FIELD System.Byte LoadState
+  FIELD System.UInt32 RefCount
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.DefaultResourceHandle DefaultResourceHandle
+  FIELD System.Byte* Data
+  FIELD System.UInt64 Length
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ApricotResourceHandle+ApricotResourceHandleVirtualTable* VirtualTable
+  METHOD Boolean DecRef()
+  METHOD Boolean IncRef()
+  METHOD Byte GetUserData()
+  METHOD UInt64 GetLength()
+  METHOD Byte* GetData()
+  METHOD Boolean LoadIntoKernel()
+  METHOD Boolean Load(Void* contents, Boolean flag)
+  METHOD ReadOnlySpan`1 GetDataSpan()
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ApricotResourceHandle+ApricotResourceHandleVirtualTable
+  FIELD  GetUserData
+  FIELD  GetLength
+  FIELD  GetData
+  FIELD  LoadIntoKernel
+  FIELD  Load
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ApricotResourceHandle+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ApricotResourceHandle+Delegates+GetData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte* Invoke(ApricotResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ApricotResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ApricotResourceHandle+Delegates+GetLength
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD UInt64 Invoke(ApricotResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ApricotResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD UInt64 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ApricotResourceHandle+Delegates+GetUserData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte Invoke(ApricotResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ApricotResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ApricotResourceHandle+Delegates+Load
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(ApricotResourceHandle* thisPtr, Void* contents, Boolean flag)
+  METHOD IAsyncResult BeginInvoke(ApricotResourceHandle* thisPtr, Void* contents, Boolean flag, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ApricotResourceHandle+Delegates+LoadIntoKernel
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(ApricotResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ApricotResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.DefaultResourceHandle
+  FIELD System.Byte* Data
+  FIELD System.UInt64 Length
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle ResourceHandle
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType Type
+  FIELD System.UInt32 FileType
+  FIELD System.UInt32 Id
+  FIELD System.UInt32 FileSize
+  FIELD System.UInt32 FileSize2
+  FIELD System.UInt32 FileSize3
+  FIELD System.Byte UserData
+  FIELD FFXIVClientStructs.STD.StdString FileName
+  FIELD System.Byte LoadState
+  FIELD System.UInt32 RefCount
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.DefaultResourceHandle+DefaultResourceHandleVirtualTable* VirtualTable
+  METHOD Boolean DecRef()
+  METHOD Boolean IncRef()
+  METHOD Byte GetUserData()
+  METHOD UInt64 GetLength()
+  METHOD Byte* GetData()
+  METHOD Boolean LoadIntoKernel()
+  METHOD Boolean Load(Void* contents, Boolean flag)
+  METHOD ReadOnlySpan`1 GetDataSpan()
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.DefaultResourceHandle+DefaultResourceHandleVirtualTable
+  FIELD  GetUserData
+  FIELD  GetLength
+  FIELD  GetData
+  FIELD  LoadIntoKernel
+  FIELD  Load
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.DefaultResourceHandle+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.DefaultResourceHandle+Delegates+GetData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte* Invoke(DefaultResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(DefaultResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.DefaultResourceHandle+Delegates+GetLength
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD UInt64 Invoke(DefaultResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(DefaultResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD UInt64 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.DefaultResourceHandle+Delegates+GetUserData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte Invoke(DefaultResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(DefaultResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.DefaultResourceHandle+Delegates+Load
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(DefaultResourceHandle* thisPtr, Void* contents, Boolean flag)
+  METHOD IAsyncResult BeginInvoke(DefaultResourceHandle* thisPtr, Void* contents, Boolean flag, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.DefaultResourceHandle+Delegates+LoadIntoKernel
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(DefaultResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(DefaultResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Render.Material* Material
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderPackageResourceHandle* ShaderPackageResourceHandle
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+TextureEntry* Textures
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+AttributeSetEntry* AttributeSets
+  FIELD System.Byte* Strings
+  FIELD System.Byte* AdditionalData
+  FIELD System.Byte* DataSet
+  FIELD System.UInt16 ShpkNameOffset
+  FIELD System.Byte TextureCount
+  FIELD System.Byte UvSetCount
+  FIELD System.Byte ColorSetCount
+  FIELD System.Byte AdditionalDataSize
+  FIELD System.UInt16 DataSetSize
+  FIELD System.UInt16 TotalDataSize
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType Type
+  FIELD System.UInt32 FileType
+  FIELD System.UInt32 Id
+  FIELD System.UInt32 FileSize
+  FIELD System.UInt32 FileSize2
+  FIELD System.UInt32 FileSize3
+  FIELD System.Byte UserData
+  FIELD FFXIVClientStructs.STD.StdString FileName
+  FIELD System.Byte LoadState
+  FIELD System.UInt32 RefCount
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.DefaultResourceHandle DefaultResourceHandle
+  FIELD System.Byte* Data
+  FIELD System.UInt64 Length
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+MaterialResourceHandleVirtualTable* VirtualTable
+  FIELD System.Int32 StructSize
+  PROP System.Span`1[[FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+TextureEntry, FFXIVClientStructs, Version=0.0.7664.0, Culture=neutral, PublicKeyToken=null]] TexturesSpan
+  PROP System.Span`1[[FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+AttributeSetEntry, FFXIVClientStructs, Version=0.0.7664.0, Culture=neutral, PublicKeyToken=null]] AttributeSetsSpan
+  PROP System.UInt32 DataFlags
+  PROP System.Boolean HasColorTable
+  PROP System.Boolean HasStainTable
+  PROP System.Byte ColorTableWidthLog
+  PROP System.Byte ColorTableHeightLog
+  PROP System.Int32 ColorTableWidth
+  PROP System.Int32 ColorTableHeight
+  PROP System.Int32 ColorTableLength
+  PROP System.Half* ColorTable
+  PROP System.Span`1[[System.Half, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] ColorTableSpan
+  PROP System.Int32 StainTableRowByteLength
+  PROP System.Int32 StainTableByteLength
+  PROP System.Byte* StainTable
+  PROP System.Span`1[[System.Byte, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] StainTableSpan
+  PROP InteropGenerator.Runtime.CStringPointer ShpkName
+  METHOD Span`1 get_TexturesSpan()
+  METHOD Span`1 get_AttributeSetsSpan()
+  METHOD UInt32 get_DataFlags()
+  METHOD Boolean get_HasColorTable()
+  METHOD Boolean get_HasStainTable()
+  METHOD Byte get_ColorTableWidthLog()
+  METHOD Byte get_ColorTableHeightLog()
+  METHOD Int32 get_ColorTableWidth()
+  METHOD Int32 get_ColorTableHeight()
+  METHOD Int32 get_ColorTableLength()
+  METHOD Half* get_ColorTable()
+  METHOD Span`1 get_ColorTableSpan()
+  METHOD Int32 get_StainTableRowByteLength()
+  METHOD Int32 get_StainTableByteLength()
+  METHOD Byte* get_StainTable()
+  METHOD Span`1 get_StainTableSpan()
+  METHOD CStringPointer get_ShpkName()
+  METHOD CStringPointer TexturePath(Int32 index)
+  METHOD CStringPointer AttributeSetName(Int32 index)
+  METHOD Byte LoadTexFiles()
+  METHOD Byte LoadShpkFiles()
+  METHOD Texture* PrepareColorTable(Byte stain0Id, Byte stain1Id)
+  METHOD Void ReadStainingTemplate(UInt16* stainTable, Byte stainId, Half* colorTable, UInt32 stainChannel)
+  METHOD Boolean DecRef()
+  METHOD Boolean IncRef()
+  METHOD Byte GetUserData()
+  METHOD UInt64 GetLength()
+  METHOD Byte* GetData()
+  METHOD Boolean LoadIntoKernel()
+  METHOD Boolean Load(Void* contents, Boolean flag)
+  METHOD ReadOnlySpan`1 GetDataSpan()
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+Addresses
+  FIELD InteropGenerator.Runtime.Address LoadTexFiles
+  FIELD InteropGenerator.Runtime.Address LoadShpkFiles
+  FIELD InteropGenerator.Runtime.Address PrepareColorTable
+  FIELD InteropGenerator.Runtime.Address ReadStainingTemplate
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+AttributeSetEntry
+  FIELD System.UInt16 NameOffset
+  FIELD System.UInt16 Index
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+Delegates+GetData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte* Invoke(MaterialResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(MaterialResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+Delegates+GetLength
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD UInt64 Invoke(MaterialResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(MaterialResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD UInt64 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+Delegates+GetUserData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte Invoke(MaterialResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(MaterialResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+Delegates+Load
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(MaterialResourceHandle* thisPtr, Void* contents, Boolean flag)
+  METHOD IAsyncResult BeginInvoke(MaterialResourceHandle* thisPtr, Void* contents, Boolean flag, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+Delegates+LoadIntoKernel
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(MaterialResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(MaterialResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+Delegates+LoadShpkFiles
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte Invoke(MaterialResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(MaterialResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+Delegates+LoadTexFiles
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte Invoke(MaterialResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(MaterialResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+Delegates+PrepareColorTable
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Texture* Invoke(MaterialResourceHandle* thisPtr, Byte stain0Id, Byte stain1Id)
+  METHOD IAsyncResult BeginInvoke(MaterialResourceHandle* thisPtr, Byte stain0Id, Byte stain1Id, AsyncCallback callback, Object object)
+  METHOD Texture* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+Delegates+ReadStainingTemplate
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(MaterialResourceHandle* thisPtr, UInt16* stainTable, Byte stainId, Half* colorTable, UInt32 stainChannel)
+  METHOD IAsyncResult BeginInvoke(MaterialResourceHandle* thisPtr, UInt16* stainTable, Byte stainId, Half* colorTable, UInt32 stainChannel, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+MaterialResourceHandleVirtualTable
+  FIELD  GetUserData
+  FIELD  GetLength
+  FIELD  GetData
+  FIELD  LoadIntoKernel
+  FIELD  Load
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+MemberFunctionPointers
+  PROP  LoadTexFiles
+  PROP  LoadShpkFiles
+  PROP  PrepareColorTable
+  PROP  ReadStainingTemplate
+  METHOD  get_LoadTexFiles()
+  METHOD  get_LoadShpkFiles()
+  METHOD  get_PrepareColorTable()
+  METHOD  get_ReadStainingTemplate()
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle+TextureEntry
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.TextureResourceHandle* TextureResourceHandle
+  FIELD System.UInt16 PathOffset
+  FIELD System.UInt16 Flags
+  FIELD System.Int32 StructSize
+  PROP System.UInt16 Index1
+  PROP System.UInt16 Index2
+  PROP System.UInt16 Index3
+  PROP System.Boolean IsDX11
+  METHOD UInt16 get_Index1()
+  METHOD Void set_Index1(UInt16 value)
+  METHOD UInt16 get_Index2()
+  METHOD Void set_Index2(UInt16 value)
+  METHOD UInt16 get_Index3()
+  METHOD Void set_Index3(UInt16 value)
+  METHOD Boolean get_IsDX11()
+  METHOD Void set_IsDX11(Boolean value)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ModelResourceHandle
+  FIELD System.Byte* ModelData
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.MaterialResourceHandle** MaterialResourceHandles
+  FIELD FFXIVClientStructs.STD.StdMap`2[[InteropGenerator.Runtime.CStringPointer, InteropGenerator.Runtime, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null],[System.Int16, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] Attributes
+  FIELD FFXIVClientStructs.STD.StdMap`2[[InteropGenerator.Runtime.CStringPointer, InteropGenerator.Runtime, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null],[System.Int16, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] Shapes
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle ResourceHandle
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType Type
+  FIELD System.UInt32 FileType
+  FIELD System.UInt32 Id
+  FIELD System.UInt32 FileSize
+  FIELD System.UInt32 FileSize2
+  FIELD System.UInt32 FileSize3
+  FIELD System.Byte UserData
+  FIELD FFXIVClientStructs.STD.StdString FileName
+  FIELD System.Byte LoadState
+  FIELD System.UInt32 RefCount
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ModelResourceHandle+ModelResourceHandleVirtualTable* VirtualTable
+  FIELD System.Int32 StructSize
+  METHOD CStringPointer GetMaterialFileNameBySlot(UInt32 slot)
+  METHOD Boolean DecRef()
+  METHOD Boolean IncRef()
+  METHOD Byte GetUserData()
+  METHOD UInt64 GetLength()
+  METHOD Byte* GetData()
+  METHOD Boolean LoadIntoKernel()
+  METHOD Boolean Load(Void* contents, Boolean flag)
+  METHOD ReadOnlySpan`1 GetDataSpan()
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ModelResourceHandle+Addresses
+  FIELD InteropGenerator.Runtime.Address GetMaterialFileNameBySlot
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ModelResourceHandle+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ModelResourceHandle+Delegates+GetData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte* Invoke(ModelResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ModelResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ModelResourceHandle+Delegates+GetLength
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD UInt64 Invoke(ModelResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ModelResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD UInt64 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ModelResourceHandle+Delegates+GetMaterialFileNameBySlot
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD CStringPointer Invoke(ModelResourceHandle* thisPtr, UInt32 slot)
+  METHOD IAsyncResult BeginInvoke(ModelResourceHandle* thisPtr, UInt32 slot, AsyncCallback callback, Object object)
+  METHOD CStringPointer EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ModelResourceHandle+Delegates+GetUserData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte Invoke(ModelResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ModelResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ModelResourceHandle+Delegates+Load
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(ModelResourceHandle* thisPtr, Void* contents, Boolean flag)
+  METHOD IAsyncResult BeginInvoke(ModelResourceHandle* thisPtr, Void* contents, Boolean flag, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ModelResourceHandle+Delegates+LoadIntoKernel
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(ModelResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ModelResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ModelResourceHandle+MemberFunctionPointers
+  PROP  GetMaterialFileNameBySlot
+  METHOD  get_GetMaterialFileNameBySlot()
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ModelResourceHandle+ModelResourceHandleVirtualTable
+  FIELD  GetUserData
+  FIELD  GetLength
+  FIELD  GetData
+  FIELD  LoadIntoKernel
+  FIELD  Load
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType Type
+  FIELD System.UInt32 FileType
+  FIELD System.UInt32 Id
+  FIELD System.UInt32 FileSize
+  FIELD System.UInt32 FileSize2
+  FIELD System.UInt32 FileSize3
+  FIELD System.Byte UserData
+  FIELD FFXIVClientStructs.STD.StdString FileName
+  FIELD System.Byte LoadState
+  FIELD System.UInt32 RefCount
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle+ResourceHandleVirtualTable* VirtualTable
+  FIELD System.Int32 StructSize
+  METHOD ReadOnlySpan`1 GetDataSpan()
+  METHOD Boolean DecRef()
+  METHOD Boolean IncRef()
+  METHOD Byte GetUserData()
+  METHOD UInt64 GetLength()
+  METHOD Byte* GetData()
+  METHOD Boolean LoadIntoKernel()
+  METHOD Boolean Load(Void* contents, Boolean flag)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle+Addresses
+  FIELD InteropGenerator.Runtime.Address DecRef
+  FIELD InteropGenerator.Runtime.Address IncRef
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle+Delegates+DecRef
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(ResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle+Delegates+GetData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte* Invoke(ResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle+Delegates+GetLength
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD UInt64 Invoke(ResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD UInt64 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle+Delegates+GetUserData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte Invoke(ResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle+Delegates+IncRef
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(ResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle+Delegates+Load
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(ResourceHandle* thisPtr, Void* contents, Boolean flag)
+  METHOD IAsyncResult BeginInvoke(ResourceHandle* thisPtr, Void* contents, Boolean flag, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle+Delegates+LoadIntoKernel
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(ResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle+MemberFunctionPointers
+  PROP  DecRef
+  PROP  IncRef
+  METHOD  get_DecRef()
+  METHOD  get_IncRef()
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle+ResourceHandleVirtualTable
+  FIELD  GetUserData
+  FIELD  GetLength
+  FIELD  GetData
+  FIELD  LoadIntoKernel
+  FIELD  Load
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType
+  FIELD System.UInt32 Value
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory Category
+  FIELD System.Byte Unknown0A
+  FIELD System.Byte Expansion
+  METHOD ResourceHandleType op_Explicit(ResourceCategory value)
+  METHOD ResourceCategory op_Explicit(ResourceHandleType value)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory
+  FIELD System.UInt16 value__
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory Common
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory BgCommon
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory Bg
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory Cut
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory Chara
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory Shader
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory Ui
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory Sound
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory Vfx
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory UiScript
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory Exd
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory GameScript
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory Music
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory SqpackTest
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory Debug
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType+HandleCategory MaxCount
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderCodeResourceHandle
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Shader* Shader
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle ResourceHandle
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType Type
+  FIELD System.UInt32 FileType
+  FIELD System.UInt32 Id
+  FIELD System.UInt32 FileSize
+  FIELD System.UInt32 FileSize2
+  FIELD System.UInt32 FileSize3
+  FIELD System.Byte UserData
+  FIELD FFXIVClientStructs.STD.StdString FileName
+  FIELD System.Byte LoadState
+  FIELD System.UInt32 RefCount
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderCodeResourceHandle+ShaderCodeResourceHandleVirtualTable* VirtualTable
+  METHOD Boolean DecRef()
+  METHOD Boolean IncRef()
+  METHOD Byte GetUserData()
+  METHOD UInt64 GetLength()
+  METHOD Byte* GetData()
+  METHOD Boolean LoadIntoKernel()
+  METHOD Boolean Load(Void* contents, Boolean flag)
+  METHOD ReadOnlySpan`1 GetDataSpan()
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderCodeResourceHandle+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderCodeResourceHandle+Delegates+GetData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte* Invoke(ShaderCodeResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ShaderCodeResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderCodeResourceHandle+Delegates+GetLength
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD UInt64 Invoke(ShaderCodeResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ShaderCodeResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD UInt64 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderCodeResourceHandle+Delegates+GetUserData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte Invoke(ShaderCodeResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ShaderCodeResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderCodeResourceHandle+Delegates+Load
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(ShaderCodeResourceHandle* thisPtr, Void* contents, Boolean flag)
+  METHOD IAsyncResult BeginInvoke(ShaderCodeResourceHandle* thisPtr, Void* contents, Boolean flag, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderCodeResourceHandle+Delegates+LoadIntoKernel
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(ShaderCodeResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ShaderCodeResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderCodeResourceHandle+ShaderCodeResourceHandleVirtualTable
+  FIELD  GetUserData
+  FIELD  GetLength
+  FIELD  GetData
+  FIELD  LoadIntoKernel
+  FIELD  Load
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderPackageResourceHandle
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType Type
+  FIELD System.UInt32 FileType
+  FIELD System.UInt32 Id
+  FIELD System.UInt32 FileSize
+  FIELD System.UInt32 FileSize2
+  FIELD System.UInt32 FileSize3
+  FIELD System.Byte UserData
+  FIELD FFXIVClientStructs.STD.StdString FileName
+  FIELD System.Byte LoadState
+  FIELD System.UInt32 RefCount
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.DefaultResourceHandle DefaultResourceHandle
+  FIELD System.Byte* Data
+  FIELD System.UInt64 Length
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderPackageResourceHandle+ShaderPackageResourceHandleVirtualTable* VirtualTable
+  PROP FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.ShaderPackage* ShaderPackage
+  METHOD ShaderPackage* get_ShaderPackage()
+  METHOD Boolean DecRef()
+  METHOD Boolean IncRef()
+  METHOD Byte GetUserData()
+  METHOD UInt64 GetLength()
+  METHOD Byte* GetData()
+  METHOD Boolean LoadIntoKernel()
+  METHOD Boolean Load(Void* contents, Boolean flag)
+  METHOD ReadOnlySpan`1 GetDataSpan()
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderPackageResourceHandle+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderPackageResourceHandle+Delegates+GetData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte* Invoke(ShaderPackageResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ShaderPackageResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderPackageResourceHandle+Delegates+GetLength
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD UInt64 Invoke(ShaderPackageResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ShaderPackageResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD UInt64 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderPackageResourceHandle+Delegates+GetUserData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte Invoke(ShaderPackageResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ShaderPackageResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderPackageResourceHandle+Delegates+Load
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(ShaderPackageResourceHandle* thisPtr, Void* contents, Boolean flag)
+  METHOD IAsyncResult BeginInvoke(ShaderPackageResourceHandle* thisPtr, Void* contents, Boolean flag, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderPackageResourceHandle+Delegates+LoadIntoKernel
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(ShaderPackageResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(ShaderPackageResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ShaderPackageResourceHandle+ShaderPackageResourceHandleVirtualTable
+  FIELD  GetUserData
+  FIELD  GetLength
+  FIELD  GetData
+  FIELD  LoadIntoKernel
+  FIELD  Load
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SharedGroupResourceHandle
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType Type
+  FIELD System.UInt32 FileType
+  FIELD System.UInt32 Id
+  FIELD System.UInt32 FileSize
+  FIELD System.UInt32 FileSize2
+  FIELD System.UInt32 FileSize3
+  FIELD System.Byte UserData
+  FIELD FFXIVClientStructs.STD.StdString FileName
+  FIELD System.Byte LoadState
+  FIELD System.UInt32 RefCount
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.DefaultResourceHandle DefaultResourceHandle
+  FIELD System.Byte* Data
+  FIELD System.UInt64 Length
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SharedGroupResourceHandle+SharedGroupResourceHandleVirtualTable* VirtualTable
+  METHOD Boolean DecRef()
+  METHOD Boolean IncRef()
+  METHOD Byte GetUserData()
+  METHOD UInt64 GetLength()
+  METHOD Byte* GetData()
+  METHOD Boolean LoadIntoKernel()
+  METHOD Boolean Load(Void* contents, Boolean flag)
+  METHOD ReadOnlySpan`1 GetDataSpan()
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SharedGroupResourceHandle+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SharedGroupResourceHandle+Delegates+GetData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte* Invoke(SharedGroupResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(SharedGroupResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SharedGroupResourceHandle+Delegates+GetLength
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD UInt64 Invoke(SharedGroupResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(SharedGroupResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD UInt64 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SharedGroupResourceHandle+Delegates+GetUserData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte Invoke(SharedGroupResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(SharedGroupResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SharedGroupResourceHandle+Delegates+Load
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(SharedGroupResourceHandle* thisPtr, Void* contents, Boolean flag)
+  METHOD IAsyncResult BeginInvoke(SharedGroupResourceHandle* thisPtr, Void* contents, Boolean flag, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SharedGroupResourceHandle+Delegates+LoadIntoKernel
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(SharedGroupResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(SharedGroupResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SharedGroupResourceHandle+SharedGroupResourceHandleVirtualTable
+  FIELD  GetUserData
+  FIELD  GetLength
+  FIELD  GetData
+  FIELD  LoadIntoKernel
+  FIELD  Load
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SkeletonResourceHandle
+  FIELD System.UInt32 BoneCount
+  FIELD FFXIVClientStructs.Havok.Animation.Rig.hkaSkeleton* HavokSkeleton
+  FIELD FFXIVClientStructs.STD.StdMap`2[[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[FFXIVClientStructs.Interop.Pointer`1[[FFXIVClientStructs.Havok.Animation.Mapper.hkaSkeletonMapper, FFXIVClientStructs, Version=0.0.7664.0, Culture=neutral, PublicKeyToken=null]], FFXIVClientStructs, Version=0.0.7664.0, Culture=neutral, PublicKeyToken=null]] SkeletonMapperDict1
+  FIELD FFXIVClientStructs.STD.StdMap`2[[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[FFXIVClientStructs.Interop.Pointer`1[[FFXIVClientStructs.Havok.Animation.Mapper.hkaSkeletonMapper, FFXIVClientStructs, Version=0.0.7664.0, Culture=neutral, PublicKeyToken=null]], FFXIVClientStructs, Version=0.0.7664.0, Culture=neutral, PublicKeyToken=null]] SkeletonMapperDict2
+  FIELD FFXIVClientStructs.FFXIV.Common.Math.Matrix4x4* InverseBoneMatrix
+  FIELD FFXIVClientStructs.Havok.Common.Serialize.Util.hkLoader* HavokLoader
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SkeletonResourceHandle+SkeletonHeader SkeletonData
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType Type
+  FIELD System.UInt32 FileType
+  FIELD System.UInt32 Id
+  FIELD System.UInt32 FileSize
+  FIELD System.UInt32 FileSize2
+  FIELD System.UInt32 FileSize3
+  FIELD System.Byte UserData
+  FIELD FFXIVClientStructs.STD.StdString FileName
+  FIELD System.Byte LoadState
+  FIELD System.UInt32 RefCount
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.DefaultResourceHandle DefaultResourceHandle
+  FIELD System.Byte* Data
+  FIELD System.UInt64 Length
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SkeletonResourceHandle+SkeletonResourceHandleVirtualTable* VirtualTable
+  METHOD Boolean DecRef()
+  METHOD Boolean IncRef()
+  METHOD Byte GetUserData()
+  METHOD UInt64 GetLength()
+  METHOD Byte* GetData()
+  METHOD Boolean LoadIntoKernel()
+  METHOD Boolean Load(Void* contents, Boolean flag)
+  METHOD ReadOnlySpan`1 GetDataSpan()
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SkeletonResourceHandle+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SkeletonResourceHandle+Delegates+GetData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte* Invoke(SkeletonResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(SkeletonResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SkeletonResourceHandle+Delegates+GetLength
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD UInt64 Invoke(SkeletonResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(SkeletonResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD UInt64 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SkeletonResourceHandle+Delegates+GetUserData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte Invoke(SkeletonResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(SkeletonResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SkeletonResourceHandle+Delegates+Load
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(SkeletonResourceHandle* thisPtr, Void* contents, Boolean flag)
+  METHOD IAsyncResult BeginInvoke(SkeletonResourceHandle* thisPtr, Void* contents, Boolean flag, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SkeletonResourceHandle+Delegates+LoadIntoKernel
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(SkeletonResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(SkeletonResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SkeletonResourceHandle+SkeletonHeader
+  FIELD System.UInt32 SklbMagic
+  FIELD System.UInt32 SklbVersion
+  FIELD System.UInt32 LayerOffset
+  FIELD System.UInt32 SklbOffset
+  FIELD System.UInt16 ConnectBoneIndex
+  FIELD System.UInt16 pad
+  FIELD System.UInt32 CharacterId
+  FIELD FFXIVClientStructs.Interop.Generated.FixedSizeArray4`1[[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] _skeletonMappers
+  FIELD FFXIVClientStructs.Interop.Generated.FixedSizeArray4`1[[System.UInt16, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] _connectBoneIds
+  FIELD System.Int32 StructSize
+  PROP System.Span`1[[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] SkeletonMappers
+  PROP System.Span`1[[System.UInt16, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] ConnectBoneIds
+  METHOD Span`1 get_SkeletonMappers()
+  METHOD Span`1 get_ConnectBoneIds()
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SkeletonResourceHandle+SkeletonResourceHandleVirtualTable
+  FIELD  GetUserData
+  FIELD  GetLength
+  FIELD  GetData
+  FIELD  LoadIntoKernel
+  FIELD  Load
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SoundResourceHandle
+  FIELD System.UInt32 SoundDataRefCount
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle ResourceHandle
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType Type
+  FIELD System.UInt32 FileType
+  FIELD System.UInt32 Id
+  FIELD System.UInt32 FileSize
+  FIELD System.UInt32 FileSize2
+  FIELD System.UInt32 FileSize3
+  FIELD System.Byte UserData
+  FIELD FFXIVClientStructs.STD.StdString FileName
+  FIELD System.Byte LoadState
+  FIELD System.UInt32 RefCount
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SoundResourceHandle+SoundResourceHandleVirtualTable* VirtualTable
+  METHOD Boolean DecRef()
+  METHOD Boolean IncRef()
+  METHOD Byte GetUserData()
+  METHOD UInt64 GetLength()
+  METHOD Byte* GetData()
+  METHOD Boolean LoadIntoKernel()
+  METHOD Boolean Load(Void* contents, Boolean flag)
+  METHOD ReadOnlySpan`1 GetDataSpan()
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SoundResourceHandle+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SoundResourceHandle+Delegates+GetData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte* Invoke(SoundResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(SoundResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SoundResourceHandle+Delegates+GetLength
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD UInt64 Invoke(SoundResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(SoundResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD UInt64 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SoundResourceHandle+Delegates+GetUserData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte Invoke(SoundResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(SoundResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SoundResourceHandle+Delegates+Load
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(SoundResourceHandle* thisPtr, Void* contents, Boolean flag)
+  METHOD IAsyncResult BeginInvoke(SoundResourceHandle* thisPtr, Void* contents, Boolean flag, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SoundResourceHandle+Delegates+LoadIntoKernel
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(SoundResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(SoundResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.SoundResourceHandle+SoundResourceHandleVirtualTable
+  FIELD  GetUserData
+  FIELD  GetLength
+  FIELD  GetData
+  FIELD  LoadIntoKernel
+  FIELD  Load
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.TextureResourceHandle
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.TextureResourceHandle+TexFileHeader Header
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture* Texture
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture* TextureWhileLoading
+  FIELD System.Void* DataWhileLoading
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle ResourceHandle
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandleType Type
+  FIELD System.UInt32 FileType
+  FIELD System.UInt32 Id
+  FIELD System.UInt32 FileSize
+  FIELD System.UInt32 FileSize2
+  FIELD System.UInt32 FileSize3
+  FIELD System.Byte UserData
+  FIELD FFXIVClientStructs.STD.StdString FileName
+  FIELD System.Byte LoadState
+  FIELD System.UInt32 RefCount
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.TextureResourceHandle+TextureResourceHandleVirtualTable* VirtualTable
+  METHOD Boolean DecRef()
+  METHOD Boolean IncRef()
+  METHOD Byte GetUserData()
+  METHOD UInt64 GetLength()
+  METHOD Byte* GetData()
+  METHOD Boolean LoadIntoKernel()
+  METHOD Boolean Load(Void* contents, Boolean flag)
+  METHOD ReadOnlySpan`1 GetDataSpan()
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.TextureResourceHandle+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.TextureResourceHandle+Delegates+GetData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte* Invoke(TextureResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(TextureResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.TextureResourceHandle+Delegates+GetLength
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD UInt64 Invoke(TextureResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(TextureResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD UInt64 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.TextureResourceHandle+Delegates+GetUserData
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Byte Invoke(TextureResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(TextureResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Byte EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.TextureResourceHandle+Delegates+Load
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(TextureResourceHandle* thisPtr, Void* contents, Boolean flag)
+  METHOD IAsyncResult BeginInvoke(TextureResourceHandle* thisPtr, Void* contents, Boolean flag, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.TextureResourceHandle+Delegates+LoadIntoKernel
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(TextureResourceHandle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(TextureResourceHandle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.TextureResourceHandle+TexFileHeader
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFlags Type
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.TextureFormat Format
+  FIELD System.UInt16 Width
+  FIELD System.UInt16 Height
+  FIELD System.UInt16 Depth
+  FIELD System.Byte MipCountAndFlag
+  FIELD System.Byte ArraySize
+  FIELD FFXIVClientStructs.Interop.Generated.FixedSizeArray3`1[[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] _lodOffsets
+  FIELD FFXIVClientStructs.Interop.Generated.FixedSizeArray13`1[[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] _offsetsToSurfaces
+  FIELD System.Int32 StructSize
+  PROP System.Span`1[[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] LodOffsets
+  PROP System.Span`1[[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] OffsetsToSurfaces
+  METHOD Span`1 get_LodOffsets()
+  METHOD Span`1 get_OffsetsToSurfaces()
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.TextureResourceHandle+TextureResourceHandleVirtualTable
+  FIELD  GetUserData
+  FIELD  GetLength
+  FIELD  GetData
+  FIELD  LoadIntoKernel
+  FIELD  Load
+
+TYPE FFXIVClientStructs.FFXIV.Client.System.Resource.ResourceManager+Delegates+FindResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD ResourceHandle* Invoke(ResourceManager* thisPtr, ResourceCategory* category, UInt32* type, UInt32* hash)
+  METHOD IAsyncResult BeginInvoke(ResourceManager* thisPtr, ResourceCategory* category, UInt32* type, UInt32* hash, AsyncCallback callback, Object object)
+  METHOD ResourceHandle* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonActionBar+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonActionBar* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonActionBar* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonActionBarBase+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonActionBarBase* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonActionBarBase* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonActionBarX+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonActionBarX* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonActionBarX* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonActionCross+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonActionCross* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonActionCross* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonActionCrossEditor+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonActionCrossEditor* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonActionCrossEditor* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonActionDoubleCrossBase+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonActionDoubleCrossBase* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonActionDoubleCrossBase* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonActionMenu+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonActionMenu* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonActionMenu* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonAdventureNoteBook+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonAdventureNoteBook* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonAdventureNoteBook* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonAetherCurrent+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonAetherCurrent* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonAetherCurrent* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonAirShipExploration+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonAirShipExploration* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonAirShipExploration* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonAlliance48+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonAlliance48* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonAlliance48* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonAllianceListX+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonAllianceListX* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonAllianceListX* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonAOZNotebook+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonAOZNotebook* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonAOZNotebook* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonAreaMap+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonAreaMap* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonAreaMap* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonArmouryBoard+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonArmouryBoard* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonArmouryBoard* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonBagWidget+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonBagWidget* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonBagWidget* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonBank+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonBank* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonBank* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonBannerEditor+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonBannerEditor* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonBannerEditor* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonBuddy+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonBuddy* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonBuddy* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonCabinetWithdraw+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonCabinetWithdraw* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonCabinetWithdraw* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonCastBar+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonCastBar* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonCastBar* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonCharacter+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonCharacter* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonCharacter* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonCharacterClass+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonCharacterClass* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonCharacterClass* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonCharacterInspect+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonCharacterInspect* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonCharacterInspect* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonCharacterRepute+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonCharacterRepute* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonCharacterRepute* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonChatLog+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonChatLog* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonChatLog* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonChatLogPanel+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonChatLogPanel* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonChatLogPanel* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonChocoboBreedTraining+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonChocoboBreedTraining* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonChocoboBreedTraining* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonContentsFinder+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonContentsFinder* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonContentsFinder* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonContentsFinderConfirm+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonContentsFinderConfirm* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonContentsFinderConfirm* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonContextIconMenu+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonContextIconMenu* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonContextIconMenu* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonContextMenu+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonContextMenu* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonContextMenu* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonCurrency+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonCurrency* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonCurrency* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonCursor+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonCursor* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonCursor* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonCutSceneSelectString+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonCutSceneSelectString* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonCutSceneSelectString* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonDialogue+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonDialogue* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonDialogue* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonDragDrop+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonDragDrop* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonDragDrop* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonDtr+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonDtr* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonDtr* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonEnemyList+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonEnemyList* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonEnemyList* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonExp+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonExp* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonExp* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonFateProgress+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonFateProgress* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonFateProgress* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonFateReward+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonFateReward* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonFateReward* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonFieldMarker+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonFieldMarker* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonFieldMarker* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonFilter+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonFilter* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonFilter* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonFishGuide2+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonFishGuide2* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonFishGuide2* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonFishingNote+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonFishingNote* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonFishingNote* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonFlyText+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonFlyText* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonFlyText* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonFriendList+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonFriendList* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonFriendList* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGathering+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGathering* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGathering* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGatheringMasterpiece+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGatheringMasterpiece* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGatheringMasterpiece* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGcArmyCapture+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGcArmyCapture* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGcArmyCapture* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGcArmyExpedition+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGcArmyExpedition* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGcArmyExpedition* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGcArmyExpeditionResult+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGcArmyExpeditionResult* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGcArmyExpeditionResult* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGearSetList+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGearSetList* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGearSetList* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGlassSelect+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGlassSelect* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGlassSelect* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGoldSaucerInfo+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGoldSaucerInfo* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGoldSaucerInfo* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGrandCompanySupplyList+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGrandCompanySupplyList* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGrandCompanySupplyList* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGrandCompanySupplyReward+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGrandCompanySupplyReward* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGrandCompanySupplyReward* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGSInfoCardDeck+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGSInfoCardDeck* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGSInfoCardDeck* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGSInfoCardList+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGSInfoCardList* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGSInfoCardList* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGSInfoChocoboParam+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGSInfoChocoboParam* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGSInfoChocoboParam* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGSInfoEditDeck+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGSInfoEditDeck* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGSInfoEditDeck* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGSInfoEmj+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGSInfoEmj* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGSInfoEmj* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGSInfoGeneral+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGSInfoGeneral* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGSInfoGeneral* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGSInfoMinionBattle+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGSInfoMinionBattle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGSInfoMinionBattle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonGuildLeve+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonGuildLeve* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonGuildLeve* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonHudLayoutScreen+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonHudLayoutScreen* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonHudLayoutScreen* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonHudLayoutWindow+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonHudLayoutWindow* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonHudLayoutWindow* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonHWDAetherGauge+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonHWDAetherGauge* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonHWDAetherGauge* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonImage+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonImage* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonImage* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonImage3+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonImage3* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonImage3* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonInventory+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonInventory* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonInventory* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonInventoryBuddy+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonInventoryBuddy* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonInventoryBuddy* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonInventoryEvent+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonInventoryEvent* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonInventoryEvent* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonInventoryExpansion+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonInventoryExpansion* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonInventoryExpansion* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonInventoryGrid+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonInventoryGrid* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonInventoryGrid* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonInventoryLarge+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonInventoryLarge* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonInventoryLarge* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonInventoryRetainer+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonInventoryRetainer* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonInventoryRetainer* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonInventoryRetainerLarge+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonInventoryRetainerLarge* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonInventoryRetainerLarge* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonItemDetail+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonItemDetail* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonItemDetail* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonItemDetailBase+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonItemDetailBase* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonItemDetailBase* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonItemDetailCompare+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonItemDetailCompare* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonItemDetailCompare* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonItemInspectionList+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonItemInspectionList* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonItemInspectionList* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonItemInspectionResult+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonItemInspectionResult* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonItemInspectionResult* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonItemSearch+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonItemSearch* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonItemSearch* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonItemSearchResult+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonItemSearchResult* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonItemSearchResult* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHud+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHud* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHud* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudACN0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudACN0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudACN0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudAST0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudAST0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudAST0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudBLM0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudBLM0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudBLM0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudBLM1+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudBLM1* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudBLM1* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudBRD0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudBRD0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudBRD0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudDNC0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudDNC0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudDNC0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudDNC1+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudDNC1* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudDNC1* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudDRG0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudDRG0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudDRG0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudDRK0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudDRK0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudDRK0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudDRK1+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudDRK1* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudDRK1* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudGFF0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudGFF0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudGFF0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudGFF1+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudGFF1* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudGFF1* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudGNB0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudGNB0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudGNB0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudMCH0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudMCH0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudMCH0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudMNK0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudMNK0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudMNK0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudMNK1+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudMNK1* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudMNK1* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudNIN0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudNIN0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudNIN0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudNIN1+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudNIN1* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudNIN1* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudPLD0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudPLD0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudPLD0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudRDB0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudRDB0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudRDB0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudRDB1+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudRDB1* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudRDB1* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudRDM0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudRDM0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudRDM0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudRPM0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudRPM0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudRPM0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudRPM1+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudRPM1* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudRPM1* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudRRP0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudRRP0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudRRP0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudRRP1+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudRRP1* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudRRP1* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudSAM0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudSAM0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudSAM0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudSAM1+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudSAM1* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudSAM1* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudSCH0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudSCH0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudSCH0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudSMN0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudSMN0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudSMN0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudSMN1+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudSMN1* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudSMN1* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudWAR0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudWAR0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudWAR0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJobHudWHM0+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJobHudWHM0* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJobHudWHM0* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJournalDetail+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJournalDetail* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJournalDetail* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonJournalResult+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonJournalResult* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonJournalResult* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonLimitBreak+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonLimitBreak* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonLimitBreak* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonLookingForGroupDetail+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonLookingForGroupDetail* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonLookingForGroupDetail* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonLotteryDaily+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonLotteryDaily* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonLotteryDaily* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonLovmPaletteEdit+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonLovmPaletteEdit* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonLovmPaletteEdit* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonMacro+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonMacro* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonMacro* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonMaterializeDialog+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonMaterializeDialog* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonMaterializeDialog* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonMateriaRetrieveDialog+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonMateriaRetrieveDialog* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonMateriaRetrieveDialog* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonMinionMountBase+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonMinionMountBase* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonMinionMountBase* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonMiniTalk+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonMiniTalk* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonMiniTalk* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonMiragePrismPrismBox+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonMiragePrismPrismBox* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonMiragePrismPrismBox* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonMJICraftMaterialConfirmation+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonMJICraftMaterialConfirmation* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonMJICraftMaterialConfirmation* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonMJICraftScheduleSetting+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonMJICraftScheduleSetting* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonMJICraftScheduleSetting* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonMJIMinionNoteBook+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonMJIMinionNoteBook* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonMJIMinionNoteBook* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonMobHunt+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonMobHunt* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonMobHunt* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonMoney+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonMoney* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonMoney* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonMYCWarResultNotebook+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonMYCWarResultNotebook* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonMYCWarResultNotebook* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonNamePlate+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonNamePlate* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonNamePlate* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonNaviMap+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonNaviMap* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonNaviMap* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonNeedGreed+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonNeedGreed* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonNeedGreed* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonNotification+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonNotification* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonNotification* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonOperationGuide+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonOperationGuide* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonOperationGuide* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonOrnamentNoteBook+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonOrnamentNoteBook* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonOrnamentNoteBook* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonParameterWidget+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonParameterWidget* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonParameterWidget* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonPartyList+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonPartyList* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonPartyList* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonPvPCharacter+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonPvPCharacter* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonPvPCharacter* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonRaceChocoboResult+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonRaceChocoboResult* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonRaceChocoboResult* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonRaidFinder+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonRaidFinder* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonRaidFinder* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonRecipeMaterialList+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonRecipeMaterialList* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonRecipeMaterialList* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonRecipeNote+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonRecipeNote* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonRecipeNote* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonReconstructionBox+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonReconstructionBox* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonReconstructionBox* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonRelicNoteBook+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonRelicNoteBook* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonRelicNoteBook* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonRepair+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonRepair* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonRepair* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonRequest+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonRequest* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonRequest* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonRetainerItemTransferList+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonRetainerItemTransferList* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonRetainerItemTransferList* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonRetainerItemTransferProgress+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonRetainerItemTransferProgress* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonRetainerItemTransferProgress* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonRetainerList+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonRetainerList* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonRetainerList* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonRetainerSell+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonRetainerSell* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonRetainerSell* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonRetainerTaskAsk+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonRetainerTaskAsk* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonRetainerTaskAsk* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonRetainerTaskList+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonRetainerTaskList* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonRetainerTaskList* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonRetainerTaskResult+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonRetainerTaskResult* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonRetainerTaskResult* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonSalvageDialog+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonSalvageDialog* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonSalvageDialog* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonSalvageItemSelector+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonSalvageItemSelector* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonSalvageItemSelector* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonSatisfactionSupply+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonSatisfactionSupply* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonSatisfactionSupply* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonScreenFrame+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonScreenFrame* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonScreenFrame* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonScreenInfoChild+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonScreenInfoChild* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonScreenInfoChild* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonSelectIconString+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonSelectIconString* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonSelectIconString* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonSelectOk+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonSelectOk* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonSelectOk* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonSelectString+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonSelectString* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonSelectString* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonSelectYesno+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonSelectYesno* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonSelectYesno* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonShopCardDialog+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonShopCardDialog* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonShopCardDialog* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonSocial+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonSocial* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonSocial* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonSpearFishing+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonSpearFishing* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonSpearFishing* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonSynthesis+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonSynthesis* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonSynthesis* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonTalk+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonTalk* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonTalk* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonTeleport+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonTeleport* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonTeleport* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonTeleportTown+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonTeleportTown* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonTeleportTown* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonToDoList+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonToDoList* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonToDoList* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonTooltip+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonTooltip* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonTooltip* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonTrade+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonTrade* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonTrade* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonTripleTriad+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonTripleTriad* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonTripleTriad* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonWeeklyBingo+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonWeeklyBingo* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonWeeklyBingo* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Client.UI.AddonWeeklyPuzzle+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AddonWeeklyPuzzle* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AddonWeeklyPuzzle* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResource* Resource
+  FIELD System.Void* Crest
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture* KernelTexture
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.TextureType TextureType
+  FIELD System.Boolean CachedIsTextureReady
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+AtkTextureVirtualTable* VirtualTable
+  FIELD System.Int32 StructSize
+  METHOD Void Ctor()
+  METHOD Int32 LoadIconTexture(UInt32 iconId, IconSubFolder iconSubFolder)
+  METHOD Int32 LoadTexture(CStringPointer path, Int32 scale)
+  METHOD UInt32 GetTextureWidth()
+  METHOD UInt32 GetTextureHeight()
+  METHOD Int32 ReleaseTexture()
+  METHOD Int32 GetLoadState()
+  METHOD Boolean IsTextureReady()
+  METHOD Texture* GetKernelTexture()
+  METHOD Int32 GetIconPath(Byte* buffer, UInt32 iconId, Int32 textureScale, IconSubFolder iconSubFolder)
+  METHOD Void Destroy(Boolean free)
+  METHOD Int32 LoadTextureWithDefaultVersion(CStringPointer path)
+  METHOD Int32 LoadTexture(String path, Int32 scale)
+  METHOD Int32 LoadTexture(ReadOnlySpan`1 path, Int32 scale)
+  METHOD Int32 LoadTextureWithDefaultVersion(String path)
+  METHOD Int32 LoadTextureWithDefaultVersion(ReadOnlySpan`1 path)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Addresses
+  FIELD InteropGenerator.Runtime.Address Ctor
+  FIELD InteropGenerator.Runtime.Address LoadIconTexture
+  FIELD InteropGenerator.Runtime.Address LoadTexture
+  FIELD InteropGenerator.Runtime.Address GetTextureWidth
+  FIELD InteropGenerator.Runtime.Address GetTextureHeight
+  FIELD InteropGenerator.Runtime.Address ReleaseTexture
+  FIELD InteropGenerator.Runtime.Address GetLoadState
+  FIELD InteropGenerator.Runtime.Address IsTextureReady
+  FIELD InteropGenerator.Runtime.Address GetKernelTexture
+  FIELD InteropGenerator.Runtime.Address GetIconPath
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+AtkTextureVirtualTable
+  FIELD  Destroy
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+Ctor
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkTexture* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+Destroy
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkTexture* thisPtr, Boolean free)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, Boolean free, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+GetIconPath
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Int32 Invoke(Byte* buffer, UInt32 iconId, Int32 textureScale, IconSubFolder iconSubFolder)
+  METHOD IAsyncResult BeginInvoke(Byte* buffer, UInt32 iconId, Int32 textureScale, IconSubFolder iconSubFolder, AsyncCallback callback, Object object)
+  METHOD Int32 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+GetKernelTexture
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Texture* Invoke(AtkTexture* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, AsyncCallback callback, Object object)
+  METHOD Texture* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+GetLoadState
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Int32 Invoke(AtkTexture* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, AsyncCallback callback, Object object)
+  METHOD Int32 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+GetTextureHeight
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD UInt32 Invoke(AtkTexture* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, AsyncCallback callback, Object object)
+  METHOD UInt32 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+GetTextureWidth
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD UInt32 Invoke(AtkTexture* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, AsyncCallback callback, Object object)
+  METHOD UInt32 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+IsTextureReady
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AtkTexture* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+LoadIconTexture
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Int32 Invoke(AtkTexture* thisPtr, UInt32 iconId, IconSubFolder iconSubFolder)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, UInt32 iconId, IconSubFolder iconSubFolder, AsyncCallback callback, Object object)
+  METHOD Int32 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+LoadTexture
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Int32 Invoke(AtkTexture* thisPtr, CStringPointer path, Int32 scale)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, CStringPointer path, Int32 scale, AsyncCallback callback, Object object)
+  METHOD Int32 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+Delegates+ReleaseTexture
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Int32 Invoke(AtkTexture* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkTexture* thisPtr, AsyncCallback callback, Object object)
+  METHOD Int32 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture+MemberFunctionPointers
+  PROP  Ctor
+  PROP  LoadIconTexture
+  PROP  LoadTexture
+  PROP  GetTextureWidth
+  PROP  GetTextureHeight
+  PROP  ReleaseTexture
+  PROP  GetLoadState
+  PROP  IsTextureReady
+  PROP  GetKernelTexture
+  PROP  GetIconPath
+  METHOD  get_Ctor()
+  METHOD  get_LoadIconTexture()
+  METHOD  get_LoadTexture()
+  METHOD  get_GetTextureWidth()
+  METHOD  get_GetTextureHeight()
+  METHOD  get_ReleaseTexture()
+  METHOD  get_GetLoadState()
+  METHOD  get_IsTextureReady()
+  METHOD  get_GetKernelTexture()
+  METHOD  get_GetIconPath()
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResource
+  FIELD System.UInt32 TexPathHash
+  FIELD System.UInt32 IconId
+  FIELD FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.TextureResourceHandle* TexFileResourceHandle
+  FIELD FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture* KernelTextureObject
+  FIELD System.UInt16 Count
+  FIELD System.Byte Version
+  FIELD System.Byte ShareCount
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResourceManager
+  FIELD FFXIVClientStructs.STD.StdLinkedList`1[[FFXIVClientStructs.Interop.Pointer`1[[FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResource, FFXIVClientStructs, Version=0.0.7664.0, Culture=neutral, PublicKeyToken=null]], FFXIVClientStructs, Version=0.0.7664.0, Culture=neutral, PublicKeyToken=null]] LoadedTextures
+  FIELD System.Int32 DefaultTextureScale
+  FIELD FFXIVClientStructs.FFXIV.Component.Exd.ExdModule* ExdModule
+  FIELD System.Int32 IconLanguageSheetId
+  FIELD System.Int32 IconLanguage
+  FIELD FFXIVClientStructs.Interop.Generated.FixedSizeArray4`1[[FFXIVClientStructs.STD.StdPair`2[[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]], FFXIVClientStructs, Version=0.0.7664.0, Culture=neutral, PublicKeyToken=null]] _localizedIconRange
+  FIELD System.UInt32 LocalizedIconRangeCount
+  FIELD System.Int32 StructSize
+  PROP System.Span`1[[FFXIVClientStructs.STD.StdPair`2[[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]], FFXIVClientStructs, Version=0.0.7664.0, Culture=neutral, PublicKeyToken=null]] LocalizedIconRange
+  METHOD Int32 UnloadTexture(TextureResourceHandle* textureHandle)
+  METHOD AtkTextureResource* LoadIconTexture(Int32 iconId, IconSubFolder folder)
+  METHOD AtkTextureResource* LoadTexture(CStringPointer path, Int32 textureScale)
+  METHOD AtkTextureResource* LoadTexture(String path, Int32 textureScale)
+  METHOD AtkTextureResource* LoadTexture(ReadOnlySpan`1 path, Int32 textureScale)
+  METHOD Span`1 get_LocalizedIconRange()
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResourceManager+Addresses
+  FIELD InteropGenerator.Runtime.Address UnloadTexture
+  FIELD InteropGenerator.Runtime.Address LoadIconTexture
+  FIELD InteropGenerator.Runtime.Address LoadTexture
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResourceManager+Delegates
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResourceManager+Delegates+LoadIconTexture
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD AtkTextureResource* Invoke(AtkTextureResourceManager* thisPtr, Int32 iconId, IconSubFolder folder)
+  METHOD IAsyncResult BeginInvoke(AtkTextureResourceManager* thisPtr, Int32 iconId, IconSubFolder folder, AsyncCallback callback, Object object)
+  METHOD AtkTextureResource* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResourceManager+Delegates+LoadTexture
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD AtkTextureResource* Invoke(AtkTextureResourceManager* thisPtr, CStringPointer path, Int32 textureScale)
+  METHOD IAsyncResult BeginInvoke(AtkTextureResourceManager* thisPtr, CStringPointer path, Int32 textureScale, AsyncCallback callback, Object object)
+  METHOD AtkTextureResource* EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResourceManager+Delegates+UnloadTexture
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Int32 Invoke(AtkTextureResourceManager* thisPtr, TextureResourceHandle* textureHandle)
+  METHOD IAsyncResult BeginInvoke(AtkTextureResourceManager* thisPtr, TextureResourceHandle* textureHandle, AsyncCallback callback, Object object)
+  METHOD Int32 EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkTextureResourceManager+MemberFunctionPointers
+  PROP  UnloadTexture
+  PROP  LoadIconTexture
+  PROP  LoadTexture
+  METHOD  get_UnloadTexture()
+  METHOD  get_LoadIconTexture()
+  METHOD  get_LoadTexture()
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkUldAsset
+  FIELD System.UInt32 Id
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkTexture AtkTexture
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkUldManager+Delegates+SetupComponentFromULDResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkUldManager* thisPtr, Byte* uldResourceOffset, UInt32 componentId, UInt16* timeline, AtkUldAsset* uldAsset, AtkUldPartsList* uldPartList, UInt16 assetNum, UInt16 partsNum, AtkResourceRendererManager* renderManager, Boolean unkResourceBool, Boolean keepHandle)
+  METHOD IAsyncResult BeginInvoke(AtkUldManager* thisPtr, Byte* uldResourceOffset, UInt32 componentId, UInt16* timeline, AtkUldAsset* uldAsset, AtkUldPartsList* uldPartList, UInt16 assetNum, UInt16 partsNum, AtkResourceRendererManager* renderManager, Boolean unkResourceBool, Boolean keepHandle, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkUldManager+Delegates+SetupComponentTimelineFromULDResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkUldManager* thisPtr, Byte* uldResourceOffset, UInt32 componetId, AtkTimelineManager* atkTimeLineManager, AtkResNode* node)
+  METHOD IAsyncResult BeginInvoke(AtkUldManager* thisPtr, Byte* uldResourceOffset, UInt32 componetId, AtkTimelineManager* atkTimeLineManager, AtkResNode* node, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkUldManager+Delegates+SetupFromULDResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkUldManager* thisPtr, Byte* uldResourceOffset0, Byte* uldResoruceOffset1)
+  METHOD IAsyncResult BeginInvoke(AtkUldManager* thisPtr, Byte* uldResourceOffset0, Byte* uldResoruceOffset1, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkUldManager+Delegates+SetupTimelineFromULDResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Void Invoke(AtkUldManager* thisPtr, IMemorySpace* memSpace, Byte* uldResourceOffset0, Byte* uldResoruceOffset1, UInt16 timelineNum)
+  METHOD IAsyncResult BeginInvoke(AtkUldManager* thisPtr, IMemorySpace* memSpace, Byte* uldResourceOffset0, Byte* uldResoruceOffset1, UInt16 timelineNum, AsyncCallback callback, Object object)
+  METHOD Void EndInvoke(IAsyncResult result)
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkUldPart
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkUldAsset* UldAsset
+  FIELD System.UInt16 U
+  FIELD System.UInt16 V
+  FIELD System.UInt16 Width
+  FIELD System.UInt16 Height
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkUldPartsList
+  FIELD System.UInt32 Id
+  FIELD System.UInt32 PartCount
+  FIELD FFXIVClientStructs.FFXIV.Component.GUI.AtkUldPart* Parts
+
+TYPE FFXIVClientStructs.FFXIV.Component.GUI.AtkUnitBase+Delegates+LoadUldResourceHandle
+  FIELD System.Object _target
+  FIELD System.Object _methodBase
+  FIELD System.IntPtr _methodPtr
+  FIELD System.IntPtr _methodPtrAux
+  PROP System.Boolean HasSingleTarget
+  PROP System.Object Target
+  PROP System.Reflection.MethodInfo Method
+  METHOD Boolean Invoke(AtkUnitBase* thisPtr)
+  METHOD IAsyncResult BeginInvoke(AtkUnitBase* thisPtr, AsyncCallback callback, Object object)
+  METHOD Boolean EndInvoke(IAsyncResult result)
+

@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "Ff3E6Vz2YiY=",
+  "success": true,
+  "projectFilePath": "c:\\xampp\\ProjectX\\ffxiv-dalamud-plugin\\iFate\\iFate.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\kama7\\.nuget\\packages\\dalamudpackager\\14.0.1\\dalamudpackager.14.0.1.nupkg.sha512",
+    "C:\\Users\\kama7\\.nuget\\packages\\dotnet.reproduciblebuilds\\1.2.39\\dotnet.reproduciblebuilds.1.2.39.nupkg.sha512"
+  ],
+  "logs": []
+}

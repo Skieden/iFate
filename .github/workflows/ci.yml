@@ -1,0 +1,33 @@
+name: CI - Build and Test (Treat Warnings As Errors)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v3
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore iFate.sln
+
+      - name: Build (Treat warnings as errors)
+        run: dotnet build iFate.sln -c Release -p:TreatWarningsAsErrors=true --no-restore
+
+      - name: Run tests (Treat warnings as errors)
+        run: |
+          dotnet test Tests -c Release -p:TreatWarningsAsErrors=true --no-build --verbosity normal

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>iFate Presence Collector</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="scene-glow scene-glow-left"></div>
+  <div class="scene-glow scene-glow-right"></div>
+  <main class="shell">
+    <section class="masthead">
+      <p class="eyebrow">iFate Presence Collector</p>
+      <h1>Live plugin usage and zone coverage</h1>
+      <p class="lede">This dashboard shows opt-in presence heartbeats from iFate clients. Active users are grouped by current zone, world, and automation state.</p>
+      <div class="masthead-meta">
+        <span id="refreshState">Waiting for first refresh.</span>
+        <span id="thresholdState">Threshold unavailable.</span>
+      </div>
+    </section>
+
+    <section class="summary-grid">
+      <article class="summary-card">
+        <span class="summary-label">Active users</span>
+        <strong id="activeCount">-</strong>
+      </article>
+      <article class="summary-card">
+        <span class="summary-label">Active zones</span>
+        <strong id="zoneCount">-</strong>
+      </article>
+      <article class="summary-card">
+        <span class="summary-label">Active worlds</span>
+        <strong id="worldCount">-</strong>
+      </article>
+      <article class="summary-card accent-card">
+        <span class="summary-label">Known installs</span>
+        <strong id="knownCount">-</strong>
+      </article>
+    </section>
+
+    <section class="layout-grid">
+      <section class="panel zone-panel">
+        <div class="panel-head">
+          <h2>Zone breakdown</h2>
+          <span id="zoneMeta">-</span>
+        </div>
+        <div id="zoneGrid" class="zone-grid"></div>
+      </section>
+
+      <section class="panel client-panel">
+        <div class="panel-head">
+          <h2>Active clients</h2>
+          <span id="clientMeta">-</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Client</th>
+                <th>World</th>
+                <th>Zone</th>
+                <th>Map</th>
+                <th>Status</th>
+                <th>FATE</th>
+                <th>Seen</th>
+              </tr>
+            </thead>
+            <tbody id="clientRows">
+              <tr>
+                <td colspan="7" class="empty-state">No active heartbeats yet.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

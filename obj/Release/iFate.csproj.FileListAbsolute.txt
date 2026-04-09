@@ -1,0 +1,6 @@
+C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\artifacts\plugin\Release\iFate.deps.json
+C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\artifacts\plugin\Release\iFate.dll
+C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\obj\Release\iFate.csproj.AssemblyReference.cache
+C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\obj\Release\iFate.GeneratedMSBuildEditorConfig.editorconfig
+C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\obj\Release\iFate.csproj.CoreCompileInputs.cache
+C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\obj\Release\iFate.dll

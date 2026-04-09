@@ -1,0 +1,3 @@
+Dalamud.Interface.Textures.ISharedImmediateTexture
+Dalamud.Interface.Textures.TextureWraps.IDalamudTextureWrap
+Dalamud.Plugin.Services.ITextureProvider
