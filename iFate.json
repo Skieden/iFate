@@ -2,7 +2,7 @@
   "Author": "Shi",
   "Name": "iFate",
   "InternalName": "iFate",
-  "AssemblyVersion": "0.2.2.0",
+  "AssemblyVersion": "0.2.3-beta",
   "DalamudApiLevel": 14,
   "Punchline": "Track FATE activity with a cleaner in-game workflow.",
   "Description": "iFate is a modern Dalamud FATE companion focused on discovery, routing, zone awareness, and progression planning.",
@@ -21,6 +21,6 @@
     "ui"
   ],
   "AcceptsFeedback": true,
-  "CanUnloadAsync": false
+  "CanUnloadAsync": true
 }
 

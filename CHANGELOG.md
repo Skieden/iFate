@@ -4,6 +4,9 @@ All notable changes to this project should be recorded in this file.
 
 The release workflow uses the section matching the current `Version` in `iFate.csproj` as the GitHub release notes body, so keep each released version section current before pushing a `v<version>` tag.
 
+## [0.2.3-beta] - 2026-04-15
+- Bump version to 0.2.3-beta
+
 ## [0.2.1-beta] - 2026-04-07
 - Added a dedicated NPC FATE action engine that can locate event NPCs or objects, walk into range, and interact automatically.
 - Restored missing teleport quick actions in the main UI and field-intel pane.
