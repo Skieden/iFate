@@ -23,6 +23,9 @@ using Lumina.Excel.Sheets;
 using System.Diagnostics;
 using System.IO;
 using System.Text.RegularExpressions;
+using iFate.Services.Combat;
+using iFate.Services.Combat.Backends;
+using iFate.Services.Persistence;
 
 namespace iFate.Windows;
 
@@ -50,6 +53,8 @@ public sealed partial class MainWindow : Window, IDisposable
     private static readonly TimeSpan PostFateMountTimeout = TimeSpan.FromSeconds(10);
 
     private readonly Configuration configuration;
+    private readonly CombatLearningStore combatLearningStore;
+    private readonly CombatTelemetryStore combatTelemetryStore;
     private readonly IFateTable fateTable;
     private readonly IClientState clientState;
     private readonly IPlayerState playerState;
@@ -71,13 +76,24 @@ public sealed partial class MainWindow : Window, IDisposable
     private readonly ITextureProvider textureProvider;
     private readonly ActivityJournal activityJournal;
     private SelfAuditService? selfAuditService;
-    // Questionable step-by-step modal state
-    private List<iFate.Content.AnimusBookDefinition> questionableStepQueue = new();
-    private iFate.Content.AnimusBookDefinition? currentQuestionableStepBook;
-    private bool showQuestionableStepModalRequested = false;
     private readonly BossModIpcClient bossModIpc;
     private readonly WrathComboIpcClient wrathComboIpc;
     private readonly RotationSolverIpcClient rotationSolverIpc;
+    private readonly CombatBackendCompatibilityService combatBackendCompatibility;
+    private readonly CombatBackendPolicyService combatBackendPolicy;
+    private readonly CombatActivationGateService combatActivationGate;
+    private readonly CombatActivationBlockFormattingService combatActivationBlockFormatting;
+    private readonly CombatActivationExecutionService combatActivationExecution;
+    private readonly CombatStatusLogService combatStatusLog;
+    private readonly CombatBackendStateApplyService combatBackendStateApply;
+    private readonly CombatTelemetryDetailService combatTelemetryDetail;
+    private readonly AdaptiveCombatScoringService adaptiveCombatScoring;
+    private readonly CombatIpcTelemetryService combatTelemetry;
+    private readonly CombatCoordinatorService combatCoordinator;
+    private readonly BossModCombatStartHandler bossModCombatStart;
+    private readonly RotationSolverCombatStartHandler rotationSolverCombatStart;
+    private readonly WrathComboCombatStartHandler wrathComboCombatStart;
+    private readonly NativeCombatStartHandler nativeCombatStart;
     private readonly List<FateViewModel> visibleFates = [];
     private readonly List<FateViewModel> routeRecommendations = [];
     private readonly Dictionary<uint, MapPreviewTextureCacheEntry> mapPreviewTextureCache = new();
@@ -102,22 +118,21 @@ public sealed partial class MainWindow : Window, IDisposable
     private readonly TimeSpan ChatScanInterval = TimeSpan.FromSeconds(5);
     // Bulk apply undo snapshot for completion operations.
     private List<(FateZoneContentEntry Entry, int Previous)>? lastBulkApplySnapshot = null;
-    private List<(AnimusBookDefinition Book, AnimusObjectiveDefinition Objective, int Previous)>? lastBulkApplyAnimusSnapshot = null;
     private List<FateCompletionRecord>? lastBulkAppliedCompletionRecords = null;
     private DateTime lastBulkApplyUtc = DateTime.MinValue;
     private string? lastPendingCompletionWaitFingerprint;
     private DateTime lastPendingCompletionWaitUtc = DateTime.MinValue;
-    private bool showBulkApplyConfirmUi = false;
-    private int pendingBulkApplyCountForConfirm = 0;
 
     // Toast notification state
     private string? toastMessage = null;
     private DateTime toastExpirationUtc = DateTime.MinValue;
     private Vector4 toastColor = new(0.2f, 0.6f, 1f, 1f);
-    private readonly AnimusBooksControlPanelWindow animusBooksControlPanelWindow;
+    
 
-    public MainWindow(
+    internal MainWindow(
         Configuration configuration,
+        CombatLearningStore combatLearningStore,
+        CombatTelemetryStore combatTelemetryStore,
         IFateTable fateTable,
         IClientState clientState,
         IPlayerState playerState,
@@ -142,6 +157,8 @@ public sealed partial class MainWindow : Window, IDisposable
         : base("iFate###iFateMainWindow")
     {
         this.configuration = configuration;
+        this.combatLearningStore = combatLearningStore;
+        this.combatTelemetryStore = combatTelemetryStore;
         this.fateTable = fateTable;
         this.clientState = clientState;
         this.playerState = playerState;
@@ -161,6 +178,7 @@ public sealed partial class MainWindow : Window, IDisposable
         this.pluginInterface = pluginInterface;
         this.textureProvider = textureProvider;
         this.pluginLog = pluginLog;
+        try { this.LoadBundledMapFallbacks(); } catch { }
         this.diagnostics = diagnostics;
         this.activityJournal = activityJournal;
         this.greetingDraft = configuration.PreferredGreeting;
@@ -170,11 +188,28 @@ public sealed partial class MainWindow : Window, IDisposable
         this.bossModIpc = new BossModIpcClient(pluginInterface);
         this.wrathComboIpc = new WrathComboIpcClient(pluginInterface);
         this.rotationSolverIpc = new RotationSolverIpcClient(pluginInterface);
-        this.movementIpc = new MovementIpc(pluginInterface);
+        this.combatBackendCompatibility = new CombatBackendCompatibilityService(this.bossModIpc, this.wrathComboIpc, this.rotationSolverIpc);
+        this.combatBackendPolicy = new CombatBackendPolicyService();
+        this.combatActivationGate = new CombatActivationGateService();
+        this.combatActivationBlockFormatting = new CombatActivationBlockFormattingService();
+        this.combatActivationExecution = new CombatActivationExecutionService();
+        this.combatStatusLog = new CombatStatusLogService();
+        this.combatBackendStateApply = new CombatBackendStateApplyService();
+        this.combatTelemetryDetail = new CombatTelemetryDetailService();
+        this.adaptiveCombatScoring = new AdaptiveCombatScoringService();
+        this.combatTelemetry = new CombatIpcTelemetryService(this.combatTelemetryStore.ConfigDirectory);
+        this.combatCoordinator = new CombatCoordinatorService(
+            new CombatSessionCoordinator(),
+            new CombatConfiguredActivationPlannerService(),
+            new AdaptiveCombatSelectionService());
+        this.bossModCombatStart = new BossModCombatStartHandler(this.bossModIpc);
+        this.rotationSolverCombatStart = new RotationSolverCombatStartHandler(this.rotationSolverIpc);
+        this.wrathComboCombatStart = new WrathComboCombatStartHandler(this.wrathComboIpc);
+        this.nativeCombatStart = new NativeCombatStartHandler(() => this.GetCurrentNativeCombatProfile()?.Label);
+        this.movementIpc = new MovementIpc(pluginInterface, pluginLog);
         this.chatGui.CheckMessageHandled += this.OnChatMessageHandled;
         this.framework.Update += this.OnFrameworkUpdate;
         this.namePlateGui.OnPostDataUpdate += this.OnNamePlateDataUpdate;
-        this.animusBooksControlPanelWindow = new AnimusBooksControlPanelWindow(this);
 
         this.SizeConstraints = new WindowSizeConstraints
         {
@@ -188,11 +223,9 @@ public sealed partial class MainWindow : Window, IDisposable
         this.selfAuditService = service;
     }
 
-    public Window BooksControlPanelWindow => this.animusBooksControlPanelWindow;
-
     public void Dispose()
     {
-        if (this.activeFateInteraction is { } interaction && (interaction.BossModCombatActive || interaction.WrathComboCombatActive || interaction.RotationSolverCombatActive || interaction.NativeCombatActive))
+        if (this.activeFateInteraction is { } interaction && this.combatCoordinator.HasAnyActiveBackend(this.BuildCombatSessionSnapshot(interaction)))
         {
             this.StopAnyCombatSession(interaction, null, clearInteraction: false);
         }
@@ -206,40 +239,50 @@ public sealed partial class MainWindow : Window, IDisposable
 
     public override void Draw()
     {
-        var uiFrameStopwatch = Stopwatch.StartNew();
-        var uiPhases = new List<UiPhaseTiming>(12);
-
-        this.TickRuntimeForCurrentUiFrame(uiPhases);
-
-        var hasLiveData = this.clientState.IsLoggedIn && this.playerState.IsLoaded;
-        var hasVisibleFates = hasLiveData && this.visibleFates.Count > 0;
-        var selectedFate = hasVisibleFates ? this.GetSelectedFate() : null;
-        var diagnosticSummary = this.diagnostics.GetSummary();
-
-        this.ApplyWindowModeLayout();
-
-        if (this.configuration.UseControlPanelMode)
+        // Defensive: Skip draw if critical dependencies are not ready
+        if (this.configuration is null || this.clientState is null || this.playerState is null)
         {
-            this.RecordUiPhase(uiPhases, "DrawControlPanel", () => this.DrawControlPanel(selectedFate));
-            this.RecordUiPhase(uiPhases, "DrawToastOverlay", () =>
-            {
-                try { this.DrawToastOverlay(); } catch (Exception ex) { this.ReportRuntimeWarning("UI", "DrawToastOverlay failed.", ex); }
-            });
-
-            uiFrameStopwatch.Stop();
-            this.ReportSlowUiFrame(uiPhases, uiFrameStopwatch.Elapsed.TotalMilliseconds);
             return;
         }
 
-        // Top toolbar and quick filters provide prominent, easy-to-reach actions and toggles
-        this.RecordUiPhase(uiPhases, "DrawTopToolbar", () =>
+        try
         {
-            try { this.DrawTopToolbar(selectedFate); } catch (Exception ex) { this.ReportRuntimeError("UI", "DrawTopToolbar failed.", ex); }
-        });
-        this.RecordUiPhase(uiPhases, "DrawQuickFilterRow", () =>
-        {
-            try { this.DrawQuickFilterRow(); } catch (Exception ex) { this.ReportRuntimeError("UI", "DrawQuickFilterRow failed.", ex); }
-        });
+            var uiFrameStopwatch = Stopwatch.StartNew();
+            var uiPhases = new List<UiPhaseTiming>(12);
+
+            this.TickRuntimeForCurrentUiFrame(uiPhases);
+
+            var hasLiveData = this.clientState.IsLoggedIn && this.playerState.IsLoaded;
+            var hasVisibleFates = hasLiveData && this.visibleFates.Count > 0;
+            var selectedFate = hasVisibleFates ? this.GetSelectedFate() : null;
+            var diagnosticSummary = this.diagnostics is null
+                ? default(RuntimeDiagnosticSummary)
+                : this.diagnostics.GetSummary();
+
+            this.ApplyWindowModeLayout();
+
+            if (this.configuration.UseControlPanelMode)
+            {
+                this.RecordUiPhase(uiPhases, "DrawControlPanel", () => this.DrawControlPanel(selectedFate));
+                this.RecordUiPhase(uiPhases, "DrawToastOverlay", () =>
+                {
+                    try { this.DrawToastOverlay(); } catch (Exception ex) { this.ReportRuntimeWarning("UI", "DrawToastOverlay failed.", ex); }
+                });
+
+                uiFrameStopwatch.Stop();
+                this.ReportSlowUiFrame(uiPhases, uiFrameStopwatch.Elapsed.TotalMilliseconds);
+                return;
+            }
+
+            // Top toolbar and quick filters provide prominent, easy-to-reach actions and toggles
+            this.RecordUiPhase(uiPhases, "DrawTopToolbar", () =>
+            {
+                try { this.DrawTopToolbar(selectedFate); } catch (Exception ex) { this.ReportRuntimeError("UI", "DrawTopToolbar failed.", ex); }
+            });
+            this.RecordUiPhase(uiPhases, "DrawQuickFilterRow", () =>
+            {
+                try { this.DrawQuickFilterRow(); } catch (Exception ex) { this.ReportRuntimeError("UI", "DrawQuickFilterRow failed.", ex); }
+            });
 
         this.RecordUiPhase(uiPhases, "DrawStatusBar", this.DrawStatusBar);
         ImGui.Spacing();
@@ -308,9 +351,9 @@ public sealed partial class MainWindow : Window, IDisposable
                 ImGui.EndTabItem();
             }
 
-            if (ImGui.BeginTabItem("Relic Tracker"))
+            if (ImGui.BeginTabItem("Route Planner"))
             {
-                this.RecordUiPhase(uiPhases, "DrawRelicTrackerTab", this.DrawRelicTrackerTab);
+                this.RecordUiPhase(uiPhases, "DrawRoutePlannerTab", this.DrawRoutePlannerTab);
                 ImGui.EndTabItem();
             }
 
@@ -353,6 +396,11 @@ public sealed partial class MainWindow : Window, IDisposable
 
         uiFrameStopwatch.Stop();
         this.ReportSlowUiFrame(uiPhases, uiFrameStopwatch.Elapsed.TotalMilliseconds);
+        }
+        catch (Exception ex)
+        {
+            this.ReportRuntimeError("UI", "Draw method failed unexpectedly.", ex);
+        }
     }
 
     private bool UseCompactLayout(float widthThreshold)
@@ -484,6 +532,12 @@ public sealed partial class MainWindow : Window, IDisposable
             ImGui.EndTabItem();
         }
 
+        if (ImGui.BeginTabItem("Route Planner"))
+        {
+            this.DrawRoutePlannerTab();
+            ImGui.EndTabItem();
+        }
+
         if (ImGui.BeginTabItem("Sightings"))
         {
             this.DrawSightingsTab();
@@ -496,17 +550,10 @@ public sealed partial class MainWindow : Window, IDisposable
     private void TriggerBulkApplyFromToolbar()
     {
         var pending = this.configuration.FateCompletions.Where(completion => !completion.Applied).ToList();
-        var readyCountPreview = pending.Count(this.IsReadyDetectedCompletion);
-        if (readyCountPreview == 0)
+        if (pending.Count == 0)
         {
             this.RecordManualActivity("Completions", "Bulk apply requested", "No ready completions were available to apply.");
             this.pluginLog?.Information("No ready completions to apply.");
-        }
-        else if (this.configuration.ConfirmBeforeBulkApply)
-        {
-            this.RecordManualActivity("Completions", "Bulk apply requested", $"Awaiting confirmation for {readyCountPreview} ready completion(s).");
-            this.showBulkApplyConfirmUi = true;
-            this.pendingBulkApplyCountForConfirm = readyCountPreview;
         }
         else
         {
@@ -741,27 +788,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void DrawTopToolbarUtilityButtons(bool compactToolbar)
     {
-        if (compactToolbar)
-        {
-            if (ImGui.BeginTable("iFateTopToolbarUtilityButtonsCompact", 2, ImGuiTableFlags.SizingStretchSame))
-            {
-                ImGui.TableNextRow();
-
-                ImGui.TableNextColumn();
-                this.DrawBooksControlPanelToggleButton(fullWidth: true);
-
-                ImGui.TableNextColumn();
-                this.DrawWindowModeToggleButton(fullWidth: true);
-
-                ImGui.EndTable();
-            }
-
-            return;
-        }
-
-        this.DrawBooksControlPanelToggleButton(fullWidth: false);
-        ImGui.SameLine();
-        this.DrawWindowModeToggleButton(fullWidth: false);
+        this.DrawWindowModeToggleButton(fullWidth: compactToolbar);
     }
 
     // Compact quick-filter row for easier access to common filters
@@ -944,6 +971,32 @@ public sealed partial class MainWindow : Window, IDisposable
         if (ImGui.Checkbox("Track campaign when applying completions", ref trackOnApply))
         {
             this.configuration.AutoTrackOnApply = trackOnApply;
+            this.configuration.Save();
+        }
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
+        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Questionable (Leve automation)");
+
+        var enableQuestionable = this.configuration.EnableQuestionableAutomation;
+        if (ImGui.Checkbox("Enable Questionable automation (accept/run/hand-in)", ref enableQuestionable))
+        {
+            this.configuration.EnableQuestionableAutomation = enableQuestionable;
+            this.configuration.Save();
+        }
+
+        var questionableStepByStep = this.configuration.QuestionableStepByStepMode;
+        if (ImGui.Checkbox("Step-by-step mode (confirm each step)", ref questionableStepByStep))
+        {
+            this.configuration.QuestionableStepByStepMode = questionableStepByStep;
+            this.configuration.Save();
+        }
+
+        var questionableDryRun = this.configuration.QuestionableDryRunByDefault;
+        if (ImGui.Checkbox("Dry-run by default (do not perform actions)", ref questionableDryRun))
+        {
+            this.configuration.QuestionableDryRunByDefault = questionableDryRun;
             this.configuration.Save();
         }
 
@@ -1444,6 +1497,29 @@ public sealed partial class MainWindow : Window, IDisposable
             return true;
         }
 
+        // Fallback: look for external bundled images under Content/MapFallbacks
+        try
+        {
+            var exeDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(exeDir))
+            {
+                var fallbackDir = Path.Combine(exeDir, "Content", "MapFallbacks");
+                if (Directory.Exists(fallbackDir))
+                {
+                    var candidates = Directory.GetFiles(fallbackDir, $"{territoryTypeRowId}_{mapId}.*");
+                    if (candidates.Length > 0)
+                    {
+                        texturePath = candidates[0];
+                        return true;
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            try { this.pluginLog?.Warning("Map fallback loader error: {0}", ex.Message); } catch { }
+        }
+
         texturePath = string.Empty;
         return false;
     }
@@ -1470,12 +1546,43 @@ public sealed partial class MainWindow : Window, IDisposable
         return !string.IsNullOrWhiteSpace(texturePath);
     }
 
+    private void LoadBundledMapFallbacks()
+    {
+        try
+        {
+            var exeDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? string.Empty;
+            if (string.IsNullOrEmpty(exeDir)) return;
+            var fallbackDir = Path.Combine(exeDir, "Content", "MapFallbacks");
+            if (!Directory.Exists(fallbackDir)) return;
+
+            foreach (var file in Directory.EnumerateFiles(fallbackDir))
+            {
+                try
+                {
+                    var name = Path.GetFileNameWithoutExtension(file);
+                    if (string.IsNullOrWhiteSpace(name)) continue;
+                    var parts = name.Split('_');
+                    if (parts.Length < 2) continue;
+                    // assume final token is mapId
+                    if (!uint.TryParse(parts[^1], out var mapId)) continue;
+
+                    var texture = this.textureProvider.GetFromGame(file);
+                    var entry = new MapPreviewTextureCacheEntry(file, texture);
+                    this.mapPreviewTextureCache[mapId] = entry;
+                }
+                catch { }
+            }
+        }
+        catch (Exception ex)
+        {
+            try { this.pluginLog?.Warning("LoadBundledMapFallbacks failed: {0}", ex.Message); } catch { }
+        }
+    }
+
     private string contentSearchQuery = string.Empty;
 
     private void DrawContentCatalogSummary()
     {
-        this.SyncInventoryProgress();
-
         ImGui.TextWrapped("Permanent FATE progression currently tracked by iFate. Time-limited crossover events are intentionally left out so the planner stays reliable.");
         ImGui.Spacing();
 
@@ -2701,26 +2808,21 @@ public sealed partial class MainWindow : Window, IDisposable
                 this.TrackCampaignForEntry(entry, ActivityJournalOrigin.Automated);
             }
 
-            var animusCredits = this.ApplySelectedAnimusBookFateCredits([rec]);
-
             rec.Applied = true;
             this.configuration.Save();
             this.RecordAutomatedActivity(
                 "Completions",
                 "Applied detected completion",
-                $"Mapped {rec.Key} to {entry.ProgressKey} (track={trackCampaign}, animusObjectives={animusCredits.ObjectiveCount}).",
+                $"Mapped {rec.Key} to {entry.ProgressKey} (track={trackCampaign}).",
                 rec.Key,
                 rec.Name);
             this.pluginLog?.Information(
-                "Applied detected completion {Key} to {ProgressKey} (track={Track}, animusObjectives={AnimusObjectives})",
+                "Applied detected completion {Key} to {ProgressKey} (track={Track})",
                 rec.Key,
                 entry.ProgressKey,
-                trackCampaign,
-                animusCredits.ObjectiveCount);
+                trackCampaign);
             this.ShowToast(
-                animusCredits.ObjectiveCount > 0
-                    ? $"Applied completion to {entry.Title} and {animusCredits.ObjectiveCount} book objective(s)"
-                    : $"Applied completion to {entry.Title}",
+                $"Applied completion to {entry.Title}",
                 2200);
         }
         catch (Exception ex)
@@ -3076,14 +3178,12 @@ public sealed partial class MainWindow : Window, IDisposable
             using var activityScope = this.PushActivityContext(origin, "Completions");
 
             var mapping = new Dictionary<string, (FateZoneContentEntry Entry, int Count, int Previous)>(StringComparer.OrdinalIgnoreCase);
-            var animusMapping = new Dictionary<string, (AnimusBookDefinition Book, AnimusObjectiveDefinition Objective, int Count, int Previous)>(StringComparer.OrdinalIgnoreCase);
             var appliedRecords = new List<FateCompletionRecord>();
 
             foreach (var rec in pending)
             {
                 try
                 {
-                    var matchedAny = false;
                     var mapped = this.MapCompletionToEntry(rec);
                     if (mapped is not null)
                     {
@@ -3097,26 +3197,6 @@ public sealed partial class MainWindow : Window, IDisposable
                             mapping[mapped.ProgressKey] = (cur.Entry, cur.Count + 1, cur.Previous);
                         }
 
-                        matchedAny = true;
-                    }
-
-                    if (this.TryResolveSelectedAnimusFateObjective(rec.Name, out var animusBook, out var animusObjective))
-                    {
-                        var previous = this.GetAnimusObjectiveCurrent(animusObjective);
-                        if (!animusMapping.TryGetValue(animusObjective.ProgressKey, out var currentCredit))
-                        {
-                            animusMapping[animusObjective.ProgressKey] = (animusBook, animusObjective, 1, previous);
-                        }
-                        else
-                        {
-                            animusMapping[animusObjective.ProgressKey] = (currentCredit.Book, currentCredit.Objective, currentCredit.Count + 1, currentCredit.Previous);
-                        }
-
-                        matchedAny = true;
-                    }
-
-                    if (matchedAny)
-                    {
                         appliedRecords.Add(rec);
                     }
                 }
@@ -3126,7 +3206,7 @@ public sealed partial class MainWindow : Window, IDisposable
                 }
             }
 
-            if (mapping.Count == 0 && animusMapping.Count == 0)
+            if (mapping.Count == 0)
             {
                 this.RecordPendingCompletionMappingWait(origin, pending, trackCampaign);
                 return;
@@ -3137,7 +3217,7 @@ public sealed partial class MainWindow : Window, IDisposable
                 origin,
                 "Completions",
                 "Applying ready completions",
-                $"Pending={pending.Count}, trackCampaign={trackCampaign}. CampaignTargets={mapping.Count}, AnimusTargets={animusMapping.Count}.");
+                $"Pending={pending.Count}, trackCampaign={trackCampaign}. CampaignTargets={mapping.Count}.");
 
             foreach (var kvp in mapping)
             {
@@ -3155,26 +3235,6 @@ public sealed partial class MainWindow : Window, IDisposable
                 }
             }
 
-            var appliedAnimusObjectives = 0;
-            foreach (var credit in animusMapping.Values)
-            {
-                try
-                {
-                    var target = Math.Min(credit.Objective.TargetCount, credit.Previous + credit.Count);
-                    if (target == credit.Previous)
-                    {
-                        continue;
-                    }
-
-                    this.SetAnimusObjectiveProgress(credit.Book, credit.Objective, target);
-                    appliedAnimusObjectives++;
-                }
-                catch (Exception ex)
-                {
-                    this.ReportRuntimeWarning("Bulk apply", $"Failed to credit selected Animus objective {credit.Objective.ProgressKey} during bulk apply.", ex);
-                }
-            }
-
             foreach (var rec in appliedRecords)
             {
                 rec.Applied = true;
@@ -3183,10 +3243,6 @@ public sealed partial class MainWindow : Window, IDisposable
             this.configuration.Save();
 
             this.lastBulkApplySnapshot = mapping.Select(k => (k.Value.Entry, k.Value.Previous)).ToList();
-            this.lastBulkApplyAnimusSnapshot = animusMapping.Values
-                .Where(credit => Math.Min(credit.Objective.TargetCount, credit.Previous + credit.Count) != credit.Previous)
-                .Select(credit => (credit.Book, credit.Objective, credit.Previous))
-                .ToList();
             this.lastBulkAppliedCompletionRecords = appliedRecords.ToList();
             this.lastBulkApplyUtc = DateTime.UtcNow;
 
@@ -3194,12 +3250,11 @@ public sealed partial class MainWindow : Window, IDisposable
                 origin,
                 "Completions",
                 "Bulk-applied ready completions",
-                $"Applied {appliedRecords.Count} completion(s) across {mapping.Count} campaign target(s) and {appliedAnimusObjectives} Animus objective(s). TrackCampaign={trackCampaign}.");
+                $"Applied {appliedRecords.Count} completion(s) across {mapping.Count} campaign target(s). TrackCampaign={trackCampaign}.");
             this.pluginLog?.Information(
-                "Bulk-applied {Count} ready completions across {CampaignTargets} campaign target(s) and {AnimusTargets} Animus objective(s)",
+                "Bulk-applied {Count} ready completions across {CampaignTargets} campaign target(s)",
                 appliedRecords.Count,
-                mapping.Count,
-                appliedAnimusObjectives);
+                mapping.Count);
             this.ShowToast($"Applied {appliedRecords.Count} ready completion(s)", 3500);
         }
         catch (Exception ex)
@@ -3280,12 +3335,11 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void UndoLastBulkApply()
     {
-        if ((this.lastBulkApplySnapshot is null || this.lastBulkApplySnapshot.Count == 0)
-            && (this.lastBulkApplyAnimusSnapshot is null || this.lastBulkApplyAnimusSnapshot.Count == 0)) return;
+        if (this.lastBulkApplySnapshot is null || this.lastBulkApplySnapshot.Count == 0) return;
 
         try
         {
-            foreach (var change in this.lastBulkApplySnapshot ?? [])
+            foreach (var change in this.lastBulkApplySnapshot)
             {
                 try
                 {
@@ -3297,18 +3351,6 @@ public sealed partial class MainWindow : Window, IDisposable
                 }
             }
 
-            foreach (var change in this.lastBulkApplyAnimusSnapshot ?? [])
-            {
-                try
-                {
-                    this.SetAnimusObjectiveProgress(change.Book, change.Objective, change.Previous);
-                }
-                catch (Exception ex)
-                {
-                    this.ReportRuntimeWarning("Bulk apply", $"Failed to restore Animus objective {change.Objective.ProgressKey} while undoing bulk apply.", ex);
-                }
-            }
-
             foreach (var rec in this.lastBulkAppliedCompletionRecords ?? [])
             {
                 rec.Applied = false;
@@ -3317,7 +3359,7 @@ public sealed partial class MainWindow : Window, IDisposable
             this.configuration.Save();
             this.pluginLog?.Information(
                 "Undid last bulk apply of {Count} change(s)",
-                (this.lastBulkApplySnapshot?.Count ?? 0) + (this.lastBulkApplyAnimusSnapshot?.Count ?? 0));
+                this.lastBulkApplySnapshot.Count);
         }
         catch (Exception ex)
         {
@@ -3326,7 +3368,6 @@ public sealed partial class MainWindow : Window, IDisposable
         finally
         {
             this.lastBulkApplySnapshot = null;
-            this.lastBulkApplyAnimusSnapshot = null;
             this.lastBulkAppliedCompletionRecords = null;
             this.lastBulkApplyUtc = DateTime.MinValue;
         }
@@ -3893,6 +3934,30 @@ public sealed partial class MainWindow : Window, IDisposable
     private sealed record CampaignProgress(int Current, int Target, string ProgressLabel)
     {
         public float Ratio => Target <= 0 ? 0f : Math.Clamp((float)Current / Target, 0f, 1f);
+    }
+
+    private static string NormalizeLookupText(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
+        return text.Trim().ToLowerInvariant().Replace(" ", "").Replace("-", "");
+    }
+
+    private string ExtractSheetText<T>(T row, params string[] fieldNames) where T : struct
+    {
+        foreach (var fieldName in fieldNames)
+        {
+            try
+            {
+                var prop = typeof(T).GetProperty(fieldName);
+                if (prop is not null)
+                {
+                    var value = prop.GetValue(row)?.ToString()?.Trim();
+                    if (!string.IsNullOrWhiteSpace(value)) return value;
+                }
+            }
+            catch { }
+        }
+        return string.Empty;
     }
 }
 

@@ -1,6 +1,0 @@
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\obj\Debug\iFate.csproj.AssemblyReference.cache
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\obj\Debug\iFate.GeneratedMSBuildEditorConfig.editorconfig
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\obj\Debug\iFate.csproj.CoreCompileInputs.cache
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\bin\Debug\iFate.deps.json
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\bin\Debug\iFate.dll
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\obj\Debug\iFate.dll

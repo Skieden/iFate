@@ -1,8 +1,0 @@
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\ProjectXIVStarter\obj\Debug\ProjectXIVStarter.csproj.AssemblyReference.cache
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\ProjectXIVStarter\obj\Debug\ProjectXIVStarter.GeneratedMSBuildEditorConfig.editorconfig
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\ProjectXIVStarter\obj\Debug\ProjectXIVStarter.AssemblyInfoInputs.cache
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\ProjectXIVStarter\obj\Debug\ProjectXIVStarter.AssemblyInfo.cs
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\ProjectXIVStarter\obj\Debug\ProjectXIVStarter.csproj.CoreCompileInputs.cache
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\ProjectXIVStarter\bin\Debug\ProjectXIVStarter.deps.json
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\ProjectXIVStarter\bin\Debug\ProjectXIVStarter.dll
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\ProjectXIVStarter\obj\Debug\ProjectXIVStarter.dll

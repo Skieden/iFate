@@ -1,4 +1,0 @@
-CONSTRUCTORS
-PROPERTIES
-Dalamud.Plugin.IDalamudPluginInterface Interface
-WrathCombo.API.WrathIPCWrapper+ErrorType SuppressedErrorTypes
