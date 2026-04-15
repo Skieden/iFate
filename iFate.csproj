@@ -1,33 +1,33 @@
-<Project Sdk="Dalamud.NET.Sdk/14.0.1">
+<Project Sdk="Dalamud.NET.Sdk/14.0.2">
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
     <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
-    <GenerateAssemblyVersionAttribute>false</GenerateAssemblyVersionAttribute>
-    <GenerateAssemblyFileVersionAttribute>false</GenerateAssemblyFileVersionAttribute>
-    <GenerateAssemblyInformationalVersionAttribute>false</GenerateAssemblyInformationalVersionAttribute>
+    <GenerateAssemblyVersionAttribute>true</GenerateAssemblyVersionAttribute>
+    <GenerateAssemblyFileVersionAttribute>true</GenerateAssemblyFileVersionAttribute>
+    <GenerateAssemblyInformationalVersionAttribute>true</GenerateAssemblyInformationalVersionAttribute>
     <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
     <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
     <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
     <AssemblyName>iFate</AssemblyName>
     <RootNamespace>iFate</RootNamespace>
-    <Version>0.2.2-beta</Version>
+    <Version>0.2.4-beta</Version>
     <Author>Shi</Author>
     <Name>iFate</Name>
     <InternalName>iFate</InternalName>
-    <AssemblyVersion>0.2.2.0</AssemblyVersion>
+    <AssemblyVersion>0.2.4.0</AssemblyVersion>
     <Description>A modern Dalamud FATE companion focused on discovery, routing, and zone awareness.</Description>
     <Punchline>Track FATE activity with a cleaner in-game workflow.</Punchline>
     <RepoUrl>https://example.com/replace-with-your-repo</RepoUrl>
     <Tags>fate;tracker;ui;open-world</Tags>
     <CategoryTags>ui</CategoryTags>
     <DalamudApiLevel>14</DalamudApiLevel>
-    <CanUnloadAsync>false</CanUnloadAsync>
+    <CanUnloadAsync>true</CanUnloadAsync>
     <AcceptsFeedback>true</AcceptsFeedback>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
@@ -40,6 +40,10 @@
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <OutputPath>artifacts\plugin\$(Configuration)\</OutputPath>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Update="DotNet.ReproducibleBuilds" Version="2.0.2" />
+  </ItemGroup>
 
     <Target Name="DeployDalamudDevPlugin"
       AfterTargets="Build"
@@ -65,12 +69,26 @@
           Condition="'@(DalamudDevPluginPayload)' != ''" />
   </Target>
 
+  <!--
+    Dev convenience: always copy only the built plugin DLL into the Dalamud dev plugin directory
+    when `$(DalamudDevPluginDir)` is defined. This ensures the dev install is updated on every build.
+  -->
+  <Target Name="CopyDllToDalamudDev" AfterTargets="Build" Condition="'$(DalamudDevPluginDir)' != ''">
+    <Message Text="Copying $(OutputPath)$(AssemblyName).dll to $(DalamudDevPluginDir) (dev plugin)" Importance="High" />
+    <MakeDir Directories="$(DalamudDevPluginDir)" Condition="!Exists('$(DalamudDevPluginDir)')" />
+    <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll"
+          DestinationFolder="$(DalamudDevPluginDir)"
+          SkipUnchangedFiles="false"
+          Condition="Exists('$(OutputPath)$(AssemblyName).dll')" />
+  </Target>
+
   <!-- Exclude decompiled inspection artifacts from the build -->
   <ItemGroup>
     <Compile Remove="gbr_decompiled\**\*.cs" />
     <Compile Remove="Installer\**\*.cs" />
     <Compile Remove="TelemetryCollector\**\*.cs" />
     <Compile Remove="Tests\**\*.cs" />
+    <Compile Remove="tools\**\*.cs" />
   </ItemGroup>
 </Project>
 
