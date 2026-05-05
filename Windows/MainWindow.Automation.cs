@@ -244,17 +244,17 @@ public sealed partial class MainWindow
                 this.activeRoute.FateName);
         }
 
-            if (this.configuration.EnableContinuousFateAutomation || this.pendingFateChainContinuation is not null)
-            {
-                return new AutomationStageSnapshot(
-                AutomationStageKind.Idle,
-                "Auto farm armed",
-                this.pendingFateChainContinuation?.FateKey ?? string.Empty,
-                this.BuildContinuousFateAutomationDetail(),
-                new Vector4(0.68f, 0.80f, 0.95f, 1f),
-                now,
-                this.pendingFateChainContinuation?.FateName ?? string.Empty);
-            }
+        if (this.configuration.EnableContinuousFateAutomation || this.pendingFateChainContinuation is not null)
+        {
+            return new AutomationStageSnapshot(
+            AutomationStageKind.Idle,
+            "Auto farm armed",
+            this.pendingFateChainContinuation?.FateKey ?? string.Empty,
+            this.BuildContinuousFateAutomationDetail(),
+            new Vector4(0.68f, 0.80f, 0.95f, 1f),
+            now,
+            this.pendingFateChainContinuation?.FateName ?? string.Empty);
+        }
 
         var idleDetail = !string.IsNullOrWhiteSpace(this.routeActionStatus)
             ? this.routeActionStatus!

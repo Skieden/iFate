@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Removed temporary `ThirdPartyStubs/DalamudStub` test stub and project reference.
+  - Deleted stub source and project files; updated test project to stop referencing the stub.
+  - Removed leftover build outputs (`bin/` and `obj/`) from the removed stub to avoid accidentally packaging test artifacts.
+
+Notes:
+- Tests now run against the real Dalamud runtime provided by the development environment / CI. Ensure the CI provides the required Dalamud assemblies when running tests.
+# Changelog
+
 All notable changes to this project should be recorded in this file.
 
 The release workflow uses the section matching the current `Version` in `iFate.csproj` as the GitHub release notes body, so keep each released version section current before pushing a `v<version>` tag.

@@ -23,6 +23,8 @@ using Lumina.Excel.Sheets;
 using System.Diagnostics;
 using System.IO;
 using System.Text.RegularExpressions;
+using System.Net.Http;
+using System.Threading;
 using iFate.Services.Combat;
 using iFate.Services.Combat.Backends;
 using iFate.Services.Persistence;
@@ -75,6 +77,7 @@ public sealed partial class MainWindow : Window, IDisposable
     private readonly IPluginLog pluginLog;
     private readonly ITextureProvider textureProvider;
     private readonly ActivityJournal activityJournal;
+    private readonly SecureConfigurationService secureConfiguration;
     private SelfAuditService? selfAuditService;
     private readonly BossModIpcClient bossModIpc;
     private readonly WrathComboIpcClient wrathComboIpc;
@@ -115,6 +118,7 @@ public sealed partial class MainWindow : Window, IDisposable
     private readonly Dictionary<string, long> chatFileOffsets = new(StringComparer.OrdinalIgnoreCase);
     private DateTime lastChatScanUtc = DateTime.MinValue;
     private List<Regex>? fateCompletionRegex;
+    private bool disposed;
     private readonly TimeSpan ChatScanInterval = TimeSpan.FromSeconds(5);
     // Bulk apply undo snapshot for completion operations.
     private List<(FateZoneContentEntry Entry, int Previous)>? lastBulkApplySnapshot = null;
@@ -127,7 +131,10 @@ public sealed partial class MainWindow : Window, IDisposable
     private string? toastMessage = null;
     private DateTime toastExpirationUtc = DateTime.MinValue;
     private Vector4 toastColor = new(0.2f, 0.6f, 1f, 1f);
-    
+    // Manual mapping UI state
+    private string manualMappingFilter = string.Empty;
+    private readonly Dictionary<string, string?> manualMappingSelections = new();
+
 
     internal MainWindow(
         Configuration configuration,
@@ -178,13 +185,31 @@ public sealed partial class MainWindow : Window, IDisposable
         this.pluginInterface = pluginInterface;
         this.textureProvider = textureProvider;
         this.pluginLog = pluginLog;
+        this.secureConfiguration = new SecureConfigurationService();
         try { this.LoadBundledMapFallbacks(); } catch { }
         this.diagnostics = diagnostics;
         this.activityJournal = activityJournal;
         this.greetingDraft = configuration.PreferredGreeting;
         this.presenceTelemetryEndpointDraft = configuration.PresenceTelemetryEndpoint;
-        this.presenceTelemetrySharedSecretDraft = configuration.PresenceTelemetrySharedSecret;
-        this.buildVersion = (Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0").Split('+', 2)[0];
+        this.presenceTelemetrySharedSecretDraft = this.secureConfiguration.Unprotect(configuration.EncryptedPresenceTelemetrySharedSecret);
+        this.sightingsTelemetrySharedSecretDraft = this.secureConfiguration.Unprotect(configuration.EncryptedSightingsTelemetrySharedSecret);
+        {
+            var asmExec = Assembly.GetExecutingAssembly();
+            var infoVer = asmExec.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+            if (string.IsNullOrWhiteSpace(infoVer))
+            {
+                try
+                {
+                    var fv = System.Diagnostics.FileVersionInfo.GetVersionInfo(asmExec.Location);
+                    infoVer = !string.IsNullOrWhiteSpace(fv.ProductVersion) ? fv.ProductVersion : fv.FileVersion;
+                }
+                catch { }
+            }
+
+            this.buildVersion = string.IsNullOrWhiteSpace(infoVer)
+                ? (asmExec.GetName().Version?.ToString(3) ?? "0.0.0")
+                : infoVer.Split('+', 2)[0];
+        }
         this.bossModIpc = new BossModIpcClient(pluginInterface);
         this.wrathComboIpc = new WrathComboIpcClient(pluginInterface);
         this.rotationSolverIpc = new RotationSolverIpcClient(pluginInterface);
@@ -211,6 +236,20 @@ public sealed partial class MainWindow : Window, IDisposable
         this.framework.Update += this.OnFrameworkUpdate;
         this.namePlateGui.OnPostDataUpdate += this.OnNamePlateDataUpdate;
 
+        try
+        {
+            // Apply configured processor core limit immediately at startup
+            this.ApplyProcessorCoreLimit();
+        }
+        catch { }
+
+        try
+        {
+            // Auto-populate progress key -> item id mappings for known campaigns
+            this.PopulateProgressKeyItemMappingsFromDataManager();
+        }
+        catch { }
+
         this.SizeConstraints = new WindowSizeConstraints
         {
             MinimumSize = new Vector2(640, 460),
@@ -225,6 +264,13 @@ public sealed partial class MainWindow : Window, IDisposable
 
     public void Dispose()
     {
+        if (this.disposed)
+        {
+            return;
+        }
+
+        this.disposed = true;
+
         if (this.activeFateInteraction is { } interaction && this.combatCoordinator.HasAnyActiveBackend(this.BuildCombatSessionSnapshot(interaction)))
         {
             this.StopAnyCombatSession(interaction, null, clearInteraction: false);
@@ -284,118 +330,124 @@ public sealed partial class MainWindow : Window, IDisposable
                 try { this.DrawQuickFilterRow(); } catch (Exception ex) { this.ReportRuntimeError("UI", "DrawQuickFilterRow failed.", ex); }
             });
 
-        this.RecordUiPhase(uiPhases, "DrawStatusBar", this.DrawStatusBar);
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Spacing();
-        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "IPC preferences");
+            this.RecordUiPhase(uiPhases, "DrawStatusBar", this.DrawStatusBar);
+            ImGui.Spacing();
+            ImGui.Separator();
+            ImGui.Spacing();
+            ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "IPC preferences");
 
-        var enableDynamic = this.configuration?.EnableIpcDynamicPreferenceUpdates ?? true;
-        if (ImGui.Checkbox("Enable dynamic IPC preference updates (ipc_preferences.json)", ref enableDynamic))
-        {
-            if (this.configuration is not null)
+            var enableDynamic = this.configuration?.EnableIpcDynamicPreferenceUpdates ?? true;
+            if (ImGui.Checkbox("Enable dynamic IPC preference updates (ipc_preferences.json)", ref enableDynamic))
             {
-                this.configuration.EnableIpcDynamicPreferenceUpdates = enableDynamic;
-                this.configuration.Save();
-            }
-        }
-
-        var probeW = this.configuration?.IpcPreferenceWeightProbe ?? 60;
-        if (ImGui.SliderInt("IPC probe weight", ref probeW, 0, 100))
-        {
-            if (this.configuration is not null)
-            {
-                this.configuration.IpcPreferenceWeightProbe = probeW;
-                this.configuration.Save();
-            }
-        }
-
-        var telemW = this.configuration?.IpcPreferenceWeightTelemetry ?? 40;
-        if (ImGui.SliderInt("IPC telemetry weight", ref telemW, 0, 100))
-        {
-            if (this.configuration is not null)
-            {
-                this.configuration.IpcPreferenceWeightTelemetry = telemW;
-                this.configuration.Save();
-            }
-        }
-
-        if (ImGui.SmallButton("Write ipc_preferences.json"))
-        {
-            try
-            {
-                var cfgDir = this.pluginInterface.ConfigDirectory.FullName;
-                var prefs = new { ProbeWeight = this.configuration?.IpcPreferenceWeightProbe ?? 60, TelemetryWeight = this.configuration?.IpcPreferenceWeightTelemetry ?? 40, EnableDynamic = this.configuration?.EnableIpcDynamicPreferenceUpdates ?? true };
-                var txt = System.Text.Json.JsonSerializer.Serialize(prefs, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
-                System.IO.File.WriteAllText(System.IO.Path.Combine(cfgDir, "ipc_preferences.json"), txt);
-                this.ShowToast("Wrote ipc_preferences.json to config directory.", 2200, new Vector4(0.2f, 0.6f, 1f, 1f));
-            }
-            catch (Exception ex)
-            {
-                this.ReportRuntimeError("IPCPrefs", "Failed to write ipc_preferences.json", ex);
-            }
-        }
-
-        if (ImGui.BeginTabBar("iFateTopTabs"))
-        {
-            if (ImGui.BeginTabItem("Live Tracker"))
-            {
-                this.RecordUiPhase(uiPhases, "DrawLiveTrackerTab", () => this.DrawLiveTrackerTab(hasLiveData, hasVisibleFates, selectedFate));
-
-                ImGui.EndTabItem();
-            }
-
-            if (ImGui.BeginTabItem("Intel"))
-            {
-                this.RecordUiPhase(uiPhases, "DrawIntelTab", this.DrawIntelTab);
-                ImGui.EndTabItem();
-            }
-
-            if (ImGui.BeginTabItem("Route Planner"))
-            {
-                this.RecordUiPhase(uiPhases, "DrawRoutePlannerTab", this.DrawRoutePlannerTab);
-                ImGui.EndTabItem();
-            }
-
-            if (ImGui.BeginTabItem("Content Catalog"))
-            {
-                this.RecordUiPhase(uiPhases, "DrawContentCatalogSummary", this.DrawContentCatalogSummary);
-                ImGui.EndTabItem();
-            }
-
-            if (ImGui.BeginTabItem("Controls"))
-            {
-                this.RecordUiPhase(uiPhases, "DrawControlsTab", () =>
+                if (this.configuration is not null)
                 {
-                    ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), "Live tracker filters are pinned above the tabs now, so Controls only keeps the longer-lived settings.");
-                    ImGui.Spacing();
-                    ImGui.Separator();
-                    ImGui.Spacing();
-                    this.DrawSettings();
+                    this.configuration.EnableIpcDynamicPreferenceUpdates = enableDynamic;
+                    this.configuration.Save();
+                }
+            }
+
+            var probeW = this.configuration?.IpcPreferenceWeightProbe ?? 60;
+            if (ImGui.SliderInt("IPC probe weight", ref probeW, 0, 100))
+            {
+                if (this.configuration is not null)
+                {
+                    this.configuration.IpcPreferenceWeightProbe = probeW;
+                    this.configuration.Save();
+                }
+            }
+
+            var telemW = this.configuration?.IpcPreferenceWeightTelemetry ?? 40;
+            if (ImGui.SliderInt("IPC telemetry weight", ref telemW, 0, 100))
+            {
+                if (this.configuration is not null)
+                {
+                    this.configuration.IpcPreferenceWeightTelemetry = telemW;
+                    this.configuration.Save();
+                }
+            }
+
+            if (ImGui.SmallButton("Write ipc_preferences.json"))
+            {
+                try
+                {
+                    var cfgDir = this.pluginInterface.ConfigDirectory.FullName;
+                    var prefs = new { ProbeWeight = this.configuration?.IpcPreferenceWeightProbe ?? 60, TelemetryWeight = this.configuration?.IpcPreferenceWeightTelemetry ?? 40, EnableDynamic = this.configuration?.EnableIpcDynamicPreferenceUpdates ?? true };
+                    var txt = System.Text.Json.JsonSerializer.Serialize(prefs, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+                    System.IO.File.WriteAllText(System.IO.Path.Combine(cfgDir, "ipc_preferences.json"), txt);
+                    this.ShowToast("Wrote ipc_preferences.json to config directory.", 2200, new Vector4(0.2f, 0.6f, 1f, 1f));
+                }
+                catch (Exception ex)
+                {
+                    this.ReportRuntimeError("IPCPrefs", "Failed to write ipc_preferences.json", ex);
+                }
+            }
+
+            if (ImGui.BeginTabBar("iFateTopTabs"))
+            {
+                if (ImGui.BeginTabItem("Live Tracker"))
+                {
+                    this.RecordUiPhase(uiPhases, "DrawLiveTrackerTab", () => this.DrawLiveTrackerTab(hasLiveData, hasVisibleFates, selectedFate));
+
+                    ImGui.EndTabItem();
+                }
+
+                if (ImGui.BeginTabItem("Intel"))
+                {
+                    this.RecordUiPhase(uiPhases, "DrawIntelTab", this.DrawIntelTab);
+                    ImGui.EndTabItem();
+                }
+
+                if (ImGui.BeginTabItem("Route Planner"))
+                {
+                    this.RecordUiPhase(uiPhases, "DrawRoutePlannerTab", this.DrawRoutePlannerTab);
+                    ImGui.EndTabItem();
+                }
+
+                if (ImGui.BeginTabItem("Content Catalog"))
+                {
+                    this.RecordUiPhase(uiPhases, "DrawContentCatalogSummary", this.DrawContentCatalogSummary);
+                    ImGui.EndTabItem();
+                }
+
+                if (ImGui.BeginTabItem("Controls"))
+                {
+                    this.RecordUiPhase(uiPhases, "DrawControlsTab", () =>
+                    {
+                        ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), "Live tracker filters are pinned above the tabs now, so Controls only keeps the longer-lived settings.");
+                        ImGui.Spacing();
+                        ImGui.Separator();
+                        ImGui.Spacing();
+                        this.DrawSettings();
+                    });
+                    ImGui.EndTabItem();
+                }
+
+                if (ImGui.BeginTabItem("Opt-ins"))
+                {
+                    this.RecordUiPhase(uiPhases, "DrawOptInSettings", this.DrawOptInSettings);
+                    ImGui.EndTabItem();
+                }
+
+                var diagnosticsTabLabel = diagnosticSummary.ErrorCount > 0 || diagnosticSummary.WarningCount > 0
+                    ? $"Diagnostics ({diagnosticSummary.ErrorCount + diagnosticSummary.WarningCount})"
+                    : "Diagnostics";
+                if (ImGui.BeginTabItem(diagnosticsTabLabel))
+                {
+                    this.RecordUiPhase(uiPhases, "DrawDiagnosticsTab", this.DrawDiagnosticsTab);
+                    ImGui.EndTabItem();
+                }
+
+                ImGui.EndTabBar();
+
+                // Draw toast overlay for transient notifications
+                this.RecordUiPhase(uiPhases, "DrawToastOverlay", () =>
+                {
+                    try { this.DrawToastOverlay(); } catch (Exception ex) { this.ReportRuntimeWarning("UI", "DrawToastOverlay failed.", ex); }
                 });
-                ImGui.EndTabItem();
             }
 
-            var diagnosticsTabLabel = diagnosticSummary.ErrorCount > 0 || diagnosticSummary.WarningCount > 0
-                ? $"Diagnostics ({diagnosticSummary.ErrorCount + diagnosticSummary.WarningCount})"
-                : "Diagnostics";
-            if (ImGui.BeginTabItem(diagnosticsTabLabel))
-            {
-                this.RecordUiPhase(uiPhases, "DrawDiagnosticsTab", this.DrawDiagnosticsTab);
-                ImGui.EndTabItem();
-            }
-
-            ImGui.EndTabBar();
-
-            // Draw toast overlay for transient notifications
-            this.RecordUiPhase(uiPhases, "DrawToastOverlay", () =>
-            {
-                try { this.DrawToastOverlay(); } catch (Exception ex) { this.ReportRuntimeWarning("UI", "DrawToastOverlay failed.", ex); }
-            });
-        }
-
-        uiFrameStopwatch.Stop();
-        this.ReportSlowUiFrame(uiPhases, uiFrameStopwatch.Elapsed.TotalMilliseconds);
+            uiFrameStopwatch.Stop();
+            this.ReportSlowUiFrame(uiPhases, uiFrameStopwatch.Elapsed.TotalMilliseconds);
         }
         catch (Exception ex)
         {
@@ -549,6 +601,14 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void TriggerBulkApplyFromToolbar()
     {
+        if (this.configuration.DisableApplyFeature)
+        {
+            this.RecordManualActivity("Completions", "Bulk apply requested", "Bulk apply is disabled by configuration.");
+            this.pluginLog?.Information("Bulk apply requested but disabled by configuration.");
+            try { this.ShowToast("Apply feature is disabled.", 3000, new Vector4(0.9f, 0.55f, 0.2f, 1f)); } catch { }
+            return;
+        }
+
         var pending = this.configuration.FateCompletions.Where(completion => !completion.Applied).ToList();
         if (pending.Count == 0)
         {
@@ -602,7 +662,7 @@ public sealed partial class MainWindow : Window, IDisposable
                 ImGui.EndDisabled();
 
                 ImGui.TableNextColumn();
-                if (ImGui.Button("Stop", new Vector2(-1f, 0f)))
+                if (this.DrawStopButton("Stop", new Vector2(-1f, 0f)))
                 {
                     this.StopRouteFromUi();
                 }
@@ -667,7 +727,7 @@ public sealed partial class MainWindow : Window, IDisposable
         ImGui.EndDisabled();
         ImGui.SameLine();
 
-        if (ImGui.Button("Stop", buttonSize))
+        if (this.DrawStopButton("Stop", buttonSize))
         {
             this.StopRouteFromUi();
         }
@@ -748,6 +808,64 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         EndCollapsiblePanel();
+    }
+
+    private void DrawOptInSettings()
+    {
+        ImGui.TextColored(new Vector4(0.92f, 0.42f, 0.42f, 1f), "Explicit opt-ins");
+        ImGui.TextWrapped("These switches are optional and can trigger automation, network export, or behavior changes. Enable only after reviewing each disclaimer and reason below.");
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
+        ImGui.TextColored(new Vector4(0.92f, 0.42f, 0.42f, 1f), "Emergency controls");
+        if (ImGui.Button("Disable all automation now"))
+        {
+            this.SetContinuousFateAutomationEnabled(false, "Emergency controls");
+            this.configuration.EnableCombatMobility = false;
+            this.configuration.EnableCombatAvoidance = false;
+            this.configuration.Save();
+            this.ShowToast("Disabled automation opt-ins.", 2200, new Vector4(0.84f, 0.35f, 0.35f, 1f));
+        }
+        ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), "Use this if automation behavior is no longer desired mid-session.");
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
+        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Tracking opt-ins");
+
+        var enableSonarRelayIngestion = this.configuration.EnableSonarRelayIngestion;
+        if (ImGui.Checkbox("Ingest Sonar fate relays from chat", ref enableSonarRelayIngestion))
+        {
+            this.configuration.EnableSonarRelayIngestion = enableSonarRelayIngestion;
+            this.configuration.Save();
+        }
+
+        ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), "Disclaimer: external relay text can be stale or noisy.");
+        ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), "Reason: use this when you want wider intel coverage than your local live table can provide.");
+
+        var enablePreparationAlerts = this.configuration.EnablePreparationAlerts;
+        if (ImGui.Checkbox("Toast Sonar preparation windows", ref enablePreparationAlerts))
+        {
+            this.configuration.EnablePreparationAlerts = enablePreparationAlerts;
+            this.configuration.Save();
+        }
+
+        ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), "Disclaimer: extra notifications may be distracting in busy zones.");
+        ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), "Reason: use this if you want early movement cues before live sightings become active.");
+
+        var partyAware = this.configuration.EnablePartyAwareRouting;
+        if (ImGui.Checkbox("Enable party-aware routing", ref partyAware))
+        {
+            this.configuration.EnablePartyAwareRouting = partyAware;
+            this.configuration.Save();
+        }
+
+        ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), "Disclaimer: routing can shift away from pure solo efficiency.");
+        ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), "Reason: use this when staying synced with party movement is more important than shortest solo travel.");
+
+        this.DrawOptInAutomationSettings();
+        this.DrawPresenceTelemetrySettings();
     }
 
     private void DrawTopToolbar(FateViewModel? selectedFate)
@@ -903,20 +1021,6 @@ public sealed partial class MainWindow : Window, IDisposable
             this.configuration.Save();
         }
 
-        var enableSonarRelayIngestion = this.configuration.EnableSonarRelayIngestion;
-        if (ImGui.Checkbox("Ingest Sonar fate relays from chat", ref enableSonarRelayIngestion))
-        {
-            this.configuration.EnableSonarRelayIngestion = enableSonarRelayIngestion;
-            this.configuration.Save();
-        }
-
-        var enablePreparationAlerts = this.configuration.EnablePreparationAlerts;
-        if (ImGui.Checkbox("Toast Sonar preparation windows", ref enablePreparationAlerts))
-        {
-            this.configuration.EnablePreparationAlerts = enablePreparationAlerts;
-            this.configuration.Save();
-        }
-
         var sightingLimit = Math.Clamp(this.configuration.SightingsInboxLimit, 12, 72);
         if (ImGui.SliderInt("Sightings inbox size", ref sightingLimit, 12, 72))
         {
@@ -933,13 +1037,6 @@ public sealed partial class MainWindow : Window, IDisposable
         }
         ImGui.EndDisabled();
         ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), "Sightings inbox is the saved history surface for both local sightings and Sonar relay intel. Preparation relays now surface as early warnings so you can move before the live table catches up.");
-
-        var partyAware = this.configuration.EnablePartyAwareRouting;
-        if (ImGui.Checkbox("Enable party-aware routing", ref partyAware))
-        {
-            this.configuration.EnablePartyAwareRouting = partyAware;
-            this.configuration.Save();
-        }
 
         var copyPin = this.configuration.CopyPinToClipboardOnTrack;
         if (ImGui.Checkbox("Copy pin when tracking", ref copyPin))
@@ -974,33 +1071,9 @@ public sealed partial class MainWindow : Window, IDisposable
             this.configuration.Save();
         }
 
+        // Manual mapping panel (help map ambiguous detected completions)
         ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Spacing();
-        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Questionable (Leve automation)");
-
-        var enableQuestionable = this.configuration.EnableQuestionableAutomation;
-        if (ImGui.Checkbox("Enable Questionable automation (accept/run/hand-in)", ref enableQuestionable))
-        {
-            this.configuration.EnableQuestionableAutomation = enableQuestionable;
-            this.configuration.Save();
-        }
-
-        var questionableStepByStep = this.configuration.QuestionableStepByStepMode;
-        if (ImGui.Checkbox("Step-by-step mode (confirm each step)", ref questionableStepByStep))
-        {
-            this.configuration.QuestionableStepByStepMode = questionableStepByStep;
-            this.configuration.Save();
-        }
-
-        var questionableDryRun = this.configuration.QuestionableDryRunByDefault;
-        if (ImGui.Checkbox("Dry-run by default (do not perform actions)", ref questionableDryRun))
-        {
-            this.configuration.QuestionableDryRunByDefault = questionableDryRun;
-            this.configuration.Save();
-        }
-
-        this.DrawPresenceTelemetrySettings();
+        this.DrawManualMappingPanel();
 
         ImGui.Spacing();
         ImGui.Separator();
@@ -1020,6 +1093,25 @@ public sealed partial class MainWindow : Window, IDisposable
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.Spacing();
+        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Performance");
+
+        var maxCores = Math.Max(1, Environment.ProcessorCount);
+        var coreLimit = this.configuration?.ProcessorCoreLimit ?? 0;
+        if (ImGui.SliderInt($"Processor cores to use (0=auto, max {maxCores})", ref coreLimit, 0, maxCores))
+        {
+            if (this.configuration is null) return;
+            this.configuration.ProcessorCoreLimit = Math.Clamp(coreLimit, 0, maxCores);
+            this.configuration.Save();
+            try
+            {
+                this.ApplyProcessorCoreLimit();
+            }
+            catch (Exception ex)
+            {
+                this.ReportRuntimeWarning("Perf", "Failed to apply processor core limit.", ex);
+            }
+        }
+
         ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Self-audit");
 
         var enablePeriodic = this.configuration?.EnablePeriodicSelfAudit ?? false;
@@ -1129,6 +1221,124 @@ public sealed partial class MainWindow : Window, IDisposable
         EndCollapsiblePanel();
     }
 
+    private void ApplyProcessorCoreLimit()
+    {
+        try
+        {
+            var target = this.configuration.ProcessorCoreLimit <= 0 ? 0 : Math.Max(1, this.configuration.ProcessorCoreLimit);
+            // 0 means auto / no limiter
+            ConcurrencyLimiter.SetLimit(target);
+            var msg = target <= 0 ? $"Processor concurrency: auto ({Environment.ProcessorCount} logical)" : $"Processor concurrency limit: {target}";
+            this.ShowToast(msg, 1800, new Vector4(0.2f, 0.6f, 1f, 1f));
+        }
+        catch (Exception ex)
+        {
+            this.ReportRuntimeWarning("Perf", "ApplyProcessorCoreLimit failed.", ex);
+        }
+    }
+
+    private void Run(System.Action action)
+    {
+        _ = System.Threading.Tasks.Task.Run(async () =>
+        {
+            try
+            {
+                using var _ = await ConcurrencyLimiter.AcquireAsync();
+                action();
+            }
+            catch (Exception ex)
+            {
+                this.ReportRuntimeWarning("Background", "Background worker action failed.", ex);
+            }
+        });
+    }
+
+    private void DrawManualMappingPanel()
+    {
+        if (!this.BeginCollapsiblePanel("iFateManualMapping", "Manual mapping (pending completions)", new Vector2(0f, 220f)))
+        {
+            return;
+        }
+
+        var pending = this.configuration.FateCompletions.Where(c => !c.Applied).ToList();
+        ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), $"Pending completions: {pending.Count}");
+
+        if (pending.Count == 0)
+        {
+            ImGui.TextUnformatted("No pending completions.");
+            EndCollapsiblePanel();
+            return;
+        }
+
+        if (ImGui.InputText("Filter entries", ref this.manualMappingFilter, 128))
+        {
+            // no-op; keep filter live
+        }
+
+        ImGui.BeginChild("ManualMappingList", new Vector2(0f, 140f), true);
+        var entries = FateContentCatalog.AllEntries();
+
+        for (var i = 0; i < pending.Count; ++i)
+        {
+            var rec = pending[i];
+            ImGui.PushID(i);
+            ImGui.TextUnformatted(rec.Name);
+            ImGui.SameLine();
+            ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), $"(T{rec.TerritoryTypeRowId})");
+
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Map"))
+            {
+                ImGui.OpenPopup($"map_popup_{i}");
+            }
+
+            if (ImGui.BeginPopup($"map_popup_{i}"))
+            {
+                ImGui.TextUnformatted("Select a matching catalog entry:\n");
+                ImGui.Separator();
+
+                var localFilter = this.manualMappingFilter ?? string.Empty;
+                var matches = string.IsNullOrWhiteSpace(localFilter)
+                    ? entries
+                    : entries.Where(e => e.Title.Contains(localFilter, StringComparison.OrdinalIgnoreCase) || e.ZoneName.Contains(localFilter, StringComparison.OrdinalIgnoreCase)).ToArray();
+
+                // show top matches (limit to 60 to avoid huge lists)
+                var shown = 0;
+                foreach (var entry in matches)
+                {
+                    var selected = this.manualMappingSelections.TryGetValue(rec.Key, out var pk) && pk == entry.ProgressKey;
+                    if (ImGui.Selectable($"{entry.Title}  —  {entry.ZoneName}", selected))
+                    {
+                        this.manualMappingSelections[rec.Key] = entry.ProgressKey;
+                    }
+
+                    if (++shown >= 60) break;
+                }
+
+                ImGui.Separator();
+                ImGui.BeginDisabled(!this.manualMappingSelections.TryGetValue(rec.Key, out var selKey) || string.IsNullOrEmpty(selKey));
+                if (ImGui.Button("Apply mapping"))
+                {
+                    var chosen = entries.FirstOrDefault(e => string.Equals(e.ProgressKey, selKey, StringComparison.Ordinal));
+                    if (chosen is not null)
+                    {
+                        this.ApplyDetectedCompletionToEntry(rec, chosen, this.configuration.AutoTrackOnApply);
+                        ImGui.CloseCurrentPopup();
+                    }
+                }
+                ImGui.EndDisabled();
+
+                if (ImGui.Button("Cancel")) ImGui.CloseCurrentPopup();
+                ImGui.EndPopup();
+            }
+
+            ImGui.PopID();
+        }
+
+        ImGui.EndChild();
+        EndCollapsiblePanel();
+    }
+
     private void DrawRouteBoard(FateViewModel? selectedFate)
     {
         var compactBoard = this.UseCompactLayout(1120f);
@@ -1230,7 +1440,7 @@ public sealed partial class MainWindow : Window, IDisposable
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip("Share the FATE map link and nearest aetheryte hint to chat.");
 
                 ImGui.TableNextColumn();
-                if (ImGui.Button("Stop", compactBoard ? compactButtonSize : regularButtonSize))
+                if (this.DrawStopButton("Stop", compactBoard ? compactButtonSize : regularButtonSize))
                 {
                     this.StopRouteFromUi();
                 }
@@ -1595,12 +1805,12 @@ public sealed partial class MainWindow : Window, IDisposable
 
         var query = this.contentSearchQuery.Trim().ToLowerInvariant();
         var campaigns = FateContentCatalog.CampaignSummaries();
-        
+
         if (!string.IsNullOrEmpty(query))
         {
-            var filteredCampaigns = campaigns.Where(c => 
-                c.Title.ToLowerInvariant().Contains(query) || 
-                c.Category.ToLowerInvariant().Contains(query) || 
+            var filteredCampaigns = campaigns.Where(c =>
+                c.Title.ToLowerInvariant().Contains(query) ||
+                c.Category.ToLowerInvariant().Contains(query) ||
                 c.Detail.ToLowerInvariant().Contains(query) ||
                 c.Goal.ToLowerInvariant().Contains(query)
             ).ToList();
@@ -2017,6 +2227,51 @@ public sealed partial class MainWindow : Window, IDisposable
         return null;
     }
 
+    // Normalize strings for fuzzy comparisons: remove punctuation, collapse whitespace, lower-case
+    private static string NormalizeForMatching(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input)) return string.Empty;
+        var s = input.Trim().ToLowerInvariant();
+        s = Regex.Replace(s, "[^a-z0-9\\s]", " ");
+        s = Regex.Replace(s, "\\s+", " ");
+        return s.Trim();
+    }
+
+    private static int LevenshteinDistance(string s, string t)
+    {
+        if (s == null) s = string.Empty;
+        if (t == null) t = string.Empty;
+        var n = s.Length;
+        var m = t.Length;
+        if (n == 0) return m;
+        if (m == 0) return n;
+
+        var d = new int[n + 1, m + 1];
+        for (int i = 0; i <= n; i++) d[i, 0] = i;
+        for (int j = 0; j <= m; j++) d[0, j] = j;
+        for (int i = 1; i <= n; i++)
+        {
+            for (int j = 1; j <= m; j++)
+            {
+                var cost = s[i - 1] == t[j - 1] ? 0 : 1;
+                d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + cost);
+            }
+        }
+        return d[n, m];
+    }
+
+    private static double NormalizedSimilarity(string a, string b)
+    {
+        var na = NormalizeForMatching(a);
+        var nb = NormalizeForMatching(b);
+        if (string.IsNullOrEmpty(na) && string.IsNullOrEmpty(nb)) return 1.0;
+        if (string.IsNullOrEmpty(na) || string.IsNullOrEmpty(nb)) return 0.0;
+        var dist = LevenshteinDistance(na, nb);
+        var max = Math.Max(na.Length, nb.Length);
+        if (max == 0) return 0.0;
+        return 1.0 - (double)dist / (double)max;
+    }
+
     private void RefreshFates()
     {
         using var scope = this.ProfileRuntimeFunction(reportWarning: false);
@@ -2187,6 +2442,16 @@ public sealed partial class MainWindow : Window, IDisposable
                 state.Label = entry.Title;
             }
 
+            // Keep progress in sync with player's inventory when a mapping exists.
+            try
+            {
+                this.SyncProgressFromInventory(entry, state);
+            }
+            catch (Exception ex)
+            {
+                this.pluginLog?.Warning(ex, "SyncProgressFromInventory threw for {ProgressKey}", entry.ProgressKey);
+            }
+
             return state;
         }
 
@@ -2200,8 +2465,144 @@ public sealed partial class MainWindow : Window, IDisposable
             UpdatedUtc = DateTime.UtcNow,
         };
         this.configuration.FateProgress.Add(state);
+        try
+        {
+            this.SyncProgressFromInventory(entry, state);
+        }
+        catch (Exception ex)
+        {
+            this.pluginLog?.Warning(ex, "SyncProgressFromInventory threw for new {ProgressKey}", entry.ProgressKey);
+        }
+
         this.configuration.Save();
         return state;
+    }
+
+    private void SyncProgressFromInventory(FateZoneContentEntry entry, FateProgressState state)
+    {
+        if (entry is null || state is null) return;
+
+        try
+        {
+            if (this.configuration?.ProgressKeyToItemId is null || this.configuration.ProgressKeyToItemId.Count == 0)
+            {
+                return;
+            }
+
+            if (!this.configuration.ProgressKeyToItemId.TryGetValue(entry.ProgressKey ?? string.Empty, out var itemId) || itemId == 0)
+            {
+                return;
+            }
+
+            var count = ClientInterop.GetInventoryItemCount(itemId);
+            var newCurrent = Math.Clamp((int)count, 0, entry.TargetCount);
+            if (newCurrent != state.Current)
+            {
+                var previous = state.Current;
+                state.Current = newCurrent;
+                state.UpdatedUtc = DateTime.UtcNow;
+                this.configuration.Save();
+                this.RecordActivity(
+                    ActivityJournalOrigin.Manual,
+                    "Progress",
+                    "Synced progress from inventory",
+                    $"{entry.ProgressKey}: {previous} -> {newCurrent} (via item {itemId})",
+                    fateName: entry.Title);
+                if (this.pluginLog is not null)
+                {
+                    this.pluginLog.Information(
+                        "Synced progress for {ProgressKey} from inventory: {Prev} -> {New} (item {ItemId})",
+                        [entry.ProgressKey ?? string.Empty, previous, newCurrent, itemId]);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            this.pluginLog?.Warning(ex, "Failed inventory sync for {ProgressKey}", entry.ProgressKey);
+        }
+    }
+
+    private void PopulateProgressKeyItemMappingsFromDataManager()
+    {
+        if (this.configuration is null || this.dataManager is null) return;
+        try
+        {
+            if (this.configuration.ProgressKeyToItemId is null)
+            {
+                this.configuration.ProgressKeyToItemId = new Dictionary<string, uint>();
+            }
+
+            var seededAtmaMappings = false;
+            foreach (var atmaEntry in ArrAtmaCatalog.Entries)
+            {
+                if (!this.configuration.ProgressKeyToItemId.TryGetValue(atmaEntry.ProgressKey, out var existingItemId)
+                    || existingItemId != atmaEntry.ItemId)
+                {
+                    this.configuration.ProgressKeyToItemId[atmaEntry.ProgressKey] = atmaEntry.ItemId;
+                    seededAtmaMappings = true;
+                    this.pluginLog?.Information("Mapped ARR Atma progress {ProgressKey} -> item {ItemId} ({Name})", atmaEntry.ProgressKey, atmaEntry.ItemId, atmaEntry.Name);
+                }
+            }
+
+            if (seededAtmaMappings)
+            {
+                this.configuration.Save();
+            }
+
+            var atmaEntries = FateContentCatalog.ForCampaign(ArrAtmaCatalog.CampaignKey)
+                .Where(entry => !ArrAtmaCatalog.TryGetItemId(entry.ProgressKey, out _))
+                .ToArray();
+            if (atmaEntries.Length == 0) return;
+
+            var itemSheet = this.dataManager.GetExcelSheet<Item>();
+            if (itemSheet is null) return;
+
+            foreach (var entry in atmaEntries)
+            {
+                try
+                {
+                    var targetNorm = NormalizeForMatching(entry.Title ?? string.Empty);
+                    if (string.IsNullOrEmpty(targetNorm)) continue;
+
+                    Item best = default;
+                    bool bestFound = false;
+                    double bestScore = 0.0;
+                    // iterate items and compute similarity to the atma title
+                    foreach (var row in itemSheet)
+                    {
+                        var name = row.Name.ToString();
+                        if (string.IsNullOrWhiteSpace(name)) continue;
+                        var score = NormalizedSimilarity(targetNorm, name);
+                        if (score > bestScore)
+                        {
+                            bestScore = score;
+                            best = row;
+                            bestFound = true;
+                        }
+                    }
+
+                    // Accept reasonably high similarity matches
+                    if (bestFound && bestScore >= 0.7)
+                    {
+                        this.configuration.ProgressKeyToItemId[entry.ProgressKey] = (uint)best.RowId;
+                        this.pluginLog?.Information("Auto-mapped progress {ProgressKey} -> item {ItemId} ({Title}) (score={Score:0.00})", entry.ProgressKey, best.RowId, best.Name.ToString(), bestScore);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    this.pluginLog?.Warning(ex, "Failed to auto-map item for {ProgressKey}", entry.ProgressKey);
+                }
+            }
+
+            if (this.configuration.ProgressKeyToItemId.Count > 0)
+            {
+                this.configuration.Save();
+            }
+        }
+        catch (Exception ex)
+        {
+            this.pluginLog?.Warning(ex, "PopulateProgressKeyItemMappingsFromDataManager failed");
+        }
     }
 
     private CampaignProgress GetCampaignProgress(FateCampaignSummary campaign)
@@ -2353,18 +2754,36 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
+        var localPlayer = this.objectTable.LocalPlayer;
+        if (localPlayer is null)
+        {
+            this.SetRouteActionStatus("Your position hasn't loaded yet.", new Vector4(0.92f, 0.42f, 0.42f, 1f));
+            return;
+        }
+
+        this.activeManualTeleport = new ManualTeleportState(nearest, DateTime.MinValue, localPlayer.Position);
+
+        if (!this.IsMounted())
+        {
+            if (!this.IsMountedOrMounting() && this.CanMount())
+            {
+                this.TryMountUp();
+            }
+
+            this.SetRouteActionStatus($"Mounting up before teleporting to {nearest.Name}.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+            return;
+        }
+
         if (!this.TryTeleportToAetheryte(nearest))
         {
+            this.activeManualTeleport = null;
             this.SetRouteActionStatus($"I couldn't start the teleport to {nearest.Name}.", new Vector4(0.92f, 0.42f, 0.42f, 1f));
             return;
         }
 
-        if (this.objectTable.LocalPlayer is { } localPlayer)
-        {
-            this.activeManualTeleport = new ManualTeleportState(nearest, DateTime.UtcNow, localPlayer.Position);
-        }
+        this.activeManualTeleport = this.activeManualTeleport with { StartedUtc = DateTime.UtcNow, StartPosition = localPlayer.Position };
 
-        this.SetRouteActionStatus($"Teleporting to {nearest.Name} for {nearest.GilCost} gil.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+        this.SetRouteActionStatus($"Teleporting to {nearest.Name} for {nearest.GilCost} gil (mount-first).", new Vector4(0.84f, 0.76f, 0.50f, 1f));
     }
 
     private unsafe bool TryTeleportToAetheryte(AetheryteRouteHint nearest)
@@ -2401,6 +2820,31 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
+        if (activeTeleport.StartedUtc == DateTime.MinValue)
+        {
+            if (!this.IsMounted())
+            {
+                if (!this.IsMountedOrMounting() && this.CanMount())
+                {
+                    this.TryMountUp();
+                }
+
+                return;
+            }
+
+            if (!this.TryTeleportToAetheryte(activeTeleport.TeleportHint))
+            {
+                return;
+            }
+
+            this.activeManualTeleport = activeTeleport with
+            {
+                StartedUtc = DateTime.UtcNow,
+                StartPosition = localPlayer.Position,
+            };
+            return;
+        }
+
         var sameTerritory = this.clientState.TerritoryType == activeTeleport.TeleportHint.TerritoryTypeRowId;
         var playerWorld = new Vector2(localPlayer.Position.X, localPlayer.Position.Z);
         var nearPlannedAetheryte = sameTerritory
@@ -2427,7 +2871,9 @@ public sealed partial class MainWindow : Window, IDisposable
 
         if (this.activeManualTeleport is { } manualTeleport)
         {
-            detail = $"Teleport to {manualTeleport.TeleportHint.Name} is already under way.";
+            detail = manualTeleport.StartedUtc == DateTime.MinValue
+                ? $"Mounting up before teleporting to {manualTeleport.TeleportHint.Name}."
+                : $"Teleport to {manualTeleport.TeleportHint.Name} is already under way.";
             return true;
         }
 
@@ -2708,7 +3154,10 @@ public sealed partial class MainWindow : Window, IDisposable
         // them as pending so the user can map or credit them manually from the UI.
         if (this.configuration.AutoApplyMappedCompletions)
         {
-            this.ApplyAllPendingCompletions(this.configuration.AutoTrackOnApply, ActivityJournalOrigin.Automated);
+            this.ApplyAllPendingCompletions(
+                this.configuration.AutoTrackOnApply,
+                ActivityJournalOrigin.Automated,
+                allowOnlineLookup: false);
         }
     }
 
@@ -2756,17 +3205,93 @@ public sealed partial class MainWindow : Window, IDisposable
                 if (entries.Count > 0) return entries[0];
             }
 
-            // As a fallback, try fuzzy match against catalog titles and zone names
+            // As a fallback, try fuzzy match against catalog titles, zone names, and campaign/progress keys
             var normalized = rec.Name?.Trim().ToLowerInvariant() ?? string.Empty;
             if (!string.IsNullOrEmpty(normalized))
             {
                 var candidates = FateContentCatalog.AllEntries()
-                    .Where(e => (!string.IsNullOrEmpty(e.Title) && e.Title.ToLowerInvariant().Contains(normalized))
-                                || (!string.IsNullOrEmpty(e.ZoneName) && normalized.Contains(e.ZoneName.ToLowerInvariant()))
-                                || (!string.IsNullOrEmpty(e.ZoneName) && e.ZoneName.ToLowerInvariant().Contains(normalized)))
+                    .Where(e =>
+                        (!string.IsNullOrEmpty(e.Title) && e.Title.ToLowerInvariant().Contains(normalized))
+                        || (!string.IsNullOrEmpty(e.ZoneName) && e.ZoneName.ToLowerInvariant().Contains(normalized))
+                        || (!string.IsNullOrEmpty(e.CampaignKey) && e.CampaignKey.ToLowerInvariant().Contains(normalized))
+                        || (!string.IsNullOrEmpty(e.ProgressKey) && e.ProgressKey.ToLowerInvariant().Contains(normalized))
+                        || normalized.Contains(e.Title.ToLowerInvariant())
+                        || normalized.Contains(e.ZoneName.ToLowerInvariant())
+                    )
                     .ToList();
 
-                if (candidates.Count > 0) return candidates[0];
+                if (candidates.Count > 0)
+                {
+                    this.pluginLog?.Information("Completion mapping: fuzzy matched {Count} candidate(s) for '{Name}' (sample: {Sample}). Using first match.", candidates.Count, rec.Name ?? "<null>", candidates[0].Title ?? "<null>");
+                    return candidates[0];
+                }
+
+                // Token-overlap fallback: score entries by shared keyword tokens between
+                // the detected completion name and the content entry title/zone/progress keys.
+                try
+                {
+                    var recTokens = new HashSet<string>(this.TokenizeFateName(rec.Name ?? string.Empty), StringComparer.OrdinalIgnoreCase);
+                    if (recTokens.Count > 0)
+                    {
+                        var scored = FateContentCatalog.AllEntries()
+                            .Select(e =>
+                            {
+                                var titleTokens = new HashSet<string>(this.TokenizeFateName(e.Title ?? string.Empty), StringComparer.OrdinalIgnoreCase);
+                                var zoneTokens = new HashSet<string>(this.TokenizeFateName(e.ZoneName ?? string.Empty), StringComparer.OrdinalIgnoreCase);
+                                var keyTokens = new HashSet<string>(this.TokenizeFateName(((e.ProgressKey ?? string.Empty) + " " + (e.CampaignKey ?? string.Empty)).Trim()), StringComparer.OrdinalIgnoreCase);
+
+                                var score = recTokens.Intersect(titleTokens).Count() * 4
+                                            + recTokens.Intersect(zoneTokens).Count() * 2
+                                            + recTokens.Intersect(keyTokens).Count();
+                                return (Entry: e, Score: score);
+                            })
+                            .Where(x => x.Score > 0)
+                            .OrderByDescending(x => x.Score)
+                            .ToList();
+
+                        if (scored.Count > 0)
+                        {
+                            var best = scored[0];
+                            this.pluginLog?.Information("Completion mapping: token-scored match {Score} candidate(s) for '{Name}' -> {Title} in {Zone}", best.Score, rec.Name ?? "<null>", best.Entry.Title ?? "<null>", best.Entry.ZoneName ?? "<null>");
+                            return best.Entry;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    this.pluginLog?.Warning(ex, "Completion mapping: token-overlap fallback failed for {Key}", rec.Key);
+                }
+
+                // Fuzzy similarity fallback: Levenshtein-based normalized similarity
+                try
+                {
+                    var nameNorm = NormalizeForMatching(rec.Name ?? string.Empty);
+                    if (!string.IsNullOrEmpty(nameNorm))
+                    {
+                        var fuzzy = FateContentCatalog.AllEntries()
+                            .Select(e =>
+                            {
+                                var title = e.Title ?? string.Empty;
+                                var zone = e.ZoneName ?? string.Empty;
+                                var keys = ((e.ProgressKey ?? string.Empty) + " " + (e.CampaignKey ?? string.Empty)).Trim();
+                                var score = Math.Max(NormalizedSimilarity(nameNorm, title), Math.Max(NormalizedSimilarity(nameNorm, zone), NormalizedSimilarity(nameNorm, keys)));
+                                return (Entry: e, Score: score);
+                            })
+                            .OrderByDescending(x => x.Score)
+                            .ToList();
+
+                        if (fuzzy.Count > 0 && fuzzy[0].Score >= 0.45)
+                        {
+                            var best = fuzzy[0];
+                            this.pluginLog?.Information("Completion mapping: fuzzy-levenshtein matched {Score:0.00} for '{Name}' -> {Title} in {Zone}", best.Score, rec.Name ?? "<null>", best.Entry.Title ?? "<null>", best.Entry.ZoneName ?? "<null>");
+                            return best.Entry;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    this.pluginLog?.Warning(ex, "Completion mapping: fuzzy fallback failed for {Key}", rec.Key);
+                }
             }
         }
         catch (Exception ex)
@@ -2891,13 +3416,6 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private bool ArmPostFateMount(FateCompletionRecord rec)
     {
-        if (this.configuration.ForceWalking)
-        {
-            this.pendingPostFateMount = null;
-            this.RecordAutomatedActivity("Routing", "Skipped post-fate mount", $"Force walking is enabled after {rec.Name}, so follow-up automation will continue on foot.", rec.Key, rec.Name);
-            return false;
-        }
-
         this.pendingPostFateMount = new PostFateMountState(rec.Key, rec.Name, DateTime.UtcNow, DateTime.MinValue);
         this.RecordAutomatedActivity("Routing", "Post-fate mount armed", $"Mounting up after {rec.Name} before deciding what comes next.", rec.Key, rec.Name);
         this.SetRouteActionStatus($"{rec.Name} just finished, so I'm mounting up before the next move.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
@@ -2909,29 +3427,6 @@ public sealed partial class MainWindow : Window, IDisposable
         var pending = this.pendingPostFateMount;
         if (pending is null || !this.clientState.IsLoggedIn || this.objectTable.LocalPlayer is null)
         {
-            return;
-        }
-
-        if (this.configuration.ForceWalking)
-        {
-            this.pendingPostFateMount = null;
-            if (this.activeRoute is not null)
-            {
-                this.SetRouteActionStatus($"{pending.FateName} just finished, and I'm back on the way to {this.activeRoute.FateName} on foot.", new Vector4(0.44f, 0.86f, 0.58f, 1f));
-            }
-            else if (this.pendingFateChainContinuation is not null)
-            {
-                this.SetRouteActionStatus($"{pending.FateName} just finished, so I'm staying on foot while I watch for a chain follow-up.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
-            }
-            else if (this.configuration.EnableContinuousFateAutomation)
-            {
-                this.SetRouteActionStatus($"{pending.FateName} just finished, so I'll pick the next FATE on foot.", ContinuousFateArmedColor);
-            }
-            else
-            {
-                this.SetRouteActionStatus($"{pending.FateName} just finished, and I'm staying on foot for the next move.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
-            }
-
             return;
         }
 
@@ -2968,28 +3463,12 @@ public sealed partial class MainWindow : Window, IDisposable
         var now = DateTime.UtcNow;
         if ((now - pending.ArmedUtc) >= PostFateMountTimeout)
         {
-            this.pendingPostFateMount = null;
-            this.RecordAutomatedActivity("Routing", "Skipped post-fate mount", $"Mount stayed unavailable for {PostFateMountTimeout.TotalSeconds:0}s after {pending.FateName}, so follow-up automation resumed on foot.", pending.FateKey, pending.FateName);
+            this.RecordAutomatedActivity("Routing", "Post-fate mount waiting", $"Mount stayed unavailable for {PostFateMountTimeout.TotalSeconds:0}s after {pending.FateName}; continuing to wait until mount is available.", pending.FateKey, pending.FateName);
             this.pluginLog?.Information(
-                "Post-fate mount timed out for {FateName} after {TimeoutSeconds:0}s; follow-up automation will resume on foot.",
+                "Post-fate mount timed out for {FateName} after {TimeoutSeconds:0}s; continuing to wait for mount availability.",
                 pending.FateName,
                 PostFateMountTimeout.TotalSeconds);
-            if (this.activeRoute is not null)
-            {
-                this.SetRouteActionStatus($"{pending.FateName} just finished, but mount is still unavailable, so I'm heading to {this.activeRoute.FateName} on foot.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
-            }
-            else if (this.pendingFateChainContinuation is not null)
-            {
-                this.SetRouteActionStatus($"{pending.FateName} just finished, but mount is still unavailable, so I'm still watching for a chain follow-up.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
-            }
-            else if (this.configuration.EnableContinuousFateAutomation)
-            {
-                this.SetRouteActionStatus($"{pending.FateName} just finished, but mount is still unavailable, so I'll pick the next FATE on foot.", ContinuousFateArmedColor);
-            }
-            else
-            {
-                this.SetRouteActionStatus($"{pending.FateName} just finished, but mount is still unavailable.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
-            }
+            this.SetRouteActionStatus($"{pending.FateName} just finished, but mount is still unavailable; waiting before next action.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
 
             return;
         }
@@ -3168,8 +3647,17 @@ public sealed partial class MainWindow : Window, IDisposable
         return false;
     }
 
-    private void ApplyAllPendingCompletions(bool trackCampaign, ActivityJournalOrigin origin = ActivityJournalOrigin.Manual)
+    private void ApplyAllPendingCompletions(
+        bool trackCampaign,
+        ActivityJournalOrigin origin = ActivityJournalOrigin.Manual,
+        bool allowOnlineLookup = true)
     {
+        if (this.configuration.DisableApplyFeature)
+        {
+            this.RecordManualActivity("Completions", "ApplyAllPendingCompletions blocked", "Apply feature is disabled by configuration; skipping.");
+            this.pluginLog?.Information("ApplyAllPendingCompletions was blocked because DisableApplyFeature==true.");
+            return;
+        }
         try
         {
             var pending = this.configuration.FateCompletions.Where(c => !c.Applied).ToList();
@@ -3208,8 +3696,95 @@ public sealed partial class MainWindow : Window, IDisposable
 
             if (mapping.Count == 0)
             {
-                this.RecordPendingCompletionMappingWait(origin, pending, trackCampaign);
-                return;
+                // Emit diagnostics to help understand why mapping failed for the current pending set
+                try
+                {
+                    this.pluginLog?.Information("Bulk apply mapping produced no targets. PendingCount={Count}", pending.Count);
+                    foreach (var p in pending.Take(8))
+                    {
+                        this.pluginLog?.Information("Pending completion: Key={Key}, Name='{Name}', Territory={Territory}", p.Key, p.Name, p.TerritoryTypeRowId);
+                    }
+
+                    // Additional diagnostics: compute top-scoring catalog candidates (token-overlap)
+                    try
+                    {
+                        foreach (var p in pending.Take(8))
+                        {
+                            var recTokens = new HashSet<string>(this.TokenizeFateName(p.Name ?? string.Empty), StringComparer.OrdinalIgnoreCase);
+                            var scored = FateContentCatalog.AllEntries()
+                                .Select(e =>
+                                {
+                                    var titleTokens = new HashSet<string>(this.TokenizeFateName(e.Title ?? string.Empty), StringComparer.OrdinalIgnoreCase);
+                                    var zoneTokens = new HashSet<string>(this.TokenizeFateName(e.ZoneName ?? string.Empty), StringComparer.OrdinalIgnoreCase);
+                                    var keyTokens = new HashSet<string>(this.TokenizeFateName(((e.ProgressKey ?? string.Empty) + " " + (e.CampaignKey ?? string.Empty)).Trim()), StringComparer.OrdinalIgnoreCase);
+                                    var score = recTokens.Intersect(titleTokens).Count() * 4
+                                                + recTokens.Intersect(zoneTokens).Count() * 2
+                                                + recTokens.Intersect(keyTokens).Count();
+                                    return (Entry: e, Score: score);
+                                })
+                                .OrderByDescending(x => x.Score)
+                                .Take(3)
+                                .ToList();
+
+                            this.pluginLog?.Information("Pending {Key} top candidates: {Candidates}", p.Key, string.Join(", ", scored.Select(s => $"{s.Entry.Title}({s.Score})")));
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        this.pluginLog?.Warning(ex, "Pending mapping diagnostics failed.");
+                    }
+                }
+                catch { }
+
+                if (allowOnlineLookup)
+                {
+                    // Attempt online lookup using previously successful sources (GamerEscape search page).
+                    try
+                    {
+                        this.pluginLog?.Information("Attempting online lookup for pending completions.");
+                        foreach (var p in pending)
+                        {
+                            try
+                            {
+                                var online = this.TryMapCompletionOnline(p);
+                                if (online is not null)
+                                {
+                                    var state = this.EnsureProgressState(online);
+                                    if (!mapping.TryGetValue(online.ProgressKey, out var cur))
+                                    {
+                                        mapping[online.ProgressKey] = (online, 1, state.Current);
+                                    }
+                                    else
+                                    {
+                                        mapping[online.ProgressKey] = (cur.Entry, cur.Count + 1, cur.Previous);
+                                    }
+
+                                    appliedRecords.Add(p);
+                                    this.pluginLog?.Information("Online-mapped {Key} -> {ProgressKey}", p.Key, online.ProgressKey);
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                this.pluginLog?.Warning(ex, "Online mapping failed for {Key}", p.Key);
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        this.pluginLog?.Warning(ex, "Online mapping attempt failed.");
+                    }
+                }
+                else
+                {
+                    this.pluginLog?.Information("Skipping online lookup for automated pending completion processing.");
+                }
+
+                if (mapping.Count == 0)
+                {
+                    this.RecordPendingCompletionMappingWait(origin, pending, trackCampaign);
+                    this.ShowToast("No ready completions could be mapped. Open pending completions to map manually.", 3500, new Vector4(0.92f, 0.42f, 0.42f, 1f));
+                    return;
+                }
             }
 
             this.ClearPendingCompletionMappingWait();
@@ -3284,6 +3859,79 @@ public sealed partial class MainWindow : Window, IDisposable
             "Completions",
             "Pending completions waiting for mapping",
             $"Pending={pending.Count}, trackCampaign={trackCampaign}. Sample={sample}.");
+    }
+
+    // Try to map a pending completion by looking up the detected name on known web sources
+    // (primary: GamerEscape search pages) and matching discovered zone text to catalog entries.
+    private FateZoneContentEntry? TryMapCompletionOnline(FateCompletionRecord rec)
+    {
+        try
+        {
+            var name = rec?.Name ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(name)) return null;
+
+            using var client = new HttpClient();
+            client.Timeout = TimeSpan.FromSeconds(6);
+
+            var query = Uri.EscapeDataString(name);
+            var searchUrl = $"https://www.gamerescape.com/?s={query}";
+            var resp = client.GetAsync(searchUrl).GetAwaiter().GetResult();
+            if (!resp.IsSuccessStatusCode) return null;
+
+            var html = resp.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            if (string.IsNullOrEmpty(html)) return null;
+
+            // Collect distinct zone names from the catalog and look for them in the search result HTML
+            var zones = FateContentCatalog.AllEntries()
+                .Select(e => e.ZoneName)
+                .Where(z => !string.IsNullOrEmpty(z))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var candidatesZones = new List<string>();
+            foreach (var z in zones)
+            {
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(z) && html.IndexOf(z, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        candidatesZones.Add(z);
+                    }
+                }
+                catch { }
+            }
+
+            if (candidatesZones.Count == 0)
+            {
+                return null;
+            }
+
+            // For each discovered zone, try to pick best entry by fuzzy similarity
+            var nameNorm = NormalizeForMatching(name);
+            foreach (var zone in candidatesZones)
+            {
+                var entries = FateContentCatalog.ForZone(zone);
+                var fuzzy = entries
+                    .Select(e => (
+                        Entry: e,
+                        Score: Math.Max(NormalizedSimilarity(nameNorm, e.Title ?? string.Empty),
+                            Math.Max(NormalizedSimilarity(nameNorm, e.ZoneName ?? string.Empty),
+                                NormalizedSimilarity(nameNorm, ((e.ProgressKey ?? string.Empty) + " " + (e.CampaignKey ?? string.Empty)).Trim())))))
+                    .OrderByDescending(x => x.Score)
+                    .ToList();
+
+                if (fuzzy.Count > 0 && fuzzy[0].Score >= 0.35)
+                {
+                    return fuzzy[0].Entry;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            this.pluginLog?.Warning(ex, "TryMapCompletionOnline threw for {Key}", rec?.Key ?? "<null>");
+        }
+
+        return null;
     }
 
     private void ClearPendingCompletionMappingWait()

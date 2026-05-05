@@ -1,25 +1,19 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Fates;
+using iFate.Services.Combat;
 
 namespace iFate.Windows;
 
 public sealed partial class MainWindow
 {
-    private readonly record struct AdaptiveCombatCandidate(
-        CombatEngineKind Engine,
-        int Score,
-        string Reason,
-        bool Available,
-        bool Ready);
-
     private string BuildAdaptiveCombatEngineSummary()
     {
         var candidates = this.BuildAdaptiveCombatCandidates(this.activeFateInteraction, liveFate: null);
         var available = candidates
             .Where(candidate => candidate.Available)
             .OrderByDescending(candidate => candidate.Score)
-            .Select(candidate => GetCombatEngineDisplayName(candidate.Engine))
+            .Select(candidate => this.GetCombatEngineDisplayName(candidate.Engine))
             .Distinct()
             .ToArray();
 
@@ -60,14 +54,127 @@ public sealed partial class MainWindow
             new Vector4(0.68f, 0.68f, 0.74f, 1f),
             "Adaptive mode uses the best parts of your installed combat addons, then falls back to iFate Internal when a built-in target scorer, hard-target controller, and first-party GCD executor are the safer option for the current job.");
 
+        if (ImGui.CollapsingHeader("Adaptive telemetry tuning"))
+        {
+            var telemetryTuningChanged = false;
+            var contextualSamples = this.configuration.AdaptiveCombatContextualTelemetrySampleThreshold;
+            if (ImGui.SliderInt("Contextual start sample threshold", ref contextualSamples, 1, 30))
+            {
+                this.configuration.AdaptiveCombatContextualTelemetrySampleThreshold = contextualSamples;
+                telemetryTuningChanged = true;
+            }
+
+            var disableThreshold = (float)this.configuration.AdaptiveCombatTelemetryDisableThreshold;
+            if (ImGui.SliderFloat("Start disable threshold (%)", ref disableThreshold, 0f, 100f, "%.1f"))
+            {
+                this.configuration.AdaptiveCombatTelemetryDisableThreshold = disableThreshold;
+                telemetryTuningChanged = true;
+            }
+
+            var lowThreshold = (float)this.configuration.AdaptiveCombatTelemetryLowThreshold;
+            if (ImGui.SliderFloat("Start low threshold (%)", ref lowThreshold, 0f, 100f, "%.1f"))
+            {
+                this.configuration.AdaptiveCombatTelemetryLowThreshold = lowThreshold;
+                telemetryTuningChanged = true;
+            }
+
+            var healthyThreshold = (float)this.configuration.AdaptiveCombatTelemetryHealthyThreshold;
+            if (ImGui.SliderFloat("Start healthy threshold (%)", ref healthyThreshold, 0f, 100f, "%.1f"))
+            {
+                this.configuration.AdaptiveCombatTelemetryHealthyThreshold = healthyThreshold;
+                telemetryTuningChanged = true;
+            }
+
+            var startLowPenalty = this.configuration.AdaptiveCombatStartTelemetryLowPenalty;
+            if (ImGui.SliderInt("Start low penalty (score)", ref startLowPenalty, 0, 20))
+            {
+                this.configuration.AdaptiveCombatStartTelemetryLowPenalty = startLowPenalty;
+                telemetryTuningChanged = true;
+            }
+
+            var startHealthyBonus = this.configuration.AdaptiveCombatStartTelemetryHealthyBonus;
+            if (ImGui.SliderInt("Start healthy bonus (score)", ref startHealthyBonus, 0, 20))
+            {
+                this.configuration.AdaptiveCombatStartTelemetryHealthyBonus = startHealthyBonus;
+                telemetryTuningChanged = true;
+            }
+
+            ImGui.Separator();
+
+            var stopSamples = this.configuration.AdaptiveCombatStopTelemetrySampleThreshold;
+            if (ImGui.SliderInt("Stop sample threshold", ref stopSamples, 1, 30))
+            {
+                this.configuration.AdaptiveCombatStopTelemetrySampleThreshold = stopSamples;
+                telemetryTuningChanged = true;
+            }
+
+            var stopLowThreshold = (float)this.configuration.AdaptiveCombatStopTelemetryLowThreshold;
+            if (ImGui.SliderFloat("Stop low threshold (%)", ref stopLowThreshold, 0f, 100f, "%.1f"))
+            {
+                this.configuration.AdaptiveCombatStopTelemetryLowThreshold = stopLowThreshold;
+                telemetryTuningChanged = true;
+            }
+
+            var stopHealthyThreshold = (float)this.configuration.AdaptiveCombatStopTelemetryHealthyThreshold;
+            if (ImGui.SliderFloat("Stop healthy threshold (%)", ref stopHealthyThreshold, 0f, 100f, "%.1f"))
+            {
+                this.configuration.AdaptiveCombatStopTelemetryHealthyThreshold = stopHealthyThreshold;
+                telemetryTuningChanged = true;
+            }
+
+            var stopLowPenalty = this.configuration.AdaptiveCombatStopTelemetryLowPenalty;
+            if (ImGui.SliderInt("Stop low penalty (score)", ref stopLowPenalty, 0, 20))
+            {
+                this.configuration.AdaptiveCombatStopTelemetryLowPenalty = stopLowPenalty;
+                telemetryTuningChanged = true;
+            }
+
+            var stopHealthyBonus = this.configuration.AdaptiveCombatStopTelemetryHealthyBonus;
+            if (ImGui.SliderInt("Stop healthy bonus (score)", ref stopHealthyBonus, 0, 20))
+            {
+                this.configuration.AdaptiveCombatStopTelemetryHealthyBonus = stopHealthyBonus;
+                telemetryTuningChanged = true;
+            }
+
+            var outcomeDelta = (float)this.configuration.AdaptiveCombatStopOutcomeDeltaThreshold;
+            if (ImGui.SliderFloat("Stop outcome delta threshold", ref outcomeDelta, 0f, 100f, "%.1f"))
+            {
+                this.configuration.AdaptiveCombatStopOutcomeDeltaThreshold = outcomeDelta;
+                telemetryTuningChanged = true;
+            }
+
+            var outcomeAdjust = this.configuration.AdaptiveCombatStopOutcomeConfidenceAdjustment;
+            if (ImGui.SliderInt("Stop outcome confidence adjust", ref outcomeAdjust, 0, 20))
+            {
+                this.configuration.AdaptiveCombatStopOutcomeConfidenceAdjustment = outcomeAdjust;
+                telemetryTuningChanged = true;
+            }
+
+            if (ImGui.Button("Reset adaptive telemetry tuning defaults"))
+            {
+                this.ResetAdaptiveTelemetryTuningDefaults();
+                this.configuration.Save();
+            }
+
+            ImGui.SameLine();
+            if (ImGui.Button("Save adaptive telemetry tuning"))
+            {
+                this.configuration.Save();
+            }
+
+            if (telemetryTuningChanged)
+            {
+                ImGui.TextColored(new Vector4(0.95f, 0.78f, 0.34f, 1f), "Telemetry tuning changed. Click Save to persist.");
+            }
+
+            ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), this.BuildAdaptiveTelemetryTuningSummary());
+        }
+
         if (this.activeFateInteraction is { } interaction)
         {
             var liveFate = this.GetLiveFateByKey(interaction.FateKey);
-            var rankedCandidates = this.BuildAdaptiveCombatCandidates(interaction, liveFate)
-                .OrderByDescending(candidate => candidate.Ready)
-                .ThenByDescending(candidate => candidate.Score)
-                .ToArray();
-            if (rankedCandidates.Length > 0)
+            var rankedCandidates = this.combatCoordinator.OrderAdaptiveCandidates(this.BuildAdaptiveCombatCandidates(interaction, liveFate));
+            if (rankedCandidates.Count > 0)
             {
                 ImGui.Spacing();
                 ImGui.TextColored(new Vector4(0.68f, 0.80f, 0.95f, 1f), $"Adaptive ranking for {interaction.FateName}:");
@@ -83,23 +190,20 @@ public sealed partial class MainWindow
                         : candidate.Available
                             ? "available but gated"
                             : "unavailable";
-                    ImGui.TextColored(statusColor, $"{GetCombatEngineDisplayName(candidate.Engine)}: {status} | score {candidate.Score} | {candidate.Reason}");
+                    ImGui.TextColored(statusColor, $"{this.GetCombatEngineDisplayName(candidate.Engine)}: {status} | score {candidate.Score} | {candidate.Reason}");
                 }
             }
         }
     }
 
-    private bool TryActivateAdaptiveCombat(FateInteractionState interaction, IFate? liveFate, bool preferNpcInteraction)
+    private bool TryActivateAdaptiveCombat(FateInteractionState interaction, IFate? liveFate, bool preferNpcInteraction, bool force = false)
     {
         if (liveFate is null)
         {
             return false;
         }
 
-        var candidates = this.BuildAdaptiveCombatCandidates(interaction, liveFate)
-            .OrderByDescending(candidate => candidate.Ready)
-            .ThenByDescending(candidate => candidate.Score)
-            .ToArray();
+        var candidates = this.combatCoordinator.OrderAdaptiveCandidates(this.BuildAdaptiveCombatCandidates(interaction, liveFate));
         foreach (var candidate in candidates)
         {
             if (!candidate.Ready)
@@ -107,18 +211,11 @@ public sealed partial class MainWindow
                 continue;
             }
 
-            var activated = candidate.Engine switch
-            {
-                CombatEngineKind.BossModReborn => !this.ShouldHoldLeaseFreeCombatActivation(interaction, CombatEngineKind.BossModReborn)
-                    ? this.TryActivateBossModCombat(interaction, liveFate, preferNpcInteraction)
-                    : false,
-                CombatEngineKind.InternalTactical => this.TryActivateNativeCombat(interaction, liveFate, preferNpcInteraction),
-                CombatEngineKind.WrathCombo => this.TryActivateWrathComboCombat(interaction, liveFate, preferNpcInteraction),
-                CombatEngineKind.RotationSolverReborn => !this.ShouldHoldLeaseFreeCombatActivation(interaction, CombatEngineKind.RotationSolverReborn)
-                    ? this.TryActivateRotationSolverCombat(interaction, liveFate, preferNpcInteraction)
-                    : false,
-                _ => false,
-            };
+            var activated = this.TryActivatePlannedBackend(
+                interaction,
+                liveFate,
+                preferNpcInteraction,
+                this.combatCoordinator.BuildBackendInvocationPlan(candidate.Engine, allowOverride: force));
             if (!activated)
             {
                 continue;
@@ -126,7 +223,7 @@ public sealed partial class MainWindow
 
             this.pluginLog?.Information(
                 "Adaptive combat chose {Engine} for {FateName}; reason={Reason}, score={Score}, learnedPosture={Posture}, samples={Samples}",
-                GetCombatEngineDisplayName(candidate.Engine),
+                this.GetCombatEngineDisplayName(candidate.Engine),
                 interaction.FateName,
                 candidate.Reason,
                 candidate.Score,
@@ -148,6 +245,9 @@ public sealed partial class MainWindow
         var sensedPrimaryClusterSize = radar?.PrimaryCluster?.Contacts.Count ?? 0;
         var learnedSwarmPressure = interaction is not null && (interaction.LearningPeakNearbyHostiles >= 4 || sensedPrimaryClusterSize >= 4 || sensedHostileCount >= 5);
         var behavior = interaction?.Behavior ?? FateBehaviorType.GenericCombat;
+        var territoryTypeRowId = interaction?.TerritoryTypeRowId ?? 0;
+        var fateKey = interaction?.FateKey ?? string.Empty;
+        var jobId = this.objectTable.LocalPlayer?.ClassJob.RowId ?? 0;
         var learnedRequireExistingCombat = interaction?.LearnedRequireExistingCombat ?? false;
         var learnedOnlyAttackInCombat = interaction?.LearnedOnlyAttackInCombat ?? false;
         var learnedPosture = interaction?.LearnedCombatLabel ?? string.Empty;
@@ -162,156 +262,140 @@ public sealed partial class MainWindow
         var nativeProfile = this.GetCurrentNativeCombatProfile();
         var nativeAvailable = nativeProfile is not null;
 
-        var candidates = new List<AdaptiveCombatCandidate>(4);
-
-        var bossModScore = 20;
-        var bossModReasonParts = new List<string>();
-        if (behavior is FateBehaviorType.BossCombat or FateBehaviorType.DefenseObjective)
+        // Aggregate IPC telemetry stats for external combat backends.
+        double bossTelemetryRate = -1.0; int bossTelemetryCount = 0;
+        double bossStopTelemetryRate = -1.0; int bossStopTelemetryCount = 0;
+        double bossStopCompleteRate = -1.0; int bossStopCompleteCount = 0;
+        double bossStopFailureRate = -1.0; int bossStopFailureCount = 0;
+        double wrathTelemetryRate = -1.0; int wrathTelemetryCount = 0;
+        double wrathStopTelemetryRate = -1.0; int wrathStopTelemetryCount = 0;
+        double wrathStopCompleteRate = -1.0; int wrathStopCompleteCount = 0;
+        double wrathStopFailureRate = -1.0; int wrathStopFailureCount = 0;
+        double rotationTelemetryRate = -1.0; int rotationTelemetryCount = 0;
+        double rotationStopTelemetryRate = -1.0; int rotationStopTelemetryCount = 0;
+        double rotationStopCompleteRate = -1.0; int rotationStopCompleteCount = 0;
+        double rotationStopFailureRate = -1.0; int rotationStopFailureCount = 0;
+        try
         {
-            bossModScore += 35;
-            bossModReasonParts.Add("boss or defense encounter");
+            if (this.combatTelemetry is { } telemetry)
+            {
+                var bossStats = telemetry.GetContextualStats(new CombatTelemetryContext("BossMod", territoryTypeRowId, jobId, behavior, fateKey, "Start"));
+                var bossStopStats = telemetry.GetContextualStats(new CombatTelemetryContext("BossMod", territoryTypeRowId, jobId, behavior, fateKey, "Stop"));
+                var bossStopCompleteStats = telemetry.GetContextualStopOutcomeStats(new CombatTelemetryContext("BossMod", territoryTypeRowId, jobId, behavior, fateKey, "Stop"), "fate-complete");
+                var bossStopFailureStats = telemetry.GetContextualStopOutcomeStats(new CombatTelemetryContext("BossMod", territoryTypeRowId, jobId, behavior, fateKey, "Stop"), "failure-recovery");
+                var wrathStats = telemetry.GetContextualStats(new CombatTelemetryContext("WrathCombo", territoryTypeRowId, jobId, behavior, fateKey, "Start"));
+                var wrathStopStats = telemetry.GetContextualStats(new CombatTelemetryContext("WrathCombo", territoryTypeRowId, jobId, behavior, fateKey, "Stop"));
+                var wrathStopCompleteStats = telemetry.GetContextualStopOutcomeStats(new CombatTelemetryContext("WrathCombo", territoryTypeRowId, jobId, behavior, fateKey, "Stop"), "fate-complete");
+                var wrathStopFailureStats = telemetry.GetContextualStopOutcomeStats(new CombatTelemetryContext("WrathCombo", territoryTypeRowId, jobId, behavior, fateKey, "Stop"), "failure-recovery");
+                var rotationStats = telemetry.GetContextualStats(new CombatTelemetryContext("RotationSolver", territoryTypeRowId, jobId, behavior, fateKey, "Start"));
+                var rotationStopStats = telemetry.GetContextualStats(new CombatTelemetryContext("RotationSolver", territoryTypeRowId, jobId, behavior, fateKey, "Stop"));
+                var rotationStopCompleteStats = telemetry.GetContextualStopOutcomeStats(new CombatTelemetryContext("RotationSolver", territoryTypeRowId, jobId, behavior, fateKey, "Stop"), "fate-complete");
+                var rotationStopFailureStats = telemetry.GetContextualStopOutcomeStats(new CombatTelemetryContext("RotationSolver", territoryTypeRowId, jobId, behavior, fateKey, "Stop"), "failure-recovery");
+                bossTelemetryCount = bossStats.Total;
+                bossTelemetryRate = bossStats.SuccessRate;
+                bossStopTelemetryCount = bossStopStats.Total;
+                bossStopTelemetryRate = bossStopStats.SuccessRate;
+                bossStopCompleteCount = bossStopCompleteStats.Total;
+                bossStopCompleteRate = bossStopCompleteStats.SuccessRate;
+                bossStopFailureCount = bossStopFailureStats.Total;
+                bossStopFailureRate = bossStopFailureStats.SuccessRate;
+                wrathTelemetryCount = wrathStats.Total;
+                wrathTelemetryRate = wrathStats.SuccessRate;
+                wrathStopTelemetryCount = wrathStopStats.Total;
+                wrathStopTelemetryRate = wrathStopStats.SuccessRate;
+                wrathStopCompleteCount = wrathStopCompleteStats.Total;
+                wrathStopCompleteRate = wrathStopCompleteStats.SuccessRate;
+                wrathStopFailureCount = wrathStopFailureStats.Total;
+                wrathStopFailureRate = wrathStopFailureStats.SuccessRate;
+                rotationTelemetryCount = rotationStats.Total;
+                rotationTelemetryRate = rotationStats.SuccessRate;
+                rotationStopTelemetryCount = rotationStopStats.Total;
+                rotationStopTelemetryRate = rotationStopStats.SuccessRate;
+                rotationStopCompleteCount = rotationStopCompleteStats.Total;
+                rotationStopCompleteRate = rotationStopCompleteStats.SuccessRate;
+                rotationStopFailureCount = rotationStopFailureStats.Total;
+                rotationStopFailureRate = rotationStopFailureStats.SuccessRate;
+            }
         }
-        else
-        {
-            bossModScore += 12;
-            bossModReasonParts.Add("stable preset-driven combat");
-        }
-
-        if (learnedSwarmPressure)
-        {
-            bossModScore += 14;
-            bossModReasonParts.Add("swarm pressure favors stronger preset targeting");
-        }
-
-        if (learnedRequireExistingCombat)
-        {
-            bossModScore -= 10;
-            bossModReasonParts.Add("adaptive learning prefers mobs to commit first");
-        }
-
-        candidates.Add(new AdaptiveCombatCandidate(
-            CombatEngineKind.BossModReborn,
-            bossModScore,
-            string.Join(", ", bossModReasonParts),
+        catch { }
+        var context = new AdaptiveCombatScoringContext(
+            behavior,
+            territoryTypeRowId,
+            jobId,
+            fateKey,
+            learnedSwarmPressure,
+            learnedRequireExistingCombat,
+            learnedOnlyAttackInCombat,
+            learnedPosture,
             bossModAvailable,
-            bossModAvailable && interaction is not null && this.ShouldUseBossModCombatEngine(interaction) && !this.ShouldHoldLeaseFreeCombatActivation(interaction, CombatEngineKind.BossModReborn)));
-
-        var wrathScore = 18;
-        var wrathReasonParts = new List<string>();
-        if (behavior == FateBehaviorType.GenericCombat)
-        {
-            wrathScore += 20;
-            wrathReasonParts.Add("open-world combat favors lease-based control");
-        }
-        else
-        {
-            wrathScore += 10;
-            wrathReasonParts.Add("lease-based control is reliable once the field is clear");
-        }
-
-        if (learnedRequireExistingCombat)
-        {
-            wrathScore += 20;
-            wrathReasonParts.Add("adaptive learning wants only-in-combat activation");
-        }
-
-        if (learnedOnlyAttackInCombat)
-        {
-            wrathScore += 12;
-            wrathReasonParts.Add("learned posture prefers conservative pulls");
-        }
-
-        if (learnedSwarmPressure)
-        {
-            wrathScore += 8;
-            wrathReasonParts.Add("dense target packs reward simple lease handoff");
-        }
-
-        candidates.Add(new AdaptiveCombatCandidate(
-            CombatEngineKind.WrathCombo,
-            wrathScore,
-            string.Join(", ", wrathReasonParts),
             wrathAvailable,
-            wrathJobReady && interaction is not null && this.ShouldUseWrathComboCombatEngine(interaction)));
-
-        var rotationScore = 16;
-        var rotationReasonParts = new List<string>();
-        if (behavior == FateBehaviorType.GenericCombat)
-        {
-            rotationScore += 18;
-            rotationReasonParts.Add("general combat favors continuous frame analysis");
-        }
-        else
-        {
-            rotationScore += 8;
-            rotationReasonParts.Add("frame analysis remains a strong fallback");
-        }
-
-        if (rotationHasEvidence)
-        {
-            rotationScore += 12;
-            rotationReasonParts.Add("live combat evidence is already present");
-        }
-
-        if (learnedRequireExistingCombat)
-        {
-            rotationScore -= 8;
-            rotationReasonParts.Add("adaptive learning wants a later lease-free handoff");
-        }
-
-        if (!string.IsNullOrWhiteSpace(learnedPosture) && learnedPosture.Equals("Open fast", StringComparison.OrdinalIgnoreCase))
-        {
-            rotationScore += 10;
-            rotationReasonParts.Add("learned posture rewards early solver activation");
-        }
-
-        candidates.Add(new AdaptiveCombatCandidate(
-            CombatEngineKind.RotationSolverReborn,
-            rotationScore,
-            string.Join(", ", rotationReasonParts),
+            wrathJobReady,
             rotationAvailable,
-            rotationAvailable && interaction is not null && this.ShouldUseRotationSolverCombatEngine(interaction, liveFate) && !this.ShouldHoldLeaseFreeCombatActivation(interaction, CombatEngineKind.RotationSolverReborn)));
-
-        var nativeScore = 22;
-        var nativeReasonParts = new List<string>();
-        if (behavior == FateBehaviorType.GenericCombat)
-        {
-            nativeScore += 14;
-            nativeReasonParts.Add("built-in target scoring fits open-world combat");
-        }
-        else
-        {
-            nativeScore += 8;
-            nativeReasonParts.Add("built-in hard-target control is a safe fallback");
-        }
-
-        if (learnedSwarmPressure)
-        {
-            nativeScore += 10;
-            nativeReasonParts.Add("dense packs reward internal cluster scoring");
-        }
-
-        if (learnedOnlyAttackInCombat)
-        {
-            nativeScore += 8;
-            nativeReasonParts.Add("learned posture prefers conservative internal opens");
-        }
-
-        if (!bossModAvailable && !wrathAvailable && !rotationAvailable)
-        {
-            nativeScore += 18;
-            nativeReasonParts.Add("no external combat addon is ready");
-        }
-
-        candidates.Add(new AdaptiveCombatCandidate(
-            CombatEngineKind.InternalTactical,
-            nativeScore,
-            nativeAvailable
-                ? string.Join(", ", nativeReasonParts.Append($"profile {nativeProfile!.Label}"))
-                : "no internal action profile for the current job",
+            rotationHasEvidence,
             nativeAvailable,
-            nativeAvailable && interaction is not null && this.ShouldUseNativeCombatEngine(interaction)));
+            nativeProfile?.Label ?? string.Empty,
+            interaction is not null && this.ShouldUseBossModCombatEngine(interaction) && !this.ShouldHoldLeaseFreeCombatActivation(interaction, CombatEngineKind.BossModReborn),
+            interaction is not null && this.ShouldUseWrathComboCombatEngine(interaction),
+            interaction is not null && this.ShouldUseRotationSolverCombatEngine(interaction, liveFate) && !this.ShouldHoldLeaseFreeCombatActivation(interaction, CombatEngineKind.RotationSolverReborn),
+            interaction is not null && this.ShouldUseNativeCombatEngine(interaction),
+            bossTelemetryCount,
+            bossTelemetryRate,
+            bossStopTelemetryCount,
+            bossStopTelemetryRate,
+            bossStopCompleteCount,
+            bossStopCompleteRate,
+            bossStopFailureCount,
+            bossStopFailureRate,
+            wrathTelemetryCount,
+            wrathTelemetryRate,
+            wrathStopTelemetryCount,
+            wrathStopTelemetryRate,
+            wrathStopCompleteCount,
+            wrathStopCompleteRate,
+            wrathStopFailureCount,
+            wrathStopFailureRate,
+            rotationTelemetryCount,
+            rotationTelemetryRate,
+            rotationStopTelemetryCount,
+            rotationStopTelemetryRate,
+            rotationStopCompleteCount,
+            rotationStopCompleteRate,
+            rotationStopFailureCount,
+            rotationStopFailureRate,
+            this.configuration.AdaptiveCombatContextualTelemetrySampleThreshold,
+            this.configuration.AdaptiveCombatTelemetryDisableThreshold,
+            this.configuration.AdaptiveCombatTelemetryLowThreshold,
+            this.configuration.AdaptiveCombatTelemetryHealthyThreshold,
+            this.configuration.AdaptiveCombatStopTelemetrySampleThreshold,
+            this.configuration.AdaptiveCombatStopTelemetryLowThreshold,
+            this.configuration.AdaptiveCombatStopTelemetryHealthyThreshold,
+            this.configuration.AdaptiveCombatStopOutcomeDeltaThreshold,
+            this.configuration.AdaptiveCombatStartTelemetryLowPenalty,
+            this.configuration.AdaptiveCombatStartTelemetryHealthyBonus,
+            this.configuration.AdaptiveCombatStopTelemetryLowPenalty,
+            this.configuration.AdaptiveCombatStopTelemetryHealthyBonus,
+            this.configuration.AdaptiveCombatStopOutcomeConfidenceAdjustment);
 
-        return candidates;
+        return this.adaptiveCombatScoring.BuildCandidates(context);
     }
+
+    private void ResetAdaptiveTelemetryTuningDefaults()
+    {
+        this.configuration.AdaptiveCombatContextualTelemetrySampleThreshold = 5;
+        this.configuration.AdaptiveCombatTelemetryDisableThreshold = 50.0;
+        this.configuration.AdaptiveCombatTelemetryLowThreshold = 60.0;
+        this.configuration.AdaptiveCombatTelemetryHealthyThreshold = 85.0;
+        this.configuration.AdaptiveCombatStopTelemetrySampleThreshold = 3;
+        this.configuration.AdaptiveCombatStopTelemetryLowThreshold = 50.0;
+        this.configuration.AdaptiveCombatStopTelemetryHealthyThreshold = 80.0;
+        this.configuration.AdaptiveCombatStopOutcomeDeltaThreshold = 20.0;
+        this.configuration.AdaptiveCombatStartTelemetryLowPenalty = 8;
+        this.configuration.AdaptiveCombatStartTelemetryHealthyBonus = 6;
+        this.configuration.AdaptiveCombatStopTelemetryLowPenalty = 5;
+        this.configuration.AdaptiveCombatStopTelemetryHealthyBonus = 3;
+        this.configuration.AdaptiveCombatStopOutcomeConfidenceAdjustment = 3;
+    }
+
+    private string BuildAdaptiveTelemetryTuningSummary()
+        => $"Effective profile: start samples>={this.configuration.AdaptiveCombatContextualTelemetrySampleThreshold}, disable<{this.configuration.AdaptiveCombatTelemetryDisableThreshold:0.#}%, low<{this.configuration.AdaptiveCombatTelemetryLowThreshold:0.#}%, healthy>{this.configuration.AdaptiveCombatTelemetryHealthyThreshold:0.#}% | stop samples>={this.configuration.AdaptiveCombatStopTelemetrySampleThreshold}, low<{this.configuration.AdaptiveCombatStopTelemetryLowThreshold:0.#}%, healthy>={this.configuration.AdaptiveCombatStopTelemetryHealthyThreshold:0.#}%, outcome delta>={this.configuration.AdaptiveCombatStopOutcomeDeltaThreshold:0.#}, outcome adjust={this.configuration.AdaptiveCombatStopOutcomeConfidenceAdjustment}";
 }

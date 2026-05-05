@@ -1,242 +1,217 @@
 using System.Numerics;
 using System.Threading;
 using Dalamud.Plugin;
+using Dalamud.Plugin.Services;
+using iFate.Services;
 
 namespace iFate;
 
 internal sealed class MovementIpc
 {
     private readonly IDalamudPluginInterface pluginInterface;
+    private readonly IPluginLog? pluginLog;
 
-    public MovementIpc(IDalamudPluginInterface pluginInterface)
+    public MovementIpc(IDalamudPluginInterface pluginInterface, IPluginLog? pluginLog = null)
     {
         this.pluginInterface = pluginInterface;
+        this.pluginLog = pluginLog;
     }
 
     public bool IsVnavmeshAvailable()
     {
-        try
-        {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<bool>("vnavmesh.Nav.IsReady");
-            return IsSubscriberAvailable(subscriber);
-        }
-        catch
-        {
-            return false;
-        }
+        return IpcSubscriberHelper.GetSubscriber<bool>(this.pluginInterface, "vnavmesh.Nav.IsReady") is { HasFunction: true };
     }
 
     public bool IsVnavmeshReady()
     {
-        try
-        {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<bool>("vnavmesh.Nav.IsReady");
-            return subscriber.HasFunction && subscriber.InvokeFunc();
-        }
-        catch
-        {
-            return false;
-        }
+        return IpcSubscriberHelper.TryInvoke(IpcSubscriberHelper.GetSubscriber<bool>(this.pluginInterface, "vnavmesh.Nav.IsReady"), out var ready)
+            && ready;
     }
 
     public Task<List<Vector3>>? PathfindCancelable(Vector3 start, Vector3 end, bool flying, CancellationToken cancellationToken)
     {
-        try
+        if (!IsFiniteVector(start) || !IsFiniteVector(end))
         {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<Vector3, Vector3, bool, CancellationToken, Task<List<Vector3>>>("vnavmesh.Nav.PathfindCancelable");
-            return subscriber.HasFunction
-                ? subscriber.InvokeFunc(start, end, flying, cancellationToken)
-                : null;
-        }
-        catch
-        {
+            try { this.pluginLog?.Warning("MovementIpc.PathfindCancelable: invalid start/end vectors"); } catch { }
             return null;
         }
+
+        return IpcSubscriberHelper.TryInvoke(
+            IpcSubscriberHelper.GetSubscriber<Vector3, Vector3, bool, CancellationToken, Task<List<Vector3>>>(this.pluginInterface, "vnavmesh.Nav.PathfindCancelable"),
+            out Task<List<Vector3>>? task,
+            start,
+            end,
+            flying,
+            cancellationToken)
+            ? task
+            : null;
     }
 
     public bool CancelAllPathfinds()
     {
-        try
-        {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<object>("vnavmesh.Nav.PathfindCancelAll");
-            if (!IsSubscriberAvailable(subscriber))
-            {
-                return false;
-            }
-
-            subscriber.InvokeAction();
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
+        return IpcSubscriberHelper.TryInvokeAction(IpcSubscriberHelper.GetSubscriber<object>(this.pluginInterface, "vnavmesh.Nav.PathfindCancelAll"));
     }
 
     public Vector3? NearestPoint(Vector3 position, float horizontalRadius, float verticalRadius)
     {
-        try
+        if (!IsFiniteVector(position) || !IsFinite(horizontalRadius) || !IsFinite(verticalRadius))
         {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPoint");
-            return subscriber.HasFunction
-                ? subscriber.InvokeFunc(position, horizontalRadius, verticalRadius)
-                : null;
-        }
-        catch
-        {
+            try { this.pluginLog?.Warning("MovementIpc.NearestPoint: invalid arguments"); } catch { }
             return null;
         }
+
+        return IpcSubscriberHelper.TryInvoke(
+            IpcSubscriberHelper.GetSubscriber<Vector3, float, float, Vector3?>(this.pluginInterface, "vnavmesh.Query.Mesh.NearestPoint"),
+            out Vector3? point,
+            position,
+            horizontalRadius,
+            verticalRadius)
+            ? point
+            : null;
     }
 
     public Vector3? PointOnFloor(Vector3 position, bool allowUnlandable, float verticalSearch)
     {
-        try
+        if (!IsFiniteVector(position) || !IsFinite(verticalSearch))
         {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<Vector3, bool, float, Vector3?>("vnavmesh.Query.Mesh.PointOnFloor");
-            return subscriber.HasFunction
-                ? subscriber.InvokeFunc(position, allowUnlandable, verticalSearch)
-                : null;
-        }
-        catch
-        {
+            try { this.pluginLog?.Warning("MovementIpc.PointOnFloor: invalid arguments"); } catch { }
             return null;
         }
+
+        return IpcSubscriberHelper.TryInvoke(
+            IpcSubscriberHelper.GetSubscriber<Vector3, bool, float, Vector3?>(this.pluginInterface, "vnavmesh.Query.Mesh.PointOnFloor"),
+            out Vector3? point,
+            position,
+            allowUnlandable,
+            verticalSearch)
+            ? point
+            : null;
     }
 
     public bool MoveTo(IReadOnlyList<Vector3> waypoints, bool flying)
     {
-        if (waypoints.Count == 0)
+        if (!ValidateWaypoints(waypoints))
         {
+            try { this.pluginLog?.Warning("MovementIpc.MoveTo: invalid or empty waypoint list"); } catch { }
             return false;
         }
 
-        try
-        {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<List<Vector3>, bool, object>("vnavmesh.Path.MoveTo");
-            if (!IsSubscriberAvailable(subscriber))
-            {
-                return false;
-            }
-
-            subscriber.InvokeAction(waypoints.ToList(), flying);
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
+        return IpcSubscriberHelper.TryInvokeAction(
+            IpcSubscriberHelper.GetSubscriber<List<Vector3>, bool, object>(this.pluginInterface, "vnavmesh.Path.MoveTo"),
+            waypoints.ToList(),
+            flying);
     }
 
     public bool SupportsWaypointPlayback()
     {
-        try
-        {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<List<Vector3>, bool, object>("vnavmesh.Path.MoveTo");
-            return IsSubscriberAvailable(subscriber);
-        }
-        catch
-        {
-            return false;
-        }
+        return IpcSubscriberHelper.GetSubscriber<List<Vector3>, bool, object>(this.pluginInterface, "vnavmesh.Path.MoveTo") is { HasFunction: true };
     }
 
     public bool StopPath()
     {
         try
         {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<object>("vnavmesh.Path.Stop");
-            if (!IsSubscriberAvailable(subscriber))
+            var subscriber = IpcSubscriberHelper.GetSubscriber<object>(this.pluginInterface, "vnavmesh.Path.Stop");
+            var available = subscriber is { HasFunction: true };
+            try { this.pluginLog?.Information("MovementIpc.StopPath: vnavmesh.Path.Stop subscriber available={0}", available); } catch { }
+
+            if (available)
             {
-                return false;
+                try
+                {
+                    IpcSubscriberHelper.TryInvokeAction(subscriber);
+                    try { this.pluginLog?.Information("MovementIpc.StopPath: invoked vnavmesh.Path.Stop successfully"); } catch { }
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    try { this.pluginLog?.Warning(ex, "MovementIpc.StopPath: invoking vnavmesh.Path.Stop failed, will attempt fallback"); } catch { }
+                    // fall through to fallback
+                }
             }
 
-            subscriber.InvokeAction();
-            return true;
+            // Fallback: try canceling active pathfinds if Stop isn't available or failed
+            try
+            {
+                var cancelled = this.CancelAllPathfinds();
+                try { this.pluginLog?.Information("MovementIpc.StopPath: fallback CancelAllPathfinds result={0}", cancelled); } catch { }
+                return cancelled;
+            }
+            catch (Exception ex)
+            {
+                try { this.pluginLog?.Warning(ex, "MovementIpc.StopPath: CancelAllPathfinds fallback failed"); } catch { }
+                return false;
+            }
         }
-        catch
+        catch (Exception ex)
         {
+            try { this.pluginLog?.Warning(ex, "MovementIpc.StopPath: unexpected error"); } catch { }
             return false;
         }
     }
 
     public bool IsPathRunning()
     {
-        try
-        {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<bool>("vnavmesh.Path.IsRunning");
-            return subscriber.HasFunction && subscriber.InvokeFunc();
-        }
-        catch
-        {
-            return false;
-        }
+        return IpcSubscriberHelper.TryInvoke(IpcSubscriberHelper.GetSubscriber<bool>(this.pluginInterface, "vnavmesh.Path.IsRunning"), out var running)
+            && running;
     }
 
     public bool PathfindAndMoveTo(Vector3 destination, bool flying)
     {
-        try
+        if (!IsFiniteVector(destination))
         {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<Vector3, bool, bool>("vnavmesh.SimpleMove.PathfindAndMoveTo");
-            return subscriber.HasFunction && subscriber.InvokeFunc(destination, flying);
-        }
-        catch
-        {
+            try { this.pluginLog?.Warning("MovementIpc.PathfindAndMoveTo: invalid destination"); } catch { }
             return false;
         }
+
+        return IpcSubscriberHelper.TryInvoke(
+            IpcSubscriberHelper.GetSubscriber<Vector3, bool, bool>(this.pluginInterface, "vnavmesh.SimpleMove.PathfindAndMoveTo"),
+            out bool moved,
+            destination,
+            flying)
+            && moved;
     }
 
     public bool IsSimpleMovePathfindInProgress()
     {
-        try
-        {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<bool>("vnavmesh.SimpleMove.PathfindInProgress");
-            return subscriber.HasFunction && subscriber.InvokeFunc();
-        }
-        catch
-        {
-            return false;
-        }
+        return IpcSubscriberHelper.TryInvoke(IpcSubscriberHelper.GetSubscriber<bool>(this.pluginInterface, "vnavmesh.SimpleMove.PathfindInProgress"), out var inProgress)
+            && inProgress;
     }
 
     public List<Vector3> ListWaypoints()
     {
-        try
+        return IpcSubscriberHelper.TryInvoke(IpcSubscriberHelper.GetSubscriber<List<Vector3>>(this.pluginInterface, "vnavmesh.Path.ListWaypoints"), out var points)
+            ? points ?? []
+            : [];
+    }
+
+    private static bool IsFinite(float f) => !(float.IsNaN(f) || float.IsInfinity(f));
+
+    private static bool IsFiniteVector(Vector3 v) => IsFinite(v.X) && IsFinite(v.Y) && IsFinite(v.Z);
+
+    private static bool ValidateWaypoints(IReadOnlyList<Vector3>? waypoints)
+    {
+        if (waypoints is null || waypoints.Count == 0)
+            return false;
+        if (waypoints.Count > 1000)
+            return false;
+        foreach (var v in waypoints)
         {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<List<Vector3>>("vnavmesh.Path.ListWaypoints");
-            return subscriber.HasFunction
-                ? subscriber.InvokeFunc() ?? []
-                : [];
+            if (!IsFiniteVector(v))
+                return false;
         }
-        catch
-        {
-            return [];
-        }
+        return true;
     }
 
     public bool IsLifestreamAvailable()
     {
-        try
-        {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<string, object>("Lifestream.ExecuteCommand");
-            return IsSubscriberAvailable(subscriber);
-        }
-        catch
-        {
-            return false;
-        }
+        return IpcSubscriberHelper.GetSubscriber<string, object>(this.pluginInterface, "Lifestream.ExecuteCommand") is { HasFunction: true };
     }
 
     public bool IsLifestreamBusy()
     {
-        try
-        {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<bool>("Lifestream.IsBusy");
-            return subscriber.HasFunction && subscriber.InvokeFunc();
-        }
-        catch
-        {
-            return false;
-        }
+        return IpcSubscriberHelper.TryInvoke(IpcSubscriberHelper.GetSubscriber<bool>(this.pluginInterface, "Lifestream.IsBusy"), out var busy)
+            && busy;
     }
 
     public bool ExecuteLifestreamCommand(string command)
@@ -246,71 +221,13 @@ internal sealed class MovementIpc
             return false;
         }
 
-        try
-        {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<string, object>("Lifestream.ExecuteCommand");
-            if (!IsSubscriberAvailable(subscriber))
-            {
-                return false;
-            }
-
-            subscriber.InvokeAction(command);
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
+        return IpcSubscriberHelper.TryInvokeAction(
+            IpcSubscriberHelper.GetSubscriber<string, object>(this.pluginInterface, "Lifestream.ExecuteCommand"),
+            command);
     }
 
     public bool AbortLifestream()
     {
-        try
-        {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<object>("Lifestream.Abort");
-            if (!IsSubscriberAvailable(subscriber))
-            {
-                return false;
-            }
-
-            subscriber.InvokeAction();
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private static bool IsSubscriberAvailable(object subscriber)
-    {
-        if (subscriber is null)
-        {
-            return false;
-        }
-        var type = subscriber.GetType();
-
-        var hasAnyAvailabilityFlag = false;
-        var hasAction = type.GetProperty("HasAction");
-        if (hasAction?.PropertyType == typeof(bool))
-        {
-            hasAnyAvailabilityFlag = true;
-            if ((bool)(hasAction.GetValue(subscriber) ?? false))
-            {
-                return true;
-            }
-        }
-
-        var hasFunction = type.GetProperty("HasFunction");
-        if (hasFunction?.PropertyType == typeof(bool))
-        {
-            hasAnyAvailabilityFlag = true;
-            if ((bool)(hasFunction.GetValue(subscriber) ?? false))
-            {
-                return true;
-            }
-        }
-
-        return !hasAnyAvailabilityFlag;
+        return IpcSubscriberHelper.TryInvokeAction(IpcSubscriberHelper.GetSubscriber<object>(this.pluginInterface, "Lifestream.Abort"));
     }
 }

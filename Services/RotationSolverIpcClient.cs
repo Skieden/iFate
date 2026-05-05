@@ -18,7 +18,12 @@ internal sealed class RotationSolverIpcClient
 
     public bool IsAvailable()
         => this.HasActionSubscriber<string>("RotationSolverReborn.Test")
-            || (this.EnsureLoaded() && this.stateCommandType is not null && this.HasDynamicActionSubscriber("RotationSolverReborn.ChangeOperatingMode", this.stateCommandType));
+            || this.SupportsModeSwitching();
+
+    public bool SupportsModeSwitching()
+        => this.EnsureLoaded()
+            && this.stateCommandType is not null
+            && this.HasDynamicActionSubscriber("RotationSolverReborn.ChangeOperatingMode", this.stateCommandType);
 
     public bool TrySetAutoMode()
         => this.TrySetOperatingMode("Auto");
@@ -128,8 +133,17 @@ internal sealed class RotationSolverIpcClient
                 return false;
             }
 
-            _ = invokeMethod.Invoke(subscriber, [argument]);
-            return true;
+            try
+            {
+                _ = invokeMethod.Invoke(subscriber, [argument]);
+                try { IpcTelemetry.Append(channel, new object[] { argument }, null, true); } catch { }
+                return true;
+            }
+            catch
+            {
+                try { IpcTelemetry.Append(channel, new object[] { argument }, null, false); } catch { }
+                return false;
+            }
         }
         catch
         {

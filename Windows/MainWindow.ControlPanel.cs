@@ -72,7 +72,6 @@ public sealed partial class MainWindow
     private void DrawControlPanel(FateViewModel? selectedFate)
     {
         this.UpdateAutomationStageSnapshot();
-        this.SyncInventoryProgress();
 
         var playerName = this.playerState.CharacterName.Length > 0 ? this.playerState.CharacterName : "Adventurer";
         var territoryTypeRowId = this.clientState.TerritoryType;
@@ -95,8 +94,7 @@ public sealed partial class MainWindow
             this.DrawControlPanelResourceSummary(resources);
 
             ImGui.TableSetColumnIndex(1);
-            this.DrawBooksControlPanelToggleButton(fullWidth: true);
-            ImGui.Spacing();
+            // Books panel removed; show window-mode toggle only
             this.DrawWindowModeToggleButton(fullWidth: true);
 
             ImGui.EndTable();
@@ -168,7 +166,8 @@ public sealed partial class MainWindow
         var hasActiveAutomation = this.HasAnyAutomationSessionArmed();
         var hasContinuousFateAutomation = this.HasContinuousFateAutomationArmed();
         ImGui.BeginDisabled(!hasActiveAutomation);
-        if (ImGui.Button(hasContinuousFateAutomation ? "Turn off continuous farming" : "Stop automation", new Vector2(-1f, 0f)))
+        var stopLabel = hasContinuousFateAutomation ? "Turn off continuous farming" : "Stop automation";
+        if (this.DrawStopButton(stopLabel, new Vector2(-1f, 0f)))
         {
             if (hasContinuousFateAutomation)
             {
@@ -187,6 +186,22 @@ public sealed partial class MainWindow
 
         ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Best next 3");
         this.DrawControlPanelRecommendations(selectedFate);
+
+        // Compact route planner widget
+        this.DrawControlPanelRoutePlannerMini();
+
+        // If the user opened the planner from the control panel, show it as a popup window here
+        if (this.showRoutePlannerPopup)
+        {
+            ImGui.SetNextWindowSize(new Vector2(900f, 680f), ImGuiCond.Appearing);
+            var keepOpen = this.showRoutePlannerPopup;
+            if (ImGui.Begin("Route Planner###iFateRoutePlannerPopup", ref keepOpen))
+            {
+                try { this.DrawRoutePlannerTab(); } catch { }
+            }
+            ImGui.End();
+            this.showRoutePlannerPopup = keepOpen;
+        }
     }
 
     private void DrawControlPanelPrimaryActions(FateViewModel? selectedFate, int pendingReadyCount)
@@ -226,7 +241,7 @@ public sealed partial class MainWindow
         ImGui.EndDisabled();
 
         ImGui.TableNextColumn();
-        if (ImGui.Button("Stop", new Vector2(-1f, 0f)))
+        if (this.DrawStopButton("Stop", new Vector2(-1f, 0f)))
         {
             this.StopRouteFromUi();
         }
@@ -312,19 +327,6 @@ public sealed partial class MainWindow
 
         ImGui.Spacing();
 
-        var atmaCampaign = FateContentCatalog.CampaignSummaries().FirstOrDefault(campaign => campaign.CampaignKey == "arr_atma");
-        if (atmaCampaign is not null)
-        {
-            var atmaProgress = this.GetCampaignProgress(atmaCampaign);
-            var atmaEntries = FateContentCatalog.ForCampaign("arr_atma");
-            var nextMissingAtma = this.GetNextMissingAtmaEntry(atmaEntries);
-            var nextMissingAtmaTeleport = nextMissingAtma is null ? null : this.GetPreferredAetheryteHint(nextMissingAtma.ZoneName);
-            ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), "ARR Zodiac Atma");
-            ImGui.ProgressBar(atmaProgress.Ratio, new Vector2(-1f, 0f), $"{atmaProgress.Current}/{atmaProgress.Target} collected");
-            this.DrawControlPanelAtmaRow(atmaEntries, nextMissingAtma, nextMissingAtmaTeleport);
-            ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), this.BuildControlPanelAtmaDetail(nextMissingAtma, nextMissingAtmaTeleport));
-        }
-
         var sharedFateEntry = this.TryGetControlPanelSharedFateEntry(selectedFate, territoryTypeRowId);
         if (sharedFateEntry is null)
         {
@@ -339,142 +341,6 @@ public sealed partial class MainWindow
         ImGui.TextColored(
             new Vector4(0.68f, 0.68f, 0.74f, 1f),
             $"{BuildControlPanelSharedFateRankLabel(sharedFateEntry.CampaignKey, current, sharedFateState.Target)}  |  {BuildControlPanelSharedFateNextMilestoneLabel(sharedFateEntry.CampaignKey, current, sharedFateState.Target)}");
-    }
-
-    private FateZoneContentEntry? GetNextMissingAtmaEntry(IReadOnlyList<FateZoneContentEntry> atmaEntries)
-    {
-        foreach (var atmaEntry in atmaEntries)
-        {
-            var atmaState = this.EnsureProgressState(atmaEntry);
-            if (atmaState.Current < atmaState.Target)
-            {
-                return atmaEntry;
-            }
-        }
-
-        return null;
-    }
-
-    private void DrawControlPanelAtmaRow(IReadOnlyList<FateZoneContentEntry> atmaEntries, FateZoneContentEntry? nextMissingAtma, AetheryteRouteHint? nextMissingAtmaTeleport)
-    {
-        if (atmaEntries.Count == 0)
-        {
-            return;
-        }
-
-        var style = ImGui.GetStyle();
-        var contentMaxX = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
-
-        for (var i = 0; i < atmaEntries.Count; i++)
-        {
-            var atmaEntry = atmaEntries[i];
-            var atmaState = this.EnsureProgressState(atmaEntry);
-            var atmaLabel = BuildControlPanelAtmaShortLabel(atmaEntry);
-            var isCollected = atmaState.Current >= atmaState.Target;
-            var isNextMissing = nextMissingAtma is not null
-                && string.Equals(nextMissingAtma.ProgressKey, atmaEntry.ProgressKey, StringComparison.Ordinal);
-
-            this.DrawControlPanelAtmaToken(
-                atmaEntry,
-                atmaLabel,
-                isCollected,
-                isNextMissing,
-                isNextMissing ? nextMissingAtmaTeleport : null);
-
-            if (i >= atmaEntries.Count - 1)
-            {
-                continue;
-            }
-
-            var nextEntry = atmaEntries[i + 1];
-            var nextIsNextMissing = nextMissingAtma is not null
-                && string.Equals(nextMissingAtma.ProgressKey, nextEntry.ProgressKey, StringComparison.Ordinal);
-            var nextWidth = MeasureControlPanelAtmaTokenWidth(
-                BuildControlPanelAtmaShortLabel(nextEntry),
-                nextIsNextMissing && nextMissingAtmaTeleport is not null);
-
-            if (ImGui.GetItemRectMax().X + style.ItemSpacing.X + nextWidth < contentMaxX)
-            {
-                ImGui.SameLine(0f, 8f);
-            }
-        }
-    }
-
-    private void DrawControlPanelAtmaToken(FateZoneContentEntry atmaEntry, string atmaLabel, bool isCollected, bool isNextMissing, AetheryteRouteHint? teleportHint)
-    {
-        if (isNextMissing && teleportHint is not null)
-        {
-            ImGui.PushID($"iFateControlPanelAtma::{atmaEntry.ProgressKey}");
-            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.84f, 0.62f, 0.20f, 1f));
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.92f, 0.72f, 0.26f, 1f));
-            ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.74f, 0.52f, 0.18f, 1f));
-            ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.12f, 0.10f, 0.05f, 1f));
-
-            if (ImGui.SmallButton(atmaLabel))
-            {
-                this.TeleportToNearestAetheryte(teleportHint);
-            }
-
-            ImGui.PopStyleColor(4);
-            if (ImGui.IsItemHovered())
-            {
-                ImGui.SetTooltip($"Next missing Atma: {atmaLabel} in {atmaEntry.ZoneName}. Click to teleport to {teleportHint.Name}.");
-            }
-
-            ImGui.PopID();
-            return;
-        }
-
-        var textColor = isCollected
-            ? new Vector4(0.44f, 0.86f, 0.58f, 1f)
-            : isNextMissing
-                ? new Vector4(0.92f, 0.76f, 0.40f, 1f)
-                : new Vector4(0.50f, 0.50f, 0.56f, 1f);
-        ImGui.TextColored(textColor, atmaLabel);
-
-        if (ImGui.IsItemHovered())
-        {
-            var tooltip = isCollected
-                ? $"{atmaEntry.ZoneName}: {atmaLabel} collected."
-                : isNextMissing
-                    ? $"Next missing Atma: {atmaLabel} in {atmaEntry.ZoneName}. No unlocked aetheryte was found for that zone."
-                    : $"{atmaEntry.ZoneName}: {atmaLabel} still missing.";
-            ImGui.SetTooltip(tooltip);
-        }
-    }
-
-    private string BuildControlPanelAtmaDetail(FateZoneContentEntry? nextMissingAtma, AetheryteRouteHint? nextMissingAtmaTeleport)
-    {
-        if (nextMissingAtma is null)
-        {
-            return "ARR Atma finished.";
-        }
-
-        var atmaLabel = BuildControlPanelAtmaShortLabel(nextMissingAtma);
-        return nextMissingAtmaTeleport is null
-            ? $"Next: {atmaLabel} in {nextMissingAtma.ZoneName}."
-            : $"Next: {atmaLabel} in {nextMissingAtma.ZoneName}. Click {atmaLabel} to teleport to {nextMissingAtmaTeleport.Name}.";
-    }
-
-    private static string BuildControlPanelAtmaShortLabel(FateZoneContentEntry atmaEntry)
-    {
-        const string prefix = "Atma of the ";
-        var title = BuildCompactControlPanelProgressTitle(atmaEntry.Title);
-        return title.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-            ? title[prefix.Length..].Trim()
-            : title;
-    }
-
-    private static float MeasureControlPanelAtmaTokenWidth(string atmaLabel, bool isButton)
-    {
-        var width = ImGui.CalcTextSize(atmaLabel).X;
-        if (!isButton)
-        {
-            return width;
-        }
-
-        var style = ImGui.GetStyle();
-        return width + (style.FramePadding.X * 2f);
     }
 
     private FateZoneContentEntry? TryGetControlPanelSharedFateEntry(FateViewModel? selectedFate, uint territoryTypeRowId)
@@ -614,5 +480,5 @@ public sealed partial class MainWindow
     }
 
     private int GetPendingReadyCompletionCount()
-        => this.configuration.FateCompletions.Count(completion => !completion.Applied && this.IsReadyDetectedCompletion(completion));
+        => this.configuration.FateCompletions.Count(completion => !completion.Applied);
 }

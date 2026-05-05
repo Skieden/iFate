@@ -30,8 +30,7 @@ public sealed partial class MainWindow
         if (this.activeRoute is not null
             || this.activeRouteTeleport is not null
             || this.activeArrival is not null
-            || this.activeFateInteraction is not null
-            || this.activeAnimusEnemyAutomation is not null)
+            || this.activeFateInteraction is not null)
         {
             return;
         }
@@ -99,15 +98,6 @@ public sealed partial class MainWindow
 
     private FateViewModel? FindNextContinuousFateCandidate(DateTime now, string? excludedFateKey = null)
     {
-        if (this.configuration.PreferSelectedAnimusBookFates)
-        {
-            var selectedBookCandidate = this.FindNextLiveSelectedAnimusBookFateCandidate(now, excludedFateKey);
-            if (selectedBookCandidate is not null)
-            {
-                return selectedBookCandidate;
-            }
-        }
-
         foreach (var fate in this.visibleFates)
         {
             if (!string.IsNullOrWhiteSpace(excludedFateKey)
@@ -142,22 +132,6 @@ public sealed partial class MainWindow
             if ((now - pending.CompletedUtc) <= ContinuousFateChainGrace)
             {
                 return $"Continuous farming is on. Waiting a moment to see whether {pending.FateName} chains into something else.";
-            }
-        }
-
-        if (this.configuration.PreferSelectedAnimusBookFates)
-        {
-            var selectedBookCandidate = this.FindNextLiveSelectedAnimusBookFateCandidate(now, this.pendingFateChainContinuation?.FateKey);
-            if (selectedBookCandidate is not null)
-            {
-                return $"Continuous farming is on. {selectedBookCandidate.Name} is next because it matches the explicitly selected Animus book.";
-            }
-
-            if (this.GetExplicitlySelectedAnimusBook() is null)
-            {
-                return this.visibleFates.Count > 0
-                    ? "Continuous farming is on. Selected-book preference is enabled, but no Animus book is explicitly selected yet, so standard live FATE ranking is in effect."
-                    : "Continuous farming is on. Selected-book preference is enabled; choose an Animus book to prioritize its live FATEs when they appear.";
             }
         }
 
@@ -222,12 +196,12 @@ public sealed partial class MainWindow
 
         if (previousValue || hadContinuousFateAutomation)
         {
-            this.RecordManualActivity("Continuous farming", "Disabled continuous farming", this.activeRoute is null && this.activeArrival is null && this.activeFateInteraction is null && this.activeAnimusEnemyAutomation is null
+            this.RecordManualActivity("Continuous farming", "Disabled continuous farming", this.activeRoute is null && this.activeArrival is null && this.activeFateInteraction is null
                 ? "Current automation chain cleared."
                 : "Current route will finish, but continuous follow-up selection is disabled.");
         }
 
-        if (this.activeRoute is null && this.activeArrival is null && this.activeFateInteraction is null && this.activeAnimusEnemyAutomation is null && this.activeRouteTeleport is null)
+        if (this.activeRoute is null && this.activeArrival is null && this.activeFateInteraction is null && this.activeRouteTeleport is null)
         {
             this.SetRouteActionStatus("Continuous FATE automation disabled.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
         }
@@ -247,6 +221,9 @@ public sealed partial class MainWindow
 
         this.pendingFateChainContinuation = null;
         this.continuousFateSkipUntilUtc.Clear();
+
+        // Ensure shared state is signaled
+        this.UpdateAutomationStageSnapshot();
         return hadContinuousFateAutomation;
     }
 
@@ -257,10 +234,14 @@ public sealed partial class MainWindow
             return;
         }
 
-        this.ClearPendingPostFateMount();
-        this.RecordManualActivity("Continuous farming", "Turned off continuous farming");
-        this.StopMovementInternal(clearRoute: true);
-        this.SetRouteActionStatus("Continuous FATE automation disabled.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+        this.RecordManualActivity("Continuous farming", "Turned off continuous farming (UI)");
+
+        // Execute deep structural cleanup
+        this.movementIpc.StopPath();
+        this.movementIpc.CancelAllPathfinds();
+
+        // If we are currently interacting or in combat, force stop via unified handler
+        this.StopEverythingFromUi("Turned off continuous farming (UI)");
         this.UpdateAutomationStageSnapshot();
     }
 
@@ -274,7 +255,6 @@ public sealed partial class MainWindow
             || this.activeRouteTeleport is not null
             || this.activeArrival is not null
             || this.activeFateInteraction is not null
-            || this.activeAnimusEnemyAutomation is not null
             || this.pendingPostFateMount is not null
             || this.pendingFateChainContinuation is not null;
 

@@ -1,6 +1,0 @@
-*** Begin Patch
-*** Update File: iFate.csproj
-@@
--    <Version>0.1.6-dev</Version>
-+    <Version>0.1.6</Version>
-*** End Patch

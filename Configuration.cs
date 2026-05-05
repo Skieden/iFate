@@ -1,12 +1,14 @@
 using Dalamud.Configuration;
 using Dalamud.Plugin;
+using iFate.Services;
+using iFate.Services.Combat;
 
 namespace iFate;
 
 [Serializable]
 public sealed class Configuration : IPluginConfiguration
 {
-    public int Version { get; set; } = 27;
+    public int Version { get; set; } = 28;
 
     public bool ShowZoneBanner { get; set; } = true;
     public bool EnableDebugDetails { get; set; }
@@ -45,6 +47,13 @@ public sealed class Configuration : IPluginConfiguration
     public bool RotationSolverKeepAutoAfterRelease { get; set; }
     public bool EnableCombatMobility { get; set; } = true;
     public bool EnableCombatAvoidance { get; set; } = true;
+    public CombatAvoidanceAggressiveness AvoidanceAggressiveness { get; set; } = CombatAvoidanceAggressiveness.Balanced;
+    public float AvoidancePredictionSeconds { get; set; } = 2.0f;
+    public float AvoidanceSafeDistanceMelee { get; set; } = 3.5f;
+    public float AvoidanceSafeDistanceRanged { get; set; } = 12.0f;
+    public bool AvoidanceEnableMelee { get; set; } = true;
+    public bool AvoidanceDebugOverlay { get; set; } = false;
+    public bool UseNewAvoidanceSystem { get; set; } = false;
     public bool EnableAdaptiveCombatLearning { get; set; } = true;
     public List<RecentFateMemory> RecentSightings { get; set; } = [];
     public List<FateSightingRecord> SightingsInbox { get; set; } = [];
@@ -54,20 +63,31 @@ public sealed class Configuration : IPluginConfiguration
     public bool AutoTrackFateCampaigns { get; set; } = false;
     public bool EnableContinuousFateAutomation { get; set; }
     public bool PreventAfkWhileAutomating { get; set; } = true;
-    public bool AutoAcceptFateDialogs { get; set; } = true;
-    public bool EnableRelicBookDialogAutomation { get; set; } = true;
-    public bool AutoInteractFateTargets { get; set; } = true;
+    public bool AutoAcceptFateDialogs { get; set; } = false;
+    // Disabled by default to avoid accidental purchases/disposals; enable explicitly to allow automation.
+    public bool EnableRelicBookDialogAutomation { get; set; } = false;
+    public bool AutoInteractFateTargets { get; set; } = false;
     public NpcFateActionEngineKind NpcFateActionEngine { get; set; } = NpcFateActionEngineKind.LocateWalkInteract;
-    public bool AutoLevelSyncAtFates { get; set; } = true;
-    public string SelectedAnimusBookKey { get; set; } = string.Empty;
-    public bool PreferSelectedAnimusBookFates { get; set; } = true;
-    public bool EnablePresenceTelemetry { get; set; }
-    // Questionable integration
-    public bool EnableQuestionableAutomation { get; set; }
-    public bool QuestionableStepByStepMode { get; set; }
-    public bool QuestionableDryRunByDefault { get; set; } = true;
-    public string PresenceTelemetryEndpoint { get; set; } = "http://127.0.0.1:5127";
+    public bool AutoLevelSyncAtFates { get; set; } = false;
+    public bool EnablePresenceTelemetry { get; set; } = false;
+    // Sightings telemetry (push Sonar-style relay sightings to a collector)
+    public bool EnableSightingsTelemetry { get; set; } = false;
+    public string SightingsTelemetryEndpoint { get; set; } = string.Empty;
+    public string PresenceTelemetryEndpoint { get; set; } = string.Empty;
+    public string SightingsTelemetrySharedSecret { get; set; } = string.Empty;
+
     public string PresenceTelemetrySharedSecret { get; set; } = string.Empty;
+
+    // On-disk telemetry encryption and retention
+    public bool EncryptOnDiskTelemetry { get; set; } = false;
+    public bool EncryptActivityJournal { get; set; } = false;
+    public bool EncryptCombatTelemetry { get; set; } = false;
+    public int ActivityJournalRetentionHours { get; set; } = 12;
+
+    // Encrypted storage for shared secrets (DPAPI). Migration: if plain property is present on load,
+    // it will be encrypted into the Encrypted* property and the plain value cleared.
+    public string EncryptedSightingsTelemetrySharedSecret { get; set; } = string.Empty;
+    public string EncryptedPresenceTelemetrySharedSecret { get; set; } = string.Empty;
     public int PresenceTelemetryHeartbeatSeconds { get; set; } = 30;
     public bool PresenceTelemetryShareWorldCoordinates { get; set; }
     public string PresenceTelemetryInstallationId { get; set; } = string.Empty;
@@ -78,6 +98,19 @@ public sealed class Configuration : IPluginConfiguration
     public bool EnableIpcDynamicPreferenceUpdates { get; set; } = true;
     public int IpcPreferenceWeightProbe { get; set; } = 60;
     public int IpcPreferenceWeightTelemetry { get; set; } = 40;
+    public int AdaptiveCombatContextualTelemetrySampleThreshold { get; set; } = 5;
+    public double AdaptiveCombatTelemetryDisableThreshold { get; set; } = 50.0;
+    public double AdaptiveCombatTelemetryLowThreshold { get; set; } = 60.0;
+    public double AdaptiveCombatTelemetryHealthyThreshold { get; set; } = 85.0;
+    public int AdaptiveCombatStopTelemetrySampleThreshold { get; set; } = 3;
+    public double AdaptiveCombatStopTelemetryLowThreshold { get; set; } = 50.0;
+    public double AdaptiveCombatStopTelemetryHealthyThreshold { get; set; } = 80.0;
+    public double AdaptiveCombatStopOutcomeDeltaThreshold { get; set; } = 20.0;
+    public int AdaptiveCombatStartTelemetryLowPenalty { get; set; } = 8;
+    public int AdaptiveCombatStartTelemetryHealthyBonus { get; set; } = 6;
+    public int AdaptiveCombatStopTelemetryLowPenalty { get; set; } = 5;
+    public int AdaptiveCombatStopTelemetryHealthyBonus { get; set; } = 3;
+    public int AdaptiveCombatStopOutcomeConfidenceAdjustment { get; set; } = 3;
     public List<string> FateCompletionPatterns { get; set; } = new List<string>
     {
         "(?i)fate.*(complete|completed|has ended|ended|ends)",
@@ -87,16 +120,34 @@ public sealed class Configuration : IPluginConfiguration
     };
     public bool AutoApplyMappedCompletions { get; set; } = false;
     public bool AutoTrackOnApply { get; set; } = false;
-    public bool ConfirmBeforeBulkApply { get; set; } = true;
+    // When true, disable any UI or automated "apply completions" behavior.
+    // This is useful for temporarily preventing automatic or manual application
+    // of detected FATE completions while debugging or during maintenance.
+    public bool DisableApplyFeature { get; set; } = true;
     public string PreferredGreeting { get; set; } = "Welcome to iFate";
+    // Planner integration: store the planner-selected zone id for cross-feature sync
+    public string PlannerCurrentZoneId { get; set; } = string.Empty;
     public List<FateLearningRecord> LearningDatabase { get; set; } = [];
+    // Maximum number of processor worker threads the plugin should use for parallel tasks.
+    // 0 = automatic (use Environment.ProcessorCount)
+    public int ProcessorCoreLimit { get; set; } = 0;
+
+    // Optional mapping from Fate progress keys (e.g. "atma_maiden") to
+    // inventory item IDs. When present, the plugin will consult the
+    // player's inventory to infer progress for those objectives.
+    public Dictionary<string, uint> ProgressKeyToItemId { get; set; } = new Dictionary<string, uint>();
+    // BookKeyToItemId moved to ARR Books plugin; kept out of iFate config.
 
     [NonSerialized]
     private IDalamudPluginInterface? pluginInterface;
 
+    [NonSerialized]
+    private SecureConfigurationService secureConfiguration = new();
+
     public void Initialize(IDalamudPluginInterface pluginInterface)
     {
         this.pluginInterface = pluginInterface;
+        this.secureConfiguration ??= new SecureConfigurationService();
 
         var shouldSave = false;
 
@@ -234,6 +285,38 @@ public sealed class Configuration : IPluginConfiguration
             shouldSave = true;
         }
 
+        // Migrate plaintext shared secrets into DPAPI-encrypted fields
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(this.SightingsTelemetrySharedSecret) && string.IsNullOrWhiteSpace(this.EncryptedSightingsTelemetrySharedSecret))
+            {
+                var trimmed = this.SightingsTelemetrySharedSecret.Trim();
+                if (this.secureConfiguration.TryProtect(trimmed, out var encrypted)
+                    && !string.IsNullOrWhiteSpace(encrypted))
+                {
+                    this.EncryptedSightingsTelemetrySharedSecret = encrypted;
+                    this.SightingsTelemetrySharedSecret = string.Empty;
+                    shouldSave = true;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(this.PresenceTelemetrySharedSecret) && string.IsNullOrWhiteSpace(this.EncryptedPresenceTelemetrySharedSecret))
+            {
+                var trimmed = this.PresenceTelemetrySharedSecret.Trim();
+                if (this.secureConfiguration.TryProtect(trimmed, out var encrypted)
+                    && !string.IsNullOrWhiteSpace(encrypted))
+                {
+                    this.EncryptedPresenceTelemetrySharedSecret = encrypted;
+                    this.PresenceTelemetrySharedSecret = string.Empty;
+                    shouldSave = true;
+                }
+            }
+        }
+        catch
+        {
+            // If DPAPI operations fail (rare), leave plaintext values as-is to avoid data loss.
+        }
+
         if (this.Version < 24)
         {
             this.UseControlPanelMode = false;
@@ -259,10 +342,22 @@ public sealed class Configuration : IPluginConfiguration
             shouldSave = true;
         }
 
-        if (this.Version < 27)
+        if (this.Version < 29)
         {
-            this.PreferSelectedAnimusBookFates = true;
-            this.Version = 27;
+            // Introduced ProcessorCoreLimit setting (0 = auto)
+            this.ProcessorCoreLimit = 0;
+            this.Version = 29;
+            shouldSave = true;
+        }
+
+        if (this.Version < 30)
+        {
+            // Introduced on-disk telemetry encryption flags and activity journal retention
+            this.EncryptOnDiskTelemetry = false;
+            this.EncryptActivityJournal = false;
+            this.EncryptCombatTelemetry = false;
+            this.ActivityJournalRetentionHours = 12;
+            this.Version = 30;
             shouldSave = true;
         }
 
@@ -302,6 +397,22 @@ public sealed class Configuration : IPluginConfiguration
             shouldSave = true;
         }
 
+        var normalizedSightingsEndpoint = string.IsNullOrWhiteSpace(this.SightingsTelemetryEndpoint)
+            ? string.Empty
+            : PresenceTelemetryService.NormalizeCollectorEndpoint(this.SightingsTelemetryEndpoint);
+        if (!string.Equals(this.SightingsTelemetryEndpoint, normalizedSightingsEndpoint, StringComparison.Ordinal))
+        {
+            this.SightingsTelemetryEndpoint = normalizedSightingsEndpoint;
+            shouldSave = true;
+        }
+
+        var normalizedSightingsSecret = this.SightingsTelemetrySharedSecret?.Trim() ?? string.Empty;
+        if (!string.Equals(this.SightingsTelemetrySharedSecret, normalizedSightingsSecret, StringComparison.Ordinal))
+        {
+            this.SightingsTelemetrySharedSecret = normalizedSightingsSecret;
+            shouldSave = true;
+        }
+
         var normalizedBossModPreset = this.BossModCombatPresetName?.Trim() ?? string.Empty;
         if (!string.Equals(this.BossModCombatPresetName, normalizedBossModPreset, StringComparison.Ordinal))
         {
@@ -313,13 +424,6 @@ public sealed class Configuration : IPluginConfiguration
         if (!string.Equals(this.BossModAiPresetName, normalizedBossModAiPreset, StringComparison.Ordinal))
         {
             this.BossModAiPresetName = normalizedBossModAiPreset;
-            shouldSave = true;
-        }
-
-        var normalizedAnimusBookKey = this.SelectedAnimusBookKey?.Trim() ?? string.Empty;
-        if (!string.Equals(this.SelectedAnimusBookKey, normalizedAnimusBookKey, StringComparison.Ordinal))
-        {
-            this.SelectedAnimusBookKey = normalizedAnimusBookKey;
             shouldSave = true;
         }
 
@@ -465,6 +569,80 @@ public sealed class Configuration : IPluginConfiguration
         return Guid.TryParse(candidate, out var parsed)
             ? parsed.ToString("N")
             : Guid.NewGuid().ToString("N");
+    }
+
+    // Return decrypted shared secrets (DPAPI) if present. Prefer the encrypted field.
+    public string GetDecryptedPresenceTelemetrySharedSecret()
+    {
+        var enc = this.EncryptedPresenceTelemetrySharedSecret?.Trim();
+        if (!string.IsNullOrEmpty(enc))
+        {
+            if (this.secureConfiguration.TryUnprotect(enc, out var decrypted))
+            {
+                return decrypted;
+            }
+        }
+
+        return this.PresenceTelemetrySharedSecret?.Trim() ?? string.Empty;
+    }
+
+    public string GetDecryptedSightingsTelemetrySharedSecret()
+    {
+        var enc = this.EncryptedSightingsTelemetrySharedSecret?.Trim();
+        if (!string.IsNullOrEmpty(enc))
+        {
+            if (this.secureConfiguration.TryUnprotect(enc, out var decrypted))
+            {
+                return decrypted;
+            }
+        }
+
+        return this.SightingsTelemetrySharedSecret?.Trim() ?? string.Empty;
+    }
+
+    // Set a plaintext shared secret; it will be stored encrypted (DPAPI) and plaintext cleared.
+    public void SetPresenceTelemetrySharedSecretPlaintext(string? plain)
+    {
+        try
+        {
+            var storage = this.CreateSharedSecretStorage(plain);
+            this.EncryptedPresenceTelemetrySharedSecret = storage.Encrypted;
+            this.PresenceTelemetrySharedSecret = storage.Plaintext;
+            this.Save();
+        }
+        catch
+        {
+            // Keep UI flows alive; plaintext fallback above avoids erasing secrets when DPAPI is unavailable.
+        }
+    }
+
+    public void SetSightingsTelemetrySharedSecretPlaintext(string? plain)
+    {
+        try
+        {
+            var storage = this.CreateSharedSecretStorage(plain);
+            this.EncryptedSightingsTelemetrySharedSecret = storage.Encrypted;
+            this.SightingsTelemetrySharedSecret = storage.Plaintext;
+            this.Save();
+        }
+        catch
+        {
+            // Keep UI flows alive; plaintext fallback above avoids erasing secrets when DPAPI is unavailable.
+        }
+    }
+
+    private (string Encrypted, string Plaintext) CreateSharedSecretStorage(string? plain)
+    {
+        var trimmed = plain?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return (string.Empty, string.Empty);
+        }
+
+        return this.secureConfiguration.TryProtect(trimmed, out var encrypted)
+            && !string.IsNullOrWhiteSpace(encrypted)
+            ? (encrypted, string.Empty)
+            : (string.Empty, trimmed);
     }
 }
 

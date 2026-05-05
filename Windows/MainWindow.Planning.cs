@@ -166,17 +166,17 @@ public sealed partial class MainWindow
         }
 
         record ??= new FateSightingRecord();
-            var storedPreparation = this.IsFreshPreparationSighting(record);
-            var freshnessScore = storedPreparation
-            ? 120
-            : record.LastSeenUtc >= DateTime.UtcNow.AddMinutes(-10)
-            ? 80
-            : record.LastSeenUtc >= DateTime.UtcNow.AddHours(-1)
-                ? 45
-                : 20;
-            var preparationBoost = storedPreparation
-            ? (record.TerritoryTypeRowId == this.clientState.TerritoryType ? 220 : 180)
-            : 0;
+        var storedPreparation = this.IsFreshPreparationSighting(record);
+        var freshnessScore = storedPreparation
+        ? 120
+        : record.LastSeenUtc >= DateTime.UtcNow.AddMinutes(-10)
+        ? 80
+        : record.LastSeenUtc >= DateTime.UtcNow.AddHours(-1)
+            ? 45
+            : 20;
+        var preparationBoost = storedPreparation
+        ? (record.TerritoryTypeRowId == this.clientState.TerritoryType ? 220 : 180)
+        : 0;
         var scoreFromTags = (record.HasRelayIntel ? 30 : 0)
             + (record.HasBonus ? 28 : 0)
             + (record.IsLikelyBoss ? 18 : 0)
@@ -360,21 +360,44 @@ public sealed partial class MainWindow
         var size = new Vector2(MathF.Max(160f, ImGui.GetContentRegionAvail().X), height - 32f);
         var bottomRight = origin + size;
 
-        // Draw background rectangle
-        drawList.AddRectFilled(origin, bottomRight, ImGui.GetColorU32(new Vector4(0.56f, 0.50f, 0.33f, 0.94f)), 10f);
-        drawList.AddRect(origin, bottomRight, ImGui.GetColorU32(new Vector4(0.24f, 0.19f, 0.10f, 1f)), 10f, ImDrawFlags.None, 2f);
+        var previewMin = origin + new Vector2(14f, 14f);
+        var previewMax = bottomRight - new Vector2(14f, 14f);
+        var left = previewMin.X;
+        var right = previewMax.X;
+        var top = previewMin.Y;
+        var bottom = previewMax.Y;
 
-        var left = origin.X + 14f;
-        var right = bottomRight.X - 14f;
-        var top = origin.Y + 14f;
-        var bottom = bottomRight.Y - 14f;
-
-        for (var grid = 1; grid < 5; grid++)
+        var drewRealMap = false;
+        var imageMin = previewMin;
+        var imageMax = previewMax;
+        if (zoneEntries.Count > 0)
         {
-            var x = left + ((right - left) / 5f) * grid;
-            var y = top + ((bottom - top) / 5f) * grid;
-            drawList.AddLine(new Vector2(x, top), new Vector2(x, bottom), ImGui.GetColorU32(new Vector4(0.33f, 0.28f, 0.15f, 0.42f)), 1f);
-            drawList.AddLine(new Vector2(left, y), new Vector2(right, y), ImGui.GetColorU32(new Vector4(0.33f, 0.28f, 0.15f, 0.42f)), 1f);
+            var primaryMapId = zoneEntries[0].MapId;
+            drewRealMap = this.TryDrawGameMapBackground(territoryTypeRowId, primaryMapId, drawList, previewMin, previewMax, out imageMin, out imageMax);
+            if (drewRealMap)
+            {
+                left = imageMin.X;
+                right = imageMax.X;
+                top = imageMin.Y;
+                bottom = imageMax.Y;
+                drawList.AddRectFilled(imageMin, imageMax, ImGui.GetColorU32(new Vector4(0.04f, 0.06f, 0.08f, 0.12f)));
+                drawList.AddRect(imageMin, imageMax, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.16f)), 6f);
+            }
+        }
+
+        if (!drewRealMap)
+        {
+            // Fallback schematic grid
+            drawList.AddRectFilled(origin, bottomRight, ImGui.GetColorU32(new Vector4(0.56f, 0.50f, 0.33f, 0.94f)), 10f);
+            drawList.AddRect(origin, bottomRight, ImGui.GetColorU32(new Vector4(0.24f, 0.19f, 0.10f, 1f)), 10f, ImDrawFlags.None, 2f);
+
+            for (var grid = 1; grid < 5; grid++)
+            {
+                var x = left + ((right - left) / 5f) * grid;
+                var y = top + ((bottom - top) / 5f) * grid;
+                drawList.AddLine(new Vector2(x, top), new Vector2(x, bottom), ImGui.GetColorU32(new Vector4(0.33f, 0.28f, 0.15f, 0.42f)), 1f);
+                drawList.AddLine(new Vector2(left, y), new Vector2(right, y), ImGui.GetColorU32(new Vector4(0.33f, 0.28f, 0.15f, 0.42f)), 1f);
+            }
         }
 
         foreach (var entry in zoneEntries)
@@ -393,8 +416,8 @@ public sealed partial class MainWindow
         }
 
         var zoneLabel = selected?.ZoneName ?? zoneEntries[0].ZoneName;
-        drawList.AddText(new Vector2(left, top - 4f), ImGui.GetColorU32(new Vector4(0.20f, 0.14f, 0.08f, 1f)), "Opportunity spread");
-        drawList.AddText(new Vector2(left, bottom - 18f), ImGui.GetColorU32(new Vector4(0.20f, 0.14f, 0.08f, 1f)), zoneLabel);
+        drawList.AddText(new Vector2(previewMin.X, previewMin.Y - 4f), ImGui.GetColorU32(new Vector4(0.92f, 0.90f, 0.84f, 0.94f)), drewRealMap ? "Game map" : "Opportunity spread");
+        drawList.AddText(new Vector2(previewMin.X, previewMax.Y - 18f), ImGui.GetColorU32(new Vector4(0.20f, 0.14f, 0.08f, 1f)), zoneLabel);
 
         ImGui.Dummy(size);
         EndCollapsiblePanel();

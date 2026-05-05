@@ -154,3 +154,71 @@ public sealed class PresenceDashboardResponse
 
     public IReadOnlyList<StoredPresenceClient> Clients { get; init; } = [];
 }
+
+public sealed class SightingRequest
+{
+    public DateTime TimestampUtc { get; init; }
+
+    public string ClientId { get; init; } = string.Empty;
+
+    public string Source { get; init; } = string.Empty;
+
+    public string Sender { get; init; } = string.Empty;
+
+    public string FateName { get; init; } = string.Empty;
+
+    public string FateKey { get; init; } = string.Empty;
+
+    public uint TerritoryTypeRowId { get; init; }
+
+    public string ZoneName { get; init; } = string.Empty;
+
+    public uint MapId { get; init; }
+
+    public float? MapX { get; init; }
+
+    public float? MapY { get; init; }
+
+    public string DetailLabel { get; init; } = string.Empty;
+
+    public string StateLabel { get; init; } = string.Empty;
+
+    public float ProgressPercent { get; init; }
+
+    public long TimeRemainingSeconds { get; init; }
+}
+
+public sealed class SightingCollectorEvent
+{
+    public string Kind { get; init; } = "sighting";
+
+    public DateTime TimestampUtc { get; init; }
+
+    public string ClientId { get; init; } = string.Empty;
+
+    public string Source { get; init; } = string.Empty;
+
+    public string Sender { get; init; } = string.Empty;
+
+    public string FateName { get; init; } = string.Empty;
+
+    public string FateKey { get; init; } = string.Empty;
+
+    public uint TerritoryTypeRowId { get; init; }
+
+    public string ZoneName { get; init; } = string.Empty;
+
+    public uint MapId { get; init; }
+
+    public float? MapX { get; init; }
+
+    public float? MapY { get; init; }
+
+    public string DetailLabel { get; init; } = string.Empty;
+
+    public string StateLabel { get; init; } = string.Empty;
+
+    public float ProgressPercent { get; init; }
+
+    public long TimeRemainingSeconds { get; init; }
+}

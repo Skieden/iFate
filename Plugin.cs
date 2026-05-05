@@ -9,11 +9,12 @@ using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using iFate.Services;
+using iFate.Services.Persistence;
 using iFate.Windows;
 
 namespace iFate;
 
-public sealed class Plugin : IDalamudPlugin
+public sealed class Plugin : IDalamudPlugin, IAsyncDisposable
 {
     public const string CommandName = "/ifate";
 
@@ -23,8 +24,11 @@ public sealed class Plugin : IDalamudPlugin
     private readonly IPluginLog basePluginLog;
     private readonly RuntimeDiagnostics diagnostics;
     private readonly ActivityJournal activityJournal;
+    private readonly CombatLearningStore combatLearningStore;
+    private readonly CombatTelemetryStore combatTelemetryStore;
     private readonly MainWindow mainWindow;
-    private readonly PresenceTelemetryService presenceTelemetry;
+    private readonly PresenceTelemetryService? presenceTelemetry;
+    private readonly SightingsTelemetryService? sightingsTelemetry;
     private readonly SelfAuditService selfAuditService;
 
     public Plugin(
@@ -53,12 +57,26 @@ public sealed class Plugin : IDalamudPlugin
         this.basePluginLog = pluginLog;
         this.Configuration = this.pluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         this.Configuration.Initialize(this.pluginInterface);
+        this.combatTelemetryStore = new CombatTelemetryStore(this.pluginInterface.ConfigDirectory.FullName);
+        this.combatTelemetryStore.MigrateFromLegacy();
+        this.combatLearningStore = new CombatLearningStore(this.pluginInterface.ConfigDirectory.FullName);
+        this.combatLearningStore.Migrate(this.Configuration);
         this.diagnostics = new RuntimeDiagnostics();
-        this.activityJournal = new ActivityJournal(this.pluginInterface.ConfigDirectory.FullName, pluginLog);
+        this.activityJournal = new ActivityJournal(this.pluginInterface.ConfigDirectory.FullName, pluginLog, this.Configuration);
+        if (this.Configuration.EncryptOnDiskTelemetry || this.Configuration.EncryptActivityJournal)
+        {
+            try { this.activityJournal.MigrateToEncrypted(); } catch { }
+        }
+        if (this.Configuration.EncryptOnDiskTelemetry || this.Configuration.EncryptCombatTelemetry)
+        {
+            try { this.combatTelemetryStore.MigrateToEncrypted(this.Configuration); } catch { }
+        }
         var reportingPluginLog = new ReportingPluginLog(pluginLog, this.diagnostics, this.activityJournal, "iFate");
 
         this.mainWindow = new MainWindow(
             this.Configuration,
+            this.combatLearningStore,
+            this.combatTelemetryStore,
             fateTable,
             clientState,
             playerState,
@@ -80,20 +98,30 @@ public sealed class Plugin : IDalamudPlugin
             textureProvider,
             this.diagnostics,
             this.activityJournal);
-        this.presenceTelemetry = new PresenceTelemetryService(
-            this.Configuration,
-            reportingPluginLog,
-            this.activityJournal,
-            this.mainWindow.GetPresenceTelemetrySnapshot);
-        this.mainWindow.BindPresenceTelemetryService(this.presenceTelemetry);
-        this.selfAuditService = new SelfAuditService(this.pluginInterface, this.diagnostics, this.activityJournal, this.Configuration);
+        // Only create the presence telemetry service when the user has opted in
+        // or an endpoint is explicitly configured. This avoids spawning background
+        // workers when telemetry is disabled by default.
+        if (this.Configuration.EnablePresenceTelemetry || !string.IsNullOrWhiteSpace(this.Configuration.PresenceTelemetryEndpoint))
+        {
+            this.presenceTelemetry = new PresenceTelemetryService(
+                this.Configuration,
+                reportingPluginLog,
+                this.activityJournal,
+                this.mainWindow.GetPresenceTelemetrySnapshot);
+            this.mainWindow.BindPresenceTelemetryService(this.presenceTelemetry);
+        }
+        if (this.Configuration.EnableSightingsTelemetry || !string.IsNullOrWhiteSpace(this.Configuration.SightingsTelemetryEndpoint))
+        {
+            this.sightingsTelemetry = new SightingsTelemetryService(this.Configuration, reportingPluginLog, this.activityJournal);
+            this.mainWindow.BindSightingsTelemetryService(this.sightingsTelemetry);
+        }
+        this.selfAuditService = new SelfAuditService(this.pluginInterface, this.diagnostics, this.activityJournal, this.Configuration, reportingPluginLog);
         this.mainWindow.BindSelfAuditService(this.selfAuditService);
         if (this.Configuration.EnablePeriodicSelfAudit)
         {
             this.selfAuditService.StartPeriodicAudit(TimeSpan.FromMinutes(Math.Max(1, this.Configuration.SelfAuditIntervalMinutes)));
         }
         this.windowSystem.AddWindow(this.mainWindow);
-        this.windowSystem.AddWindow(this.mainWindow.BooksControlPanelWindow);
 
         this.commandManager.AddHandler(CommandName, new CommandInfo(this.OnCommand)
         {
@@ -126,7 +154,8 @@ public sealed class Plugin : IDalamudPlugin
         this.pluginInterface.UiBuilder.OpenMainUi -= this.OpenMainUi;
         this.commandManager.RemoveHandler(CommandName);
         this.windowSystem.RemoveAllWindows();
-        this.presenceTelemetry.Dispose();
+        this.presenceTelemetry?.Dispose();
+        this.sightingsTelemetry?.Dispose();
         if (this.selfAuditService != null)
         {
             this.selfAuditService.Dispose();
@@ -137,9 +166,33 @@ public sealed class Plugin : IDalamudPlugin
         this.activityJournal.Dispose();
     }
 
+    public System.Threading.Tasks.ValueTask DisposeAsync()
+    {
+        this.Dispose();
+        return new System.Threading.Tasks.ValueTask();
+    }
+
     private void OnCommand(string command, string arguments)
     {
         var arg = (arguments ?? string.Empty).Trim();
+        // Support a debug command to emit a stop telemetry snapshot for testing
+        if (string.Equals(arg, "stop_snapshot", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(arg, "stop-snapshot", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(arg, "snapshot", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(arg, "stopsnap", StringComparison.OrdinalIgnoreCase))
+        {
+            this.activityJournal.Record(ActivityJournalOrigin.Manual, "StopSnapshot", "Triggered stop snapshot via command", arg);
+            try
+            {
+                this.mainWindow.TriggerStopSnapshot("command");
+            }
+            catch (Exception ex)
+            {
+                this.basePluginLog?.Warning(ex, "OnCommand: TriggerStopSnapshot failed");
+            }
+
+            return;
+        }
         if (string.Equals(arg, "audit", StringComparison.OrdinalIgnoreCase))
         {
             var path = this.selfAuditService.RunAudit();

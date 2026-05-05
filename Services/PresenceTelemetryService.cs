@@ -424,10 +424,17 @@ public sealed class PresenceTelemetryService : IDisposable
 
     private void ApplySharedSecretHeader(HttpRequestMessage request)
     {
-        var sharedSecret = this.configuration.PresenceTelemetrySharedSecret?.Trim();
-        if (!string.IsNullOrWhiteSpace(sharedSecret))
+        try
         {
-            request.Headers.Add("X-iFate-Shared-Secret", sharedSecret);
+            var sharedSecret = this.configuration.GetDecryptedPresenceTelemetrySharedSecret()?.Trim();
+            if (!string.IsNullOrWhiteSpace(sharedSecret))
+            {
+                request.Headers.Add("X-iFate-Shared-Secret", sharedSecret);
+            }
+        }
+        catch
+        {
+            // If DPAPI or header injection fails, do not add the header.
         }
     }
 

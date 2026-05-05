@@ -93,7 +93,7 @@ public sealed partial class MainWindow
             return new CombatLearningDecision(false, false, "Adaptive learning off", "Adaptive combat learning is disabled.", false, false, 0, string.Empty);
         }
 
-        var learning = this.configuration.LearningDatabase.FirstOrDefault(record => string.Equals(record.FateKey, fateKey, StringComparison.Ordinal));
+        var learning = this.combatLearningStore.GetMutableRecords().FirstOrDefault(record => string.Equals(record.FateKey, fateKey, StringComparison.Ordinal));
         if (learning is null)
         {
             return new CombatLearningDecision(true, false, "Calibrating", $"No combat samples recorded for {fateName} yet.", false, false, 0, string.Empty);
@@ -364,7 +364,7 @@ public sealed partial class MainWindow
             string.IsNullOrWhiteSpace(interaction.LearningPrimaryMobName) ? "<unknown>" : interaction.LearningPrimaryMobName,
             learning.SuccessCount,
             learning.CombatSampleCount);
-        this.configuration.Save();
+        this.combatLearningStore.Save();
     }
 
     private bool ShouldPersistCombatLearningAttempt(FateInteractionState interaction)
@@ -537,7 +537,7 @@ public sealed partial class MainWindow
 
     private FateLearningRecord GetOrCreateFateLearningRecord(string fateKey, string fateName, uint territoryTypeRowId)
     {
-        var learning = this.configuration.LearningDatabase.FirstOrDefault(record => string.Equals(record.FateKey, fateKey, StringComparison.Ordinal));
+        var learning = this.combatLearningStore.GetMutableRecords().FirstOrDefault(record => string.Equals(record.FateKey, fateKey, StringComparison.Ordinal));
         if (learning is not null)
         {
             if (string.IsNullOrWhiteSpace(learning.FateName))
@@ -559,7 +559,7 @@ public sealed partial class MainWindow
             FateName = fateName,
             TerritoryTypeRowId = territoryTypeRowId,
         };
-        this.configuration.LearningDatabase.Add(learning);
+        this.combatLearningStore.GetMutableRecords().Add(learning);
         return learning;
     }
 
@@ -588,13 +588,13 @@ public sealed partial class MainWindow
         => Vector2.Distance(point.ToVector2(), liveFate.Position.ToVector2()) <= liveFate.Radius + CombatLearningFateBoundsPadding;
 
     private static bool IsBattleNpcObject(IGameObject candidate)
-        => candidate.ObjectKind.ToString().Contains("BattleNpc", StringComparison.OrdinalIgnoreCase)
+        => candidate.ObjectKind == ObjectKind.BattleNpc
             && candidate.SubKind is (byte)BattleNpcSubKind.Combatant or (byte)BattleNpcSubKind.BNpcPart;
 
     private static bool IsHostileBattleNpcObject(IBattleChara candidate)
         => candidate.StatusFlags.HasFlag(StatusFlags.Hostile);
 
-    private unsafe bool IsFateBattleNpcObject(IBattleChara candidate, IFate liveFate)
+    private bool IsFateBattleNpcObject(IBattleChara candidate, IFate liveFate)
     {
         if (!IsBattleNpcObject(candidate)
             || !IsHostileBattleNpcObject(candidate)
@@ -604,8 +604,8 @@ public sealed partial class MainWindow
             return false;
         }
 
-        var rawGameObject = (GameObjectStruct*)candidate.Address;
-        return rawGameObject is not null && rawGameObject->FateId == liveFate.FateId;
+        var fateId = iFate.Services.ClientInterop.GetGameObjectFateId(candidate.Address);
+        return fateId != 0 && fateId == liveFate.FateId;
     }
 
     private static bool IsMostlyUndamaged(IBattleChara candidate)

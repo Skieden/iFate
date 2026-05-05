@@ -1,2 +1,0 @@
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\Installer\bin\Release\net10.0-windows\win-x64\publish\iFate.Installer.pdb
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\Installer\bin\Release\net10.0-windows\win-x64\publish\iFate.Installer.exe

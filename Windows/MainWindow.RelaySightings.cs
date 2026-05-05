@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using System.Text.RegularExpressions;
+using Dalamud.Game.Chat;
 using Dalamud.Game.Text;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Game.Text.SeStringHandling.Payloads;
@@ -12,11 +13,11 @@ public sealed partial class MainWindow
 {
     private static readonly Regex SonarRelayProgressRegex = new(@"(?<progress>\d{1,3})%\s+with\s+(?<time>[^\)]+?)\s+remaining", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    private void OnChatMessageHandled(XivChatType type, int timestamp, ref SeString sender, ref SeString message, ref bool isHandled)
+    private void OnChatMessageHandled(IHandleableChatMessage chatMessage)
     {
         try
         {
-            this.TryIngestSonarRelayMessage(sender, message);
+            this.TryIngestSonarRelayMessage(chatMessage.Sender, chatMessage.Message);
         }
         catch (Exception ex)
         {

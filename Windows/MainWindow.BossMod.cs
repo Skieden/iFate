@@ -2,7 +2,9 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Fates;
+using System.Linq;
 using iFate;
+using iFate.Services.Combat;
 
 namespace iFate.Windows;
 
@@ -11,6 +13,30 @@ public sealed partial class MainWindow
     private const double BossModCombatRetrySeconds = 2d;
     private const double BossModCombatReleaseDelaySeconds = 10d;
     private const double BossModMissingModuleFallbackSeconds = 8d;
+
+    // Common BossMod preset names (job abbreviations + common presets)
+    private static readonly string[] CommonBossModPresets = new[]
+    {
+        "<Current/None>", // Empty/keep current
+        "PLD", "WAR", "DRK", "GNB", // Tanks
+        "WHM", "SCH", "AST", "SGE", // Healers
+        "MNK", "DRG", "NIN", "SAM", "RPR", "VPR", // Melee
+        "BRD", "MCH", "DNC", // Ranged
+        "BLM", "SMN", "RDM", "PCT", "BLU", // Casters
+        "<Custom>" // Allow manual entry
+    };
+
+    // Common BossMod AI presets
+    private static readonly string[] CommonBossModAiPresets = new[]
+    {
+        "<Current/None>", // Empty/keep current
+        "Default",
+        "Tank",
+        "Healer",
+        "Melee",
+        "Ranged",
+        "<Custom>" // Allow manual entry
+    };
 
     private string BuildBossModCombatEngineSummary()
     {
@@ -35,18 +61,102 @@ public sealed partial class MainWindow
                 ? "BossMod Reborn IPC is available for combat handoff."
                 : "BossMod Reborn was not detected; combat handoff will stay manual until it is loaded.");
 
-        var presetName = this.configuration.BossModCombatPresetName ?? string.Empty;
-        if (ImGui.InputText("BossMod preset (optional)", ref presetName, 100))
+        // Combat Preset dropdown
+        var currentPreset = this.configuration.BossModCombatPresetName?.Trim() ?? string.Empty;
+        var presetIndex = Array.IndexOf(CommonBossModPresets, currentPreset);
+        if (presetIndex < 0) presetIndex = CommonBossModPresets.Length - 1; // "<Custom>"
+        if (string.IsNullOrEmpty(currentPreset)) presetIndex = 0; // "<Current/None>"
+
+        var presetDisplay = CommonBossModPresets[presetIndex];
+        ImGui.SetNextItemWidth(-1f);
+        if (ImGui.BeginCombo("BossMod preset##BossModPresetCombo", presetDisplay))
         {
-            this.configuration.BossModCombatPresetName = presetName.Trim();
-            this.configuration.Save();
+            for (var i = 0; i < CommonBossModPresets.Length; i++)
+            {
+                var isSelected = presetIndex == i;
+                if (ImGui.Selectable(CommonBossModPresets[i], isSelected))
+                {
+                    presetIndex = i;
+                    if (i == 0) // <Current/None>
+                    {
+                        this.configuration.BossModCombatPresetName = string.Empty;
+                    }
+                    else if (i == CommonBossModPresets.Length - 1) // <Custom>
+                    {
+                        // Keep current value, will show text input below
+                    }
+                    else
+                    {
+                        this.configuration.BossModCombatPresetName = CommonBossModPresets[i];
+                    }
+                    this.configuration.Save();
+                }
+                if (isSelected) ImGui.SetItemDefaultFocus();
+            }
+            ImGui.EndCombo();
+        }
+        ImGui.SameLine();
+        ImGui.Text("(optional)");
+
+        // Show text input for custom preset
+        if (presetIndex == CommonBossModPresets.Length - 1) // <Custom>
+        {
+            var customPreset = this.configuration.BossModCombatPresetName ?? string.Empty;
+            ImGui.SetNextItemWidth(-1f);
+            if (ImGui.InputText("BossMod custom preset##BossModPresetCustom", ref customPreset, 100))
+            {
+                this.configuration.BossModCombatPresetName = customPreset.Trim();
+                this.configuration.Save();
+            }
         }
 
-        var aiPresetName = this.configuration.BossModAiPresetName ?? string.Empty;
-        if (ImGui.InputText("BossMod AI preset (optional)", ref aiPresetName, 100))
+        // AI Preset dropdown
+        var currentAiPreset = this.configuration.BossModAiPresetName?.Trim() ?? string.Empty;
+        var aiPresetIndex = Array.IndexOf(CommonBossModAiPresets, currentAiPreset);
+        if (aiPresetIndex < 0) aiPresetIndex = CommonBossModAiPresets.Length - 1; // "<Custom>"
+        if (string.IsNullOrEmpty(currentAiPreset)) aiPresetIndex = 0; // "<Current/None>"
+
+        var aiPresetDisplay = CommonBossModAiPresets[aiPresetIndex];
+        ImGui.SetNextItemWidth(-1f);
+        if (ImGui.BeginCombo("BossMod AI preset##BossModAiPresetCombo", aiPresetDisplay))
         {
-            this.configuration.BossModAiPresetName = aiPresetName.Trim();
-            this.configuration.Save();
+            for (var i = 0; i < CommonBossModAiPresets.Length; i++)
+            {
+                var isSelected = aiPresetIndex == i;
+                if (ImGui.Selectable(CommonBossModAiPresets[i], isSelected))
+                {
+                    aiPresetIndex = i;
+                    if (i == 0) // <Current/None>
+                    {
+                        this.configuration.BossModAiPresetName = string.Empty;
+                    }
+                    else if (i == CommonBossModAiPresets.Length - 1) // <Custom>
+                    {
+                        // Keep current value, will show text input below
+                    }
+                    else
+                    {
+                        this.configuration.BossModAiPresetName = CommonBossModAiPresets[i];
+                    }
+                    this.configuration.Save();
+                }
+                if (isSelected) ImGui.SetItemDefaultFocus();
+            }
+            ImGui.EndCombo();
+        }
+        ImGui.SameLine();
+        ImGui.Text("(optional)");
+
+        // Show text input for custom AI preset
+        if (aiPresetIndex == CommonBossModAiPresets.Length - 1) // <Custom>
+        {
+            var customAiPreset = this.configuration.BossModAiPresetName ?? string.Empty;
+            ImGui.SetNextItemWidth(-1f);
+            if (ImGui.InputText("BossMod custom AI preset##BossModAiPresetCustom", ref customAiPreset, 100))
+            {
+                this.configuration.BossModAiPresetName = customAiPreset.Trim();
+                this.configuration.Save();
+            }
         }
 
         if (this.activeFateInteraction is { BossModCombatActive: true } interactionState)
@@ -77,101 +187,80 @@ public sealed partial class MainWindow
 
     private bool ShouldUseBossModCombatEngine(FateInteractionState interaction)
         => !interaction.SuppressBossModForCurrentEncounter
-            && (this.configuration.CombatEngine == CombatEngineKind.BossModReborn
-            || this.configuration.CombatEngine == CombatEngineKind.AdaptiveHybrid)
-            && interaction.Behavior is FateBehaviorType.GenericCombat or FateBehaviorType.BossCombat or FateBehaviorType.DefenseObjective;
+            && this.combatBackendPolicy.ShouldUseBackend(
+                this.configuration.CombatEngine,
+                CombatBackendKind.BossModReborn,
+                interaction.Behavior);
 
     private bool TryActivateBossModCombat(FateInteractionState interaction, IFate? liveFate, bool preferNpcInteraction)
     {
-        if (liveFate is null
-            || !this.ShouldUseBossModCombatEngine(interaction)
-            || interaction.BossModCombatActive
-            || interaction.WrathComboCombatActive
-            || interaction.RotationSolverCombatActive
-            || interaction.NativeCombatActive
-            || this.IsAnyFateDialogOpen())
+        if (!this.TryBeginBackendActivation(
+            interaction,
+            engineName: "BossMod Reborn",
+            hasLiveFate: liveFate is not null,
+            selectedForEncounter: this.ShouldUseBossModCombatEngine(interaction),
+            backendAlreadyActive: interaction.BossModCombatActive,
+            anotherBackendActive: interaction.WrathComboCombatActive || interaction.RotationSolverCombatActive || interaction.NativeCombatActive,
+            lastAttemptUtc: interaction.LastBossModHandoffAttemptUtc,
+            retrySeconds: BossModCombatRetrySeconds,
+            preferNpcInteraction: preferNpcInteraction,
+            recordAttemptUtc: now => interaction.LastBossModHandoffAttemptUtc = now,
+            logStatus: this.LogBossModStatus,
+            backendNotSelectedMessage: $"BossMod Reborn is not selected for {interaction.FateName}; skipping BossMod activation."))
         {
             return false;
         }
+        return this.TryStartBackendActivation(
+            isBackendAvailable: this.bossModIpc.IsAvailable,
+            logStatus: (message, warn) => this.LogBossModStatus(interaction, message, warn),
+            unavailableMessage: "BossMod Reborn is not available; combat handoff is waiting.",
+            activateBackend: () => this.TryStartBossModCombatSession(interaction, liveFate),
+            activationFailureMessage: $"BossMod Reborn handoff failed for {interaction.FateName}; combat handoff is waiting.");
+    }
 
-        if ((DateTime.UtcNow - interaction.LastBossModHandoffAttemptUtc).TotalSeconds < BossModCombatRetrySeconds)
-        {
-            return false;
-        }
-
-        if (this.configuration.AutoLevelSyncAtFates
-            && !interaction.LevelSyncCompleted
-            && interaction.LevelSyncAttempts < FateLevelSyncMaxAttempts)
-        {
-            return false;
-        }
-
-        if (preferNpcInteraction
-            && this.configuration.AutoInteractFateTargets
-            && interaction.WorldInteractionAttempts == 0
-            && interaction.UiActionCount == 0)
-        {
-            return false;
-        }
-
-        interaction.LastBossModHandoffAttemptUtc = DateTime.UtcNow;
-        if (!this.bossModIpc.IsAvailable())
-        {
-            this.LogBossModStatus(interaction, "BossMod Reborn is not available; combat handoff is waiting.", warning: true);
-            return false;
-        }
-
+    private bool TryStartBossModCombatSession(FateInteractionState interaction, IFate? liveFate)
+    {
         var desiredPreset = this.GetConfiguredBossModPresetName();
         var desiredAiPreset = this.configuration.BossModAiPresetName?.Trim() ?? string.Empty;
-
-        interaction.BossModOriginalPresetKnown = this.bossModIpc.TryGetActivePreset(out var originalPreset);
-        interaction.BossModOriginalPresetName = originalPreset ?? string.Empty;
-        interaction.BossModOriginalAiPresetKnown = this.bossModIpc.TryGetAiPreset(out var originalAiPreset);
-        interaction.BossModOriginalAiPresetName = originalAiPreset ?? string.Empty;
-
-        var presetReady = true;
-        if (!string.IsNullOrWhiteSpace(desiredPreset)
-            && !string.Equals(originalPreset, desiredPreset, StringComparison.OrdinalIgnoreCase))
+        var startResult = this.bossModCombatStart.TryStart(interaction.FateName, desiredPreset, desiredAiPreset);
+        interaction.BossModOriginalPresetKnown = startResult.OriginalPresetKnown;
+        interaction.BossModOriginalPresetName = startResult.OriginalPresetName;
+        interaction.BossModOriginalAiPresetKnown = startResult.OriginalAiPresetKnown;
+        interaction.BossModOriginalAiPresetName = startResult.OriginalAiPresetName;
+        if (!startResult.Started)
         {
-            presetReady = this.bossModIpc.TrySetActivePreset(desiredPreset);
-        }
-
-        var aiReady = true;
-        if (!string.IsNullOrWhiteSpace(desiredAiPreset)
-            && !string.Equals(originalAiPreset, desiredAiPreset, StringComparison.OrdinalIgnoreCase))
-        {
-            aiReady = this.bossModIpc.TrySetAiPreset(desiredAiPreset);
-        }
-
-        if (!presetReady || !aiReady)
-        {
-            this.LogBossModStatus(
-                interaction,
-                $"BossMod Reborn handoff failed for {interaction.FateName}; preset '{(string.IsNullOrWhiteSpace(desiredPreset) ? "<keep current>" : desiredPreset)}' ready={presetReady}, ai preset '{(string.IsNullOrWhiteSpace(desiredAiPreset) ? "<keep current>" : desiredAiPreset)}' ready={aiReady}.",
-                warning: true);
+            var nativeProfile = this.GetCurrentNativeCombatProfile();
+            var statuses = this.combatBackendCompatibility.GetBackendStatuses(nativeProfile is not null, nativeProfile?.Label);
+            var bossStatus = statuses.FirstOrDefault(status => status.Kind == CombatBackendKind.BossModReborn);
+            var detail = bossStatus is null
+                ? startResult.FailureMessage
+                : $"{startResult.FailureMessage} Compatibility snapshot: available={bossStatus.Available}, summary={bossStatus.Summary}.";
+            this.LogBossModStatus(interaction, detail, warning: true);
+            this.AppendCombatBackendTelemetry(interaction, "BossMod", "Start", success: false, detail: detail);
             return false;
         }
 
-        interaction.BossModDesiredPresetName = desiredPreset;
-        interaction.BossModDesiredAiPresetName = desiredAiPreset;
-        interaction.BossModCombatActive = true;
-        interaction.BossModActivatedUtc = DateTime.UtcNow;
-        interaction.LastBossModLiveFateUtc = liveFate is null ? DateTime.MinValue : DateTime.UtcNow;
-        interaction.LastBossModStatusUtc = DateTime.MinValue;
+        interaction.BossModDesiredPresetName = startResult.DesiredPresetName;
+        interaction.BossModDesiredAiPresetName = startResult.DesiredAiPresetName;
+        this.ApplyBackendStartState(
+            interaction,
+            movementContext: "MainWindow.BossMod (Activate)",
+            hasLiveFate: liveFate is not null,
+            applyState: startTimes =>
+            {
+                interaction.BossModCombatActive = true;
+                interaction.BossModActivatedUtc = startTimes.ActivatedUtc;
+                interaction.LastBossModLiveFateUtc = startTimes.LastLiveFateUtc;
+                interaction.LastBossModStatusUtc = DateTime.MinValue;
+            });
 
-        var handoffMessage = string.IsNullOrWhiteSpace(desiredPreset)
-            ? string.IsNullOrWhiteSpace(desiredAiPreset)
-                ? $"BossMod Reborn is handling combat for {interaction.FateName}."
-                : $"BossMod Reborn is handling combat for {interaction.FateName} with AI preset {desiredAiPreset}."
-            : string.IsNullOrWhiteSpace(desiredAiPreset)
-                ? $"BossMod Reborn is handling combat for {interaction.FateName} via {desiredPreset}."
-                : $"BossMod Reborn is handling combat for {interaction.FateName} via {desiredPreset} + {desiredAiPreset}.";
-        this.SetRouteActionStatus(handoffMessage, new Vector4(0.44f, 0.86f, 0.58f, 1f));
-        this.pluginLog?.Information(
+        this.PublishBackendActivationStatus(
+            startResult.RouteStatusMessage,
             "BossMod Reborn handoff armed for {FateName}; preset={Preset}, aiPreset={AiPreset}",
             interaction.FateName,
-            desiredPreset,
-            string.IsNullOrWhiteSpace(desiredAiPreset) ? "<none>" : desiredAiPreset);
+            startResult.DesiredPresetName,
+            string.IsNullOrWhiteSpace(startResult.DesiredAiPresetName) ? "<none>" : startResult.DesiredAiPresetName);
+        this.AppendCombatBackendTelemetry(interaction, "BossMod", "Start", success: true);
         return true;
     }
 
@@ -182,7 +271,10 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (this.configuration.CombatEngine is not CombatEngineKind.BossModReborn and not CombatEngineKind.AdaptiveHybrid)
+        if (!this.combatBackendPolicy.ShouldMaintainBackend(
+            this.configuration.CombatEngine,
+            CombatBackendKind.BossModReborn,
+            interaction.SuppressBossModForCurrentEncounter))
         {
             this.StopBossModCombatSession(interaction, "BossMod Reborn combat handoff released.", clearInteraction: false);
             return;
@@ -266,6 +358,7 @@ public sealed partial class MainWindow
 
             return;
         }
+        var activatedUtc = interaction.BossModActivatedUtc;
 
         if (interaction.BossModOriginalPresetKnown)
         {
@@ -298,6 +391,7 @@ public sealed partial class MainWindow
         interaction.LastBossModStatusUtc = DateTime.MinValue;
         interaction.LastBossModLiveFateUtc = DateTime.MinValue;
         this.ResetSharedCombatMobility(interaction, stopMovement: true);
+        this.AppendCombatBackendStopTelemetry(interaction, "BossMod", activatedUtc, clearInteraction, statusMessage);
 
         if (!string.IsNullOrWhiteSpace(statusMessage))
         {
@@ -349,43 +443,12 @@ public sealed partial class MainWindow
 
     private void LogBossModStatus(FateInteractionState interaction, string message, bool warning)
     {
-        if ((DateTime.UtcNow - interaction.LastBossModStatusUtc).TotalSeconds < 5d)
+        if (!this.TryLogCombatStatus(interaction.LastBossModStatusUtc, 5d, message, warning))
         {
             return;
         }
 
         interaction.LastBossModStatusUtc = DateTime.UtcNow;
-        if (warning)
-        {
-            this.pluginLog?.Warning(message);
-        }
-        else
-        {
-            this.pluginLog?.Information(message);
-        }
     }
 
-    private bool TryActivateBossModFallbackCombat(FateInteractionState interaction, IFate liveFate, bool preferNpcInteraction)
-    {
-        if (this.TryActivateNativeCombat(interaction, liveFate, preferNpcInteraction, allowOverride: true))
-        {
-            this.pluginLog?.Information("BossMod fallback selected iFate Internal for {FateName} after no active module was reported.", interaction.FateName);
-            return true;
-        }
-
-        if (!this.ShouldHoldLeaseFreeCombatActivation(interaction, CombatEngineKind.RotationSolverReborn)
-            && this.TryActivateRotationSolverCombat(interaction, liveFate, preferNpcInteraction, allowOverride: true))
-        {
-            this.pluginLog?.Information("BossMod fallback selected Rotation Solver Reborn for {FateName} after no active module was reported.", interaction.FateName);
-            return true;
-        }
-
-        if (this.TryActivateWrathComboCombat(interaction, liveFate, preferNpcInteraction, allowOverride: true))
-        {
-            this.pluginLog?.Information("BossMod fallback selected Wrath Combo for {FateName} after no active module was reported.", interaction.FateName);
-            return true;
-        }
-
-        return false;
-    }
 }

@@ -2,6 +2,8 @@ using System.Numerics;
 using Dalamud.Game.ClientState.Fates;
 using Dalamud.Game.ClientState.Objects.Types;
 using CharacterStruct = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
+using iFate.Services;
+using iFate.Services.Combat;
 
 namespace iFate.Windows;
 
@@ -207,21 +209,15 @@ public sealed partial class MainWindow
         return true;
     }
 
-    private unsafe bool TryGetCharacterCastTargetLocation(IntPtr characterAddress, out Vector3 targetLocation)
+    private bool TryGetCharacterCastTargetLocation(IntPtr characterAddress, out Vector3 targetLocation)
     {
-        targetLocation = default;
-        if (characterAddress == IntPtr.Zero)
+        if (!ClientInterop.TryGetCharacterCastTargetLocation(characterAddress, out var loc))
         {
+            targetLocation = default;
             return false;
         }
 
-        var castInfo = ((CharacterStruct*)characterAddress)->GetCastInfo();
-        if (castInfo is null)
-        {
-            return false;
-        }
-
-        targetLocation = new Vector3(castInfo->TargetLocation.X, castInfo->TargetLocation.Y, castInfo->TargetLocation.Z);
+        targetLocation = loc;
         return HasMeaningfulCombatHazardLocation(targetLocation);
     }
 
@@ -429,4 +425,164 @@ public sealed partial class MainWindow
         float Length,
         float Radius,
         float RemainingSeconds);
+
+    // === NEW AVOIDANCE SYSTEM ===
+    // These methods implement the redesigned predictive, multi-hazard-aware avoidance system
+
+    private HazardField? hazardField;
+    private SafeZoneCache? safeZoneCache;
+
+    private const float AvoidancePositionTolerance = 1.5f; // Increased from implicit ~0.5f
+    private DateTime lastAvoidanceMoveUtc = DateTime.MinValue;
+    private const double AvoidanceMoveCooldownSeconds = 1.5d; // Minimum time between moves
+
+    /// <summary>
+    /// Finds the optimal safe position using the new hazard field system.
+    /// Returns null if no safe position can be found.
+    /// </summary>
+    private Vector3? FindOptimalPosition(
+        IFate liveFate,
+        Vector3 destination,
+        Vector3 playerPosition,
+        Vector3 focusTargetPosition,
+        IReadOnlyList<IBattleChara> nearbyTargets,
+        float desiredRange,
+        bool isMelee)
+    {
+        // Check cooldown to prevent jitter
+        var timeSinceLastMove = (DateTime.UtcNow - this.lastAvoidanceMoveUtc).TotalSeconds;
+        if (timeSinceLastMove < AvoidanceMoveCooldownSeconds)
+        {
+            return null; // Still in cooldown, don't move
+        }
+
+        this.InitializeAvoidanceSystem();
+        if (this.hazardField == null || this.safeZoneCache == null)
+            return null;
+
+        // Update cache invalidation
+        this.safeZoneCache.Update(playerPosition);
+
+        // Get prediction window based on job
+        var predictionWindow = HazardField.GetPredictionWindow(isMelee);
+
+        // Collect all hazards
+        var hazards = this.hazardField.CollectHazards(playerPosition, nearbyTargets, predictionWindow);
+        if (hazards.Count == 0)
+            return null; // No hazards to avoid
+
+        // Check if current position is safe enough (increased threshold from 25f to 40f)
+        if (this.safeZoneCache.TryGetDangerValue(playerPosition, out var currentDanger) && currentDanger < 40f)
+        {
+            // Current position is safe enough, don't move
+            return null;
+        }
+
+        // Find safe candidates
+        var aggressiveness = this.configuration.AvoidanceAggressiveness;
+        var minRadius = isMelee ? 2f : 5f;
+        var maxRadius = isMelee ? 6f : 15f;
+        var candidateCount = isMelee ? 8 : 12;
+
+        var candidates = this.hazardField.FindSafeCandidates(
+            playerPosition,
+            focusTargetPosition,
+            minRadius,
+            maxRadius,
+            candidateCount,
+            hazards,
+            aggressiveness,
+            isMelee);
+
+        if (candidates.Count == 0)
+            return null;
+
+        // Score and select best candidate
+        AvoidanceCandidate? bestCandidate = null;
+        var bestScore = float.NegativeInfinity;
+
+        foreach (var candidate in candidates)
+        {
+            if (!candidate.IsViable)
+                continue;
+
+            var score = this.hazardField.ScoreCandidate(
+                candidate,
+                focusTargetPosition,
+                desiredRange,
+                hazards,
+                aggressiveness);
+
+            // Add bounds penalty
+            var boundsPenalty = this.GetCombatMobilityOutOfBoundsPenalty(candidate.Position, liveFate, destination);
+            score -= boundsPenalty;
+
+            // Hysteresis: prefer positions closer to current position to reduce jitter
+            var distanceFromCurrent = Vector3.Distance(candidate.Position, playerPosition);
+            var hysteresisBonus = distanceFromCurrent < 2.0f ? 50f : 0f; // Bonus for staying close
+            score += hysteresisBonus;
+
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestCandidate = candidate;
+            }
+        }
+
+        if (bestCandidate == null)
+            return null;
+
+        // Only move if the new position is significantly better (increased from 1.0f to 1.5f)
+        if (Vector3.Distance(bestCandidate.Value.Position, playerPosition) < AvoidancePositionTolerance)
+        {
+            return null; // Too close to current position, not worth moving
+        }
+
+        // Record move time for cooldown
+        this.lastAvoidanceMoveUtc = DateTime.UtcNow;
+
+        // Cache the result
+        this.safeZoneCache.CacheDangerValue(bestCandidate.Value.Position, bestCandidate.Value.DangerScore);
+
+        return this.ResolvePreferredCombatMobilityPoint(liveFate, destination, bestCandidate.Value.Position);
+    }
+
+    /// <summary>
+    /// Determines if the new avoidance system should be used.
+    /// </summary>
+    private bool ShouldUseNewAvoidanceSystem()
+        => this.configuration.UseNewAvoidanceSystem && this.configuration.EnableCombatAvoidance;
+
+    /// <summary>
+    /// Initializes the hazard field and safe zone cache if needed.
+    /// </summary>
+    private void InitializeAvoidanceSystem()
+    {
+        if (this.hazardField == null)
+        {
+            this.hazardField = new HazardField(this.objectTable, this.clientState, this.condition);
+        }
+
+        if (this.safeZoneCache == null)
+        {
+            this.safeZoneCache = new SafeZoneCache(cellSize: 2.0f, entryLifetimeSeconds: 0.5f);
+        }
+    }
+
+    /// <summary>
+    /// Gets debug information about the current avoidance state.
+    /// </summary>
+    public string GetAvoidanceDebugInfo()
+    {
+        if (!this.ShouldUseNewAvoidanceSystem())
+            return "New avoidance system disabled";
+
+        if (this.safeZoneCache == null)
+            return "Cache not initialized";
+
+        var stats = this.safeZoneCache.GetStatistics();
+        return stats.ToString();
+    }
+
+    // === LEGACY METHODS (kept for backward compatibility) ===
 }

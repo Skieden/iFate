@@ -10,10 +10,18 @@ public sealed partial class MainWindow
     private PresenceTelemetrySnapshot? latestPresenceTelemetrySnapshot;
     private string presenceTelemetryEndpointDraft = string.Empty;
     private string presenceTelemetrySharedSecretDraft = string.Empty;
+    private SightingsTelemetryService? sightingsTelemetryService;
+    private string sightingsTelemetryEndpointDraft = string.Empty;
+    private string sightingsTelemetrySharedSecretDraft = string.Empty;
 
     public void BindPresenceTelemetryService(PresenceTelemetryService presenceTelemetryService)
     {
         this.presenceTelemetryService = presenceTelemetryService;
+    }
+
+    public void BindSightingsTelemetryService(SightingsTelemetryService sightingsTelemetryService)
+    {
+        this.sightingsTelemetryService = sightingsTelemetryService;
     }
 
     internal PresenceTelemetrySnapshot? GetPresenceTelemetrySnapshot()
@@ -117,18 +125,56 @@ public sealed partial class MainWindow
             }
         }
 
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
+        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Sightings telemetry (Sonar relay export)");
+
+        var enableSightings = this.configuration.EnableSightingsTelemetry;
+        if (ImGui.Checkbox("Export Sonar relay sightings to a collector", ref enableSightings))
+        {
+            var previousValue = this.configuration.EnableSightingsTelemetry;
+            this.configuration.EnableSightingsTelemetry = enableSightings;
+            this.configuration.Save();
+            this.RecordSettingChange("Sightings telemetry", previousValue, enableSightings, "Sightings telemetry");
+        }
+
+        ImGui.TextColored(
+            new Vector4(0.68f, 0.68f, 0.74f, 1f),
+            "Opt-in only. When enabled, iFate will forward Sonar relay sighting messages to the configured collector endpoint.");
+
+        ImGui.InputText("Sightings collector URL", ref this.sightingsTelemetryEndpointDraft, 220);
+        if (ImGui.IsItemDeactivatedAfterEdit())
+        {
+            var normalized = PresenceTelemetryService.NormalizeCollectorEndpoint(this.sightingsTelemetryEndpointDraft);
+            if (!string.Equals(this.configuration.SightingsTelemetryEndpoint, normalized, StringComparison.Ordinal))
+            {
+                var previousValue = this.configuration.SightingsTelemetryEndpoint;
+                this.configuration.SightingsTelemetryEndpoint = normalized;
+                this.sightingsTelemetryEndpointDraft = normalized;
+                this.configuration.Save();
+                this.RecordSettingChange("Sightings collector URL", previousValue, normalized, "Sightings telemetry");
+            }
+        }
+
+        ImGui.InputText("Sightings collector shared secret", ref this.sightingsTelemetrySharedSecretDraft, 160, ImGuiInputTextFlags.Password);
+        if (ImGui.IsItemDeactivatedAfterEdit())
+        {
+            var trimmed = this.sightingsTelemetrySharedSecretDraft.Trim();
+            var previousValue = string.IsNullOrWhiteSpace(this.configuration.GetDecryptedSightingsTelemetrySharedSecret()) ? "<empty>" : "<set>";
+            this.configuration.SetSightingsTelemetrySharedSecretPlaintext(trimmed);
+            this.sightingsTelemetrySharedSecretDraft = this.configuration.GetDecryptedSightingsTelemetrySharedSecret();
+            this.RecordSettingChange("Sightings collector shared secret", previousValue, string.IsNullOrWhiteSpace(trimmed) ? "<empty>" : "<set>", "Sightings telemetry");
+        }
+
         ImGui.InputText("Collector shared secret", ref this.presenceTelemetrySharedSecretDraft, 160, ImGuiInputTextFlags.Password);
         if (ImGui.IsItemDeactivatedAfterEdit())
         {
             var trimmed = this.presenceTelemetrySharedSecretDraft.Trim();
-            if (!string.Equals(this.configuration.PresenceTelemetrySharedSecret, trimmed, StringComparison.Ordinal))
-            {
-                var previousValue = string.IsNullOrWhiteSpace(this.configuration.PresenceTelemetrySharedSecret) ? "<empty>" : "<set>";
-                this.configuration.PresenceTelemetrySharedSecret = trimmed;
-                this.presenceTelemetrySharedSecretDraft = trimmed;
-                this.configuration.Save();
-                this.RecordSettingChange("Collector shared secret", previousValue, string.IsNullOrWhiteSpace(trimmed) ? "<empty>" : "<set>", "Presence telemetry");
-            }
+            var previousValue = string.IsNullOrWhiteSpace(this.configuration.GetDecryptedPresenceTelemetrySharedSecret()) ? "<empty>" : "<set>";
+            this.configuration.SetPresenceTelemetrySharedSecretPlaintext(trimmed);
+            this.presenceTelemetrySharedSecretDraft = this.configuration.GetDecryptedPresenceTelemetrySharedSecret();
+            this.RecordSettingChange("Collector shared secret", previousValue, string.IsNullOrWhiteSpace(trimmed) ? "<empty>" : "<set>", "Presence telemetry");
         }
 
         var heartbeatSeconds = Math.Clamp(this.configuration.PresenceTelemetryHeartbeatSeconds, 10, 300);
@@ -176,6 +222,38 @@ public sealed partial class MainWindow
                 statusColor = new Vector4(0.92f, 0.42f, 0.42f, 1f);
             }
 
+            if (this.sightingsTelemetryService is { } svc)
+            {
+                try
+                {
+                    var queued = svc.GetQueueLength();
+                    var threshold = svc.GetFlushThreshold();
+                    var queueColor = queued == 0
+                        ? new Vector4(0.44f, 0.86f, 0.58f, 1f)
+                        : queued < threshold
+                            ? new Vector4(0.92f, 0.76f, 0.38f, 1f)
+                            : new Vector4(0.92f, 0.42f, 0.42f, 1f);
+
+                    ImGui.TextColored(queueColor, $"Sightings queue: {queued} item{(queued == 1 ? string.Empty : "s")} ");
+                    ImGui.SameLine();
+                    if (ImGui.SmallButton("Flush now"))
+                    {
+                        try
+                        {
+                            _ = svc.TriggerFlushAsync();
+                        }
+                        catch (Exception ex)
+                        {
+                            this.pluginLog.Warning(ex, "Manual sightings flush failed: {Message}", ex.Message);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    this.pluginLog.Warning(ex, "Failed to read sightings queue status: {Message}", ex.Message);
+                }
+            }
+
             ImGui.TextColored(statusColor, status.Status);
 
             var snapshot = status.LastSnapshot;
@@ -201,6 +279,60 @@ public sealed partial class MainWindow
             if (!string.IsNullOrWhiteSpace(status.LastError))
             {
                 ImGui.TextColored(new Vector4(0.92f, 0.42f, 0.42f, 1f), status.LastError);
+            }
+        }
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
+        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "On-disk telemetry");
+
+        var encryptOnDisk = this.configuration.EncryptOnDiskTelemetry;
+        if (ImGui.Checkbox("Enable on-disk telemetry encryption (master)", ref encryptOnDisk))
+        {
+            var previousValue = this.configuration.EncryptOnDiskTelemetry;
+            this.configuration.EncryptOnDiskTelemetry = encryptOnDisk;
+            this.configuration.Save();
+            this.RecordSettingChange("Encrypt on-disk telemetry", previousValue, encryptOnDisk, "Telemetry");
+        }
+
+        var encryptActivity = this.configuration.EncryptActivityJournal;
+        if (ImGui.Checkbox("Encrypt activity journal on disk", ref encryptActivity))
+        {
+            var previousValue = this.configuration.EncryptActivityJournal;
+            this.configuration.EncryptActivityJournal = encryptActivity;
+            this.configuration.Save();
+            this.RecordSettingChange("Encrypt activity journal", previousValue, encryptActivity, "Telemetry");
+            if (encryptActivity && this.activityJournal is { } aj)
+            {
+                try { aj.MigrateToEncrypted(); } catch { }
+            }
+        }
+
+        var encryptCombat = this.configuration.EncryptCombatTelemetry;
+        if (ImGui.Checkbox("Encrypt combat telemetry on disk", ref encryptCombat))
+        {
+            var previousValue = this.configuration.EncryptCombatTelemetry;
+            this.configuration.EncryptCombatTelemetry = encryptCombat;
+            this.configuration.Save();
+            this.RecordSettingChange("Encrypt combat telemetry", previousValue, encryptCombat, "Telemetry");
+            if (encryptCombat)
+            {
+                try { this.combatTelemetryStore.MigrateToEncrypted(this.configuration); } catch { }
+            }
+        }
+
+        var retentionHours = this.configuration.ActivityJournalRetentionHours;
+        if (ImGui.InputInt("Activity journal retention (hours)", ref retentionHours))
+        {
+            retentionHours = Math.Clamp(retentionHours, 1, 168);
+            var previousValue = this.configuration.ActivityJournalRetentionHours;
+            this.configuration.ActivityJournalRetentionHours = retentionHours;
+            this.configuration.Save();
+            this.RecordSettingChange("Activity journal retention hours", previousValue, retentionHours, "Telemetry");
+            if (this.activityJournal is { })
+            {
+                try { this.activityJournal.SetRetentionHours(retentionHours); } catch { }
             }
         }
     }

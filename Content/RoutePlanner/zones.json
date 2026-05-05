@@ -1,0 +1,44 @@
+{
+  "zones": [
+    {
+      "id": "urqopacha",
+      "name": "Urqopacha",
+      "expansion": "Shadowbringers",
+      "levelRange": "80-90",
+      "notes": "High density and frequent chains",
+      "fates": [
+        { "id": "urq-boss-1", "name": "Urqopacha Colossus", "kind": "Boss" },
+        { "id": "urq-chain-1", "name": "Shade Migration", "kind": "Chain" },
+        { "id": "urq-normal-1", "name": "Field Skirmish", "kind": "Normal" }
+      ]
+    },
+    {
+      "id": "kozama_uka",
+      "name": "Kozama'uka",
+      "expansion": "Heavensward",
+      "levelRange": "70-80",
+      "notes": "Good early rotation zone",
+      "fates": [
+        { "id": "koz-boss-1", "name": "Kozama'uka Colossus", "kind": "Boss" },
+        { "id": "koz-chain-1", "name": "Corridor Sweep", "kind": "Chain" },
+        { "id": "koz-normal-1", "name": "Coastal Skirmish", "kind": "Normal" }
+      ]
+    },
+    {
+      "id": "yak_tel",
+      "name": "Yak T'el",
+      "expansion": "Stormblood",
+      "levelRange": "75-85",
+      "notes": "Sparse bosses but strong chains",
+      "fates": [
+        { "id": "yak-boss-1", "name": "Yak T'el Overlord", "kind": "Boss" },
+        { "id": "yak-chain-1", "name": "Winds of Yak T'el", "kind": "Chain" },
+        { "id": "yak-normal-1", "name": "Plains Patrol", "kind": "Normal" }
+      ]
+    }
+  ],
+  "loop": ["Urqopacha", "Kozama'uka", "Yak T'el"],
+  "defaults": {
+    "currentZone": "Urqopacha"
+  }
+}

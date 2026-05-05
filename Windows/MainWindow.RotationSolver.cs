@@ -3,6 +3,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Fates;
 using iFate;
+using iFate.Services.Combat;
 
 namespace iFate.Windows;
 
@@ -60,11 +61,12 @@ public sealed partial class MainWindow
         => this.ShouldUseRotationSolverCombatEngine(interaction, liveFate: null, allowOverride);
 
     private bool ShouldUseRotationSolverCombatEngine(FateInteractionState interaction, IFate? liveFate, bool allowOverride = false)
-        => (allowOverride
-            || this.configuration.CombatEngine == CombatEngineKind.RotationSolverReborn
-            || this.configuration.CombatEngine == CombatEngineKind.AdaptiveHybrid)
-            && (interaction.Behavior is FateBehaviorType.GenericCombat or FateBehaviorType.BossCombat or FateBehaviorType.DefenseObjective
-                || this.HasRotationSolverCombatEvidence(interaction, liveFate));
+        => (this.combatBackendPolicy.ShouldUseBackend(
+                this.configuration.CombatEngine,
+                CombatBackendKind.RotationSolverReborn,
+                interaction.Behavior,
+                allowOverride)
+            || this.HasRotationSolverCombatEvidence(interaction, liveFate));
 
     private bool HasRotationSolverCombatEvidence(FateInteractionState interaction, IFate? liveFate)
     {
@@ -85,75 +87,57 @@ public sealed partial class MainWindow
 
     private bool TryActivateRotationSolverCombat(FateInteractionState interaction, IFate? liveFate, bool preferNpcInteraction, bool allowOverride = false)
     {
-        if (liveFate is null)
+        if (!this.TryBeginBackendActivation(
+            interaction,
+            engineName: "Rotation Solver Reborn",
+            hasLiveFate: liveFate is not null,
+            selectedForEncounter: this.ShouldUseRotationSolverCombatEngine(interaction, liveFate, allowOverride),
+            backendAlreadyActive: interaction.RotationSolverCombatActive,
+            anotherBackendActive: interaction.BossModCombatActive || interaction.WrathComboCombatActive || interaction.NativeCombatActive,
+            lastAttemptUtc: interaction.LastRotationSolverHandoffAttemptUtc,
+            retrySeconds: RotationSolverCombatRetrySeconds,
+            preferNpcInteraction: preferNpcInteraction,
+            recordAttemptUtc: now => interaction.LastRotationSolverHandoffAttemptUtc = now,
+            logStatus: this.LogRotationSolverStatus,
+            backendNotSelectedMessage: $"Rotation Solver Reborn is waiting for {interaction.FateName}; the encounter is not yet classified as combat and no live combat target has been observed.",
+            waitingForLevelSyncMessage: $"Rotation Solver Reborn is waiting for level sync at {interaction.FateName}.",
+            waitingForNpcInteractionMessage: $"Rotation Solver Reborn is waiting for NPC or object interaction at {interaction.FateName}."))
         {
             return false;
         }
+        return this.TryStartBackendActivation(
+            isBackendAvailable: this.rotationSolverIpc.IsAvailable,
+            logStatus: (message, warn) => this.LogRotationSolverStatus(interaction, message, warn),
+            unavailableMessage: "Rotation Solver Reborn is not available; combat handoff is waiting.",
+            activateBackend: () => this.TryStartRotationSolverCombatSession(interaction, liveFate),
+            activationFailureMessage: $"Rotation Solver Reborn did not accept Auto mode for {interaction.FateName}; combat handoff is waiting.");
+    }
 
-        if (!this.ShouldUseRotationSolverCombatEngine(interaction, liveFate, allowOverride))
+    private bool TryStartRotationSolverCombatSession(FateInteractionState interaction, IFate? liveFate)
+    {
+        if (!this.rotationSolverCombatStart.TryStart())
         {
-            this.LogRotationSolverStatus(interaction, $"Rotation Solver Reborn is waiting for {interaction.FateName}; the encounter is not yet classified as combat and no live combat target has been observed.", warning: false);
+            this.AppendCombatBackendTelemetry(interaction, "RotationSolver", "Start", success: false, detail: "Auto mode rejected");
             return false;
         }
 
-        if (interaction.RotationSolverCombatActive
-            || interaction.BossModCombatActive
-            || interaction.WrathComboCombatActive
-            || interaction.NativeCombatActive)
-        {
-            return false;
-        }
+        this.ApplyBackendStartState(
+            interaction,
+            movementContext: "MainWindow.RotationSolver (Activate)",
+            hasLiveFate: liveFate is not null,
+            applyState: startTimes =>
+            {
+                interaction.RotationSolverCombatActive = true;
+                interaction.RotationSolverActivatedUtc = startTimes.ActivatedUtc;
+                interaction.LastRotationSolverLiveFateUtc = startTimes.LastLiveFateUtc;
+                interaction.LastRotationSolverStatusUtc = DateTime.MinValue;
+            });
 
-        if (this.IsAnyFateDialogOpen())
-        {
-            this.LogRotationSolverStatus(interaction, $"Rotation Solver Reborn is waiting for {interaction.FateName}; a FATE dialog is still open.", warning: false);
-            return false;
-        }
-
-        if ((DateTime.UtcNow - interaction.LastRotationSolverHandoffAttemptUtc).TotalSeconds < RotationSolverCombatRetrySeconds)
-        {
-            return false;
-        }
-
-        if (this.configuration.AutoLevelSyncAtFates
-            && !interaction.LevelSyncCompleted
-            && interaction.LevelSyncAttempts < FateLevelSyncMaxAttempts)
-        {
-            this.LogRotationSolverStatus(interaction, $"Rotation Solver Reborn is waiting for level sync at {interaction.FateName}.", warning: false);
-            return false;
-        }
-
-        if (preferNpcInteraction
-            && this.configuration.AutoInteractFateTargets
-            && interaction.WorldInteractionAttempts == 0
-            && interaction.UiActionCount == 0)
-        {
-            this.LogRotationSolverStatus(interaction, $"Rotation Solver Reborn is waiting for NPC or object interaction at {interaction.FateName}.", warning: false);
-            return false;
-        }
-
-        interaction.LastRotationSolverHandoffAttemptUtc = DateTime.UtcNow;
-        if (!this.rotationSolverIpc.IsAvailable())
-        {
-            this.LogRotationSolverStatus(interaction, "Rotation Solver Reborn is not available; combat handoff is waiting.", warning: true);
-            return false;
-        }
-
-        if (!this.rotationSolverIpc.TrySetAutoMode())
-        {
-            this.LogRotationSolverStatus(interaction, $"Rotation Solver Reborn did not accept Auto mode for {interaction.FateName}; combat handoff is waiting.", warning: true);
-            return false;
-        }
-
-        interaction.RotationSolverCombatActive = true;
-        interaction.RotationSolverActivatedUtc = DateTime.UtcNow;
-        interaction.LastRotationSolverLiveFateUtc = liveFate is null ? DateTime.MinValue : DateTime.UtcNow;
-        interaction.LastRotationSolverStatusUtc = DateTime.MinValue;
-
-        this.SetRouteActionStatus(
+        this.PublishBackendActivationStatus(
             $"Rotation Solver Reborn is handling combat for {interaction.FateName} in Auto mode.",
-            new Vector4(0.44f, 0.86f, 0.58f, 1f));
-        this.pluginLog?.Information("Rotation Solver Reborn handoff armed for {FateName}.", interaction.FateName);
+            "Rotation Solver Reborn handoff armed for {FateName}.",
+            interaction.FateName);
+        this.AppendCombatBackendTelemetry(interaction, "RotationSolver", "Start", success: true);
         return true;
     }
 
@@ -164,10 +148,10 @@ public sealed partial class MainWindow
             return;
         }
 
-        var bossModFallbackActive = interaction.SuppressBossModForCurrentEncounter
-            && this.configuration.CombatEngine == CombatEngineKind.BossModReborn;
-        if (!bossModFallbackActive
-            && this.configuration.CombatEngine is not CombatEngineKind.RotationSolverReborn and not CombatEngineKind.AdaptiveHybrid)
+        if (!this.combatBackendPolicy.ShouldMaintainBackend(
+            this.configuration.CombatEngine,
+            CombatBackendKind.RotationSolverReborn,
+            interaction.SuppressBossModForCurrentEncounter))
         {
             this.StopRotationSolverCombatSession(interaction, "Rotation Solver Reborn combat handoff released.", clearInteraction: false);
             return;
@@ -226,6 +210,7 @@ public sealed partial class MainWindow
 
             return;
         }
+        var activatedUtc = interaction.RotationSolverActivatedUtc;
 
         if (this.ShouldDisableRotationSolverOnRelease(clearInteraction))
         {
@@ -237,6 +222,7 @@ public sealed partial class MainWindow
         interaction.LastRotationSolverStatusUtc = DateTime.MinValue;
         interaction.LastRotationSolverLiveFateUtc = DateTime.MinValue;
         this.ResetSharedCombatMobility(interaction, stopMovement: true);
+        this.AppendCombatBackendStopTelemetry(interaction, "RotationSolver", activatedUtc, clearInteraction, statusMessage);
 
         if (!string.IsNullOrWhiteSpace(statusMessage))
         {
@@ -275,19 +261,11 @@ public sealed partial class MainWindow
 
     private void LogRotationSolverStatus(FateInteractionState interaction, string message, bool warning)
     {
-        if ((DateTime.UtcNow - interaction.LastRotationSolverStatusUtc).TotalSeconds < 5d)
+        if (!this.TryLogCombatStatus(interaction.LastRotationSolverStatusUtc, 5d, message, warning))
         {
             return;
         }
 
         interaction.LastRotationSolverStatusUtc = DateTime.UtcNow;
-        if (warning)
-        {
-            this.pluginLog?.Warning(message);
-        }
-        else
-        {
-            this.pluginLog?.Information(message);
-        }
     }
 }

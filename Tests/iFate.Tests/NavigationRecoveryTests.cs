@@ -52,7 +52,7 @@ public class NavigationRecoveryTests
     {
         var called = false;
         RouteQueueAttemptResult LocalQueue(Vector3 dest, string _) { called = true; return RouteQueueAttemptResult.Queued; }
-        var res = NavigationRecovery.TryWatchdogRequeue(LocalQueue, new Vector3(1,2,3));
+        var res = NavigationRecovery.TryWatchdogRequeue(LocalQueue, new Vector3(1, 2, 3));
         Assert.True(called);
         Assert.Equal(RouteQueueAttemptResult.Queued, res);
     }

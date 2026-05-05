@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Security.Cryptography;
+using System.Text;
 using Dalamud.Plugin.Services;
 
 namespace iFate.Services;
@@ -43,7 +45,7 @@ public readonly record struct ActivityJournalSummary(
 public sealed class ActivityJournal : IDisposable
 {
     private const int MaxEntries = 1500;
-    private static readonly TimeSpan RetentionWindow = TimeSpan.FromHours(12);
+    private TimeSpan retentionWindow;
     private static readonly TimeSpan FilePruneInterval = TimeSpan.FromMinutes(15);
 
     private static readonly JsonSerializerOptions SerializerOptions = new()
@@ -57,20 +59,163 @@ public sealed class ActivityJournal : IDisposable
     private readonly List<ActivityJournalEntry> pendingFileEntries = [];
     private readonly IPluginLog pluginLog;
     private readonly string logFilePath;
+    private readonly Configuration? configuration;
     private long nextSequence;
     private int nextId;
     private DateTime lastFilePruneUtc = DateTime.MinValue;
     private bool disposed;
 
-    public ActivityJournal(string configDirectory, IPluginLog pluginLog)
+    public ActivityJournal(string configDirectory, IPluginLog pluginLog, Configuration? configuration = null)
     {
         this.pluginLog = pluginLog;
+        this.configuration = configuration;
         Directory.CreateDirectory(configDirectory);
         this.logFilePath = Path.Combine(configDirectory, "activity-journal.jsonl");
+        this.retentionWindow = TimeSpan.FromHours(this.configuration?.ActivityJournalRetentionHours ?? 12);
 
         lock (this.gate)
         {
             this.RunRetentionSweepUnsafe(DateTime.UtcNow, forceFilePrune: true);
+        }
+    }
+
+    public void SetRetentionHours(int hours)
+    {
+        lock (this.gate)
+        {
+            this.retentionWindow = TimeSpan.FromHours(Math.Max(1, hours));
+            try
+            {
+                this.RunRetentionSweepUnsafe(DateTime.UtcNow, forceFilePrune: true);
+            }
+            catch { }
+        }
+    }
+
+    public void MigrateToEncrypted()
+    {
+        if (this.configuration is null) return;
+        if (!(this.configuration.EncryptOnDiskTelemetry || this.configuration.EncryptActivityJournal)) return;
+
+        lock (this.gate)
+        {
+            try
+            {
+                if (!File.Exists(this.logFilePath)) return;
+                var lines = File.ReadAllLines(this.logFilePath);
+                var outLines = new List<string>(lines.Length);
+                var anyChange = false;
+
+                foreach (var line in lines)
+                {
+                    if (string.IsNullOrWhiteSpace(line)) continue;
+                    // already encrypted?
+                    if (TryDecryptLine(line, out var _))
+                    {
+                        outLines.Add(line);
+                        continue;
+                    }
+
+                    // try parse plaintext JSON and encrypt
+                    try
+                    {
+                        var entry = JsonSerializer.Deserialize<ActivityJournalEntry>(line, SerializerOptions);
+                        if (entry is null)
+                        {
+                            outLines.Add(line);
+                            continue;
+                        }
+
+                        var serialized = JsonSerializer.Serialize(entry, SerializerOptions);
+                        var enc = EncryptLine(serialized);
+                        if (!string.IsNullOrWhiteSpace(enc))
+                        {
+                            outLines.Add(enc);
+                            anyChange = true;
+                        }
+                        else
+                        {
+                            outLines.Add(serialized);
+                        }
+                    }
+                    catch
+                    {
+                        outLines.Add(line);
+                    }
+                }
+
+                if (!anyChange) return;
+
+                var tmp = this.logFilePath + ".tmp";
+                File.WriteAllLines(tmp, outLines);
+                try { File.Replace(tmp, this.logFilePath, null); } catch { try { File.Copy(tmp, this.logFilePath, overwrite: true); File.Delete(tmp); } catch { } }
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    public void MigrateToEncrypted(bool encryptActivityJournal, bool encryptOnDiskTelemetry)
+    {
+        if (!(encryptActivityJournal || encryptOnDiskTelemetry)) return;
+
+        lock (this.gate)
+        {
+            try
+            {
+                if (!File.Exists(this.logFilePath)) return;
+                var lines = File.ReadAllLines(this.logFilePath);
+                var outLines = new List<string>(lines.Length);
+                var anyChange = false;
+
+                foreach (var line in lines)
+                {
+                    if (string.IsNullOrWhiteSpace(line)) continue;
+                    if (TryDecryptLine(line, out var _))
+                    {
+                        outLines.Add(line);
+                        continue;
+                    }
+
+                    try
+                    {
+                        var entry = JsonSerializer.Deserialize<ActivityJournalEntry>(line, SerializerOptions);
+                        if (entry is null)
+                        {
+                            outLines.Add(line);
+                            continue;
+                        }
+
+                        var serialized = JsonSerializer.Serialize(entry, SerializerOptions);
+                        if (encryptActivityJournal || encryptOnDiskTelemetry)
+                        {
+                            var enc = EncryptLine(serialized);
+                            if (!string.IsNullOrWhiteSpace(enc))
+                            {
+                                outLines.Add(enc);
+                                anyChange = true;
+                                continue;
+                            }
+                        }
+
+                        outLines.Add(serialized);
+                    }
+                    catch
+                    {
+                        outLines.Add(line);
+                    }
+                }
+
+                if (!anyChange) return;
+
+                var tmp = this.logFilePath + ".tmp";
+                File.WriteAllLines(tmp, outLines);
+                try { File.Replace(tmp, this.logFilePath, null); } catch { try { File.Copy(tmp, this.logFilePath, overwrite: true); File.Delete(tmp); } catch { } }
+            }
+            catch
+            {
+            }
         }
     }
 
@@ -114,7 +259,7 @@ public sealed class ActivityJournal : IDisposable
     {
         lock (this.gate)
         {
-            this.TrimExpiredEntriesUnsafe(DateTime.UtcNow - RetentionWindow);
+            this.TrimExpiredEntriesUnsafe(DateTime.UtcNow - this.retentionWindow);
             return this.entries
                 .OrderByDescending(entry => entry.Sequence)
                 .ToArray();
@@ -125,7 +270,7 @@ public sealed class ActivityJournal : IDisposable
     {
         lock (this.gate)
         {
-            this.TrimExpiredEntriesUnsafe(DateTime.UtcNow - RetentionWindow);
+            this.TrimExpiredEntriesUnsafe(DateTime.UtcNow - this.retentionWindow);
             var manualCount = 0;
             var automatedCount = 0;
             var systemCount = 0;
@@ -175,7 +320,7 @@ public sealed class ActivityJournal : IDisposable
 
     private void RunRetentionSweepUnsafe(DateTime now, bool forceFilePrune)
     {
-        var cutoffUtc = now - RetentionWindow;
+        var cutoffUtc = now - this.retentionWindow;
         this.TrimExpiredEntriesUnsafe(cutoffUtc);
 
         if (!forceFilePrune && (now - this.lastFilePruneUtc) < FilePruneInterval)
@@ -240,14 +385,30 @@ public sealed class ActivityJournal : IDisposable
 
             try
             {
-                var entry = JsonSerializer.Deserialize<ActivityJournalEntry>(line, SerializerOptions);
+                var jsonLine = line;
+                if (TryDecryptLine(line, out var decrypted))
+                {
+                    jsonLine = decrypted ?? line;
+                }
+
+                var entry = JsonSerializer.Deserialize<ActivityJournalEntry>(jsonLine, SerializerOptions);
                 if (entry is null || entry.TimestampUtc < cutoffUtc)
                 {
                     removedAny = true;
                     continue;
                 }
 
-                retainedLines.Add(JsonSerializer.Serialize(entry, SerializerOptions));
+                // When writing back, follow current config encryption settings
+                if (this.configuration is not null && (this.configuration.EncryptOnDiskTelemetry || this.configuration.EncryptActivityJournal))
+                {
+                    var enc = EncryptLine(JsonSerializer.Serialize(entry, SerializerOptions));
+                    if (!string.IsNullOrWhiteSpace(enc)) retainedLines.Add(enc);
+                    else retainedLines.Add(JsonSerializer.Serialize(entry, SerializerOptions));
+                }
+                else
+                {
+                    retainedLines.Add(JsonSerializer.Serialize(entry, SerializerOptions));
+                }
             }
             catch (JsonException)
             {
@@ -260,11 +421,25 @@ public sealed class ActivityJournal : IDisposable
             return;
         }
 
-        using var writeStream = new FileStream(this.logFilePath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
-        using var writer = new StreamWriter(writeStream);
-        foreach (var retainedLine in retainedLines)
+        // Write to temp and replace to reduce chance of data loss
+        try
         {
-            writer.WriteLine(retainedLine);
+            var tmp = this.logFilePath + ".tmp";
+            using (var writeStream = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var writer = new StreamWriter(writeStream))
+            {
+                foreach (var retainedLine in retainedLines)
+                {
+                    writer.WriteLine(retainedLine);
+                }
+            }
+
+            try { File.Replace(tmp, this.logFilePath, null); } catch { try { File.Copy(tmp, this.logFilePath, overwrite: true); File.Delete(tmp); } catch { } }
+        }
+        catch (IOException ex) when (IsSharingViolation(ex))
+        {
+            // best effort; if we can't replace the file due to sharing, leave as-is
+            return;
         }
     }
 
@@ -274,7 +449,22 @@ public sealed class ActivityJournal : IDisposable
         {
             using var stream = new FileStream(this.logFilePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
             using var writer = new StreamWriter(stream);
-            writer.WriteLine(JsonSerializer.Serialize(entry, SerializerOptions));
+            var json = JsonSerializer.Serialize(entry, SerializerOptions);
+            if (this.configuration is not null && (this.configuration.EncryptOnDiskTelemetry || this.configuration.EncryptActivityJournal))
+            {
+                try
+                {
+                    var enc = EncryptLine(json);
+                    if (!string.IsNullOrWhiteSpace(enc))
+                    {
+                        writer.WriteLine(enc);
+                        return;
+                    }
+                }
+                catch { }
+            }
+
+            writer.WriteLine(json);
         }
         catch (IOException ex) when (IsSharingViolation(ex))
         {
@@ -292,14 +482,28 @@ public sealed class ActivityJournal : IDisposable
         {
             return;
         }
-
         try
         {
             using var stream = new FileStream(this.logFilePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
             using var writer = new StreamWriter(stream);
             foreach (var entry in this.pendingFileEntries)
             {
-                writer.WriteLine(JsonSerializer.Serialize(entry, SerializerOptions));
+                var json = JsonSerializer.Serialize(entry, SerializerOptions);
+                if (this.configuration is not null && (this.configuration.EncryptOnDiskTelemetry || this.configuration.EncryptActivityJournal))
+                {
+                    try
+                    {
+                        var enc = EncryptLine(json);
+                        if (!string.IsNullOrWhiteSpace(enc))
+                        {
+                            writer.WriteLine(enc);
+                            continue;
+                        }
+                    }
+                    catch { }
+                }
+
+                writer.WriteLine(json);
             }
 
             this.pendingFileEntries.Clear();
@@ -317,4 +521,39 @@ public sealed class ActivityJournal : IDisposable
         => ex.HResult == unchecked((int)0x80070020)
             || ex.HResult == unchecked((int)0x80070021)
             || ex.Message.Contains("being used by another process", StringComparison.OrdinalIgnoreCase);
+
+    private static string? EncryptLine(string json)
+    {
+        try
+        {
+            var bytes = Encoding.UTF8.GetBytes(json);
+            var protectedBytes = ProtectedData.Protect(bytes, null, DataProtectionScope.CurrentUser);
+            return Convert.ToBase64String(protectedBytes);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static bool TryDecryptLine(string line, out string? json)
+    {
+        json = null;
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            return false;
+        }
+
+        try
+        {
+            var bytes = Convert.FromBase64String(line);
+            var unprotected = ProtectedData.Unprotect(bytes, null, DataProtectionScope.CurrentUser);
+            json = Encoding.UTF8.GetString(unprotected);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 }

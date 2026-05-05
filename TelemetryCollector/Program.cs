@@ -56,6 +56,26 @@ app.MapPost("/api/presence/offline", (
     return Results.Ok(new { ok = true });
 });
 
+app.MapPost("/api/sightings", (
+    SightingRequest request,
+    HttpContext httpContext,
+    PresenceStore store,
+    IOptions<PresenceCollectorOptions> options) =>
+{
+    if (!IsAuthorizedForWrites(httpContext.Request, options.Value))
+    {
+        return Results.Unauthorized();
+    }
+
+    if (string.IsNullOrWhiteSpace(request.FateName) || request.TerritoryTypeRowId == 0)
+    {
+        return Results.BadRequest(new { error = "fateName and territoryTypeRowId are required." });
+    }
+
+    store.UpsertSighting(request);
+    return Results.Ok(new { ok = true });
+});
+
 app.MapGet("/api/presence/dashboard", (PresenceStore store) => Results.Ok(store.GetDashboardResponse()));
 app.MapGet("/api/presence/clients", (PresenceStore store) => Results.Ok(store.GetDashboardResponse().Clients));
 app.MapGet("/api/presence/summary", (PresenceStore store) =>

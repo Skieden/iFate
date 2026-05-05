@@ -1,6 +1,7 @@
 using System.Numerics;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using iFate.Services;
 
 namespace iFate.Windows;
 
@@ -41,7 +42,7 @@ public sealed partial class MainWindow
             shouldEmergencyRetreat ? MathF.Max(desiredRange, CombatSurvivalEmergencyRange) : desiredRange);
     }
 
-    private unsafe void TryUseCombatSurvivalActions(
+    private void TryUseCombatSurvivalActions(
         FateInteractionState interaction,
         Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter localPlayer,
         float hpRatio,
@@ -145,12 +146,10 @@ public sealed partial class MainWindow
         return false;
     }
 
-    private unsafe bool TryUseCombatSupportAction(uint actionId, ulong targetId)
+    private bool TryUseCombatSupportAction(uint actionId, ulong targetId)
     {
-        var actionManager = ActionManager.Instance();
-        return actionManager is not null
-            && actionManager->GetActionStatus(ActionType.Action, actionId, targetId, true, true, null) == 0
-            && actionManager->UseAction(ActionType.Action, actionId, targetId, 0, 0, 0, null);
+        return ClientInterop.IsActionReady(ActionType.Action, actionId, targetId)
+            && ClientInterop.UseAction(ActionType.Action, actionId, targetId);
     }
 
     private bool TryUseCombatSupportAction(string cacheKey, IReadOnlyList<string> aliases, ulong targetId, out string actionName)

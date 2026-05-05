@@ -730,6 +730,7 @@ public sealed partial class MainWindow
                 LastSeenUtc = now,
             };
             this.configuration.SightingsInbox.Add(newRecord);
+            record = newRecord;
             if (this.IsFreshPreparationSighting(newRecord))
             {
                 this.MaybeShowPreparationAlert(newRecord);
@@ -782,6 +783,39 @@ public sealed partial class MainWindow
         }
 
         this.TrimAndPersistSightingsInbox(now, ref changed);
+
+        // Publish relay sighting to collector (queued, batched, background flush)
+        if (changed && this.configuration.EnableSightingsTelemetry && this.sightingsTelemetryService is { } svc)
+        {
+            var payload = new SightingsTelemetryService.SightingPayload
+            {
+                ClientId = this.configuration.PresenceTelemetryInstallationId,
+                TimestampUtc = now,
+                Source = record.Source,
+                Sender = string.Empty,
+                FateName = fateName,
+                FateKey = record.Key,
+                TerritoryTypeRowId = territoryTypeRowId,
+                ZoneName = zoneName,
+                MapId = mapId,
+                MapX = mapX,
+                MapY = mapY,
+                DetailLabel = detailLabel,
+                StateLabel = stateLabel,
+                ProgressPercent = progressPercent,
+                TimeRemainingSeconds = timeRemainingSeconds,
+            };
+
+            try
+            {
+                svc.EnqueueSighting(payload);
+            }
+            catch (Exception ex)
+            {
+                this.pluginLog.Warning(ex, "Failed to enqueue sighting payload: {Message}", ex.Message);
+            }
+        }
+
     }
 
     private void TrimAndPersistSightingsInbox(DateTime now, ref bool changed)

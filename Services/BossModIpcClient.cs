@@ -12,10 +12,21 @@ internal sealed class BossModIpcClient
     }
 
     public bool IsAvailable()
-        => this.HasActionSubscriber<string>("BossMod.Presets.SetActive")
-            || this.HasActionSubscriber<string>("BossMod.AI.SetPreset")
-            || this.HasFunctionSubscriber<string>("BossMod.Presets.GetActive")
-            || this.HasFunctionSubscriber<bool>("BossMod.HasActiveModule");
+        => this.SupportsPresetControl()
+            || this.SupportsAiPresetControl()
+            || this.SupportsActiveModuleQueries();
+
+    public bool SupportsPresetControl()
+        => IpcSubscriberHelper.GetSubscriber<string, object>(this.pluginInterface, "BossMod.Presets.SetActive") is { HasFunction: true }
+            || IpcSubscriberHelper.GetSubscriber<string>(this.pluginInterface, "BossMod.Presets.GetActive") is { HasFunction: true };
+
+    public bool SupportsAiPresetControl()
+        => IpcSubscriberHelper.GetSubscriber<string, object>(this.pluginInterface, "BossMod.AI.SetPreset") is { HasFunction: true }
+            || IpcSubscriberHelper.GetSubscriber<string>(this.pluginInterface, "BossMod.AI.GetPreset") is { HasFunction: true };
+
+    public bool SupportsActiveModuleQueries()
+        => IpcSubscriberHelper.GetSubscriber<bool>(this.pluginInterface, "BossMod.HasActiveModule") is { HasFunction: true }
+            || IpcSubscriberHelper.GetSubscriber<string>(this.pluginInterface, "BossMod.ActiveModuleName") is { HasFunction: true };
 
     public bool TryHasActiveModule(out bool hasActiveModule)
         => this.TryInvokeFunc("BossMod.HasActiveModule", out hasActiveModule);
@@ -43,88 +54,27 @@ internal sealed class BossModIpcClient
         => this.TryInvokeAction("BossMod.AI.ClearPreset")
             || this.TrySetAiPreset(string.Empty);
 
-    private bool HasFunctionSubscriber<TResult>(string channel)
-    {
-        try
-        {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<TResult>(channel);
-            return subscriber.HasFunction;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private bool HasActionSubscriber<TArg>(string channel)
-    {
-        try
-        {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<TArg, object>(channel);
-            return subscriber.HasFunction;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
     private bool TryInvokeFunc<TResult>(string channel, out TResult result)
     {
-        try
-        {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<TResult>(channel);
-            if (!subscriber.HasFunction)
-            {
-                result = default!;
-                return false;
-            }
-
-            result = subscriber.InvokeFunc();
-            return true;
-        }
-        catch
-        {
-            result = default!;
-            return false;
-        }
+        var subscriber = IpcSubscriberHelper.GetSubscriber<TResult>(this.pluginInterface, channel);
+        var ok = IpcSubscriberHelper.TryInvoke(subscriber, out result);
+        try { IpcTelemetry.Append(channel, Array.Empty<object>(), ok ? result : null, ok); } catch { }
+        return ok;
     }
 
     private bool TryInvokeAction(string channel)
     {
-        try
-        {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<object>(channel);
-            if (!subscriber.HasFunction)
-            {
-                return false;
-            }
-
-            subscriber.InvokeAction();
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
+        var subscriber = IpcSubscriberHelper.GetSubscriber<object>(this.pluginInterface, channel);
+        var ok = IpcSubscriberHelper.TryInvokeAction(subscriber);
+        try { IpcTelemetry.Append(channel, Array.Empty<object>(), null, ok); } catch { }
+        return ok;
     }
 
     private bool TryInvokeAction<TArg>(string channel, TArg argument)
     {
-        try
-        {
-            var subscriber = this.pluginInterface.GetIpcSubscriber<TArg, object>(channel);
-            if (!subscriber.HasFunction)
-            {
-                return false;
-            }
-
-            subscriber.InvokeAction(argument);
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
+        var subscriber = IpcSubscriberHelper.GetSubscriber<TArg, object>(this.pluginInterface, channel);
+        var ok = IpcSubscriberHelper.TryInvokeAction(subscriber, argument);
+        try { IpcTelemetry.Append(channel, new object[] { argument! }, null, ok); } catch { }
+        return ok;
     }
 }

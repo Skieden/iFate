@@ -6,6 +6,8 @@ using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
+using iFate.Services;
+using iFate.Services.Combat;
 
 namespace iFate.Windows;
 
@@ -82,10 +84,11 @@ public sealed partial class MainWindow
     }
 
     private bool ShouldUseNativeCombatEngine(FateInteractionState interaction, bool allowOverride = false)
-        => (allowOverride
-            || this.configuration.CombatEngine == CombatEngineKind.InternalTactical
-            || this.configuration.CombatEngine == CombatEngineKind.AdaptiveHybrid)
-            && interaction.Behavior is FateBehaviorType.GenericCombat or FateBehaviorType.BossCombat or FateBehaviorType.DefenseObjective;
+        => this.combatBackendPolicy.ShouldUseBackend(
+            this.configuration.CombatEngine,
+            CombatBackendKind.InternalTactical,
+            interaction.Behavior,
+            allowOverride);
 
     private NativeCombatProfile? GetCurrentNativeCombatProfile()
     {
@@ -97,60 +100,62 @@ public sealed partial class MainWindow
 
     private bool TryActivateNativeCombat(FateInteractionState interaction, IFate? liveFate, bool preferNpcInteraction, bool allowOverride = false)
     {
-        if (liveFate is null
-            || !this.ShouldUseNativeCombatEngine(interaction, allowOverride)
-            || interaction.NativeCombatActive
-            || interaction.BossModCombatActive
-            || interaction.WrathComboCombatActive
-            || interaction.RotationSolverCombatActive
-            || this.IsAnyFateDialogOpen())
+        if (!this.TryBeginBackendActivation(
+            interaction,
+            engineName: "iFate Internal",
+            hasLiveFate: liveFate is not null,
+            selectedForEncounter: this.ShouldUseNativeCombatEngine(interaction, allowOverride),
+            backendAlreadyActive: interaction.NativeCombatActive,
+            anotherBackendActive: interaction.BossModCombatActive || interaction.WrathComboCombatActive || interaction.RotationSolverCombatActive,
+            lastAttemptUtc: interaction.LastNativeCombatHandoffAttemptUtc,
+            retrySeconds: NativeCombatRetrySeconds,
+            preferNpcInteraction: preferNpcInteraction,
+            recordAttemptUtc: now => interaction.LastNativeCombatHandoffAttemptUtc = now,
+            logStatus: this.LogNativeCombatStatus,
+            backendNotSelectedMessage: $"iFate Internal is not selected for {interaction.FateName}; skipping internal combat activation."))
         {
             return false;
         }
+        return this.TryStartBackendActivation(
+            isBackendAvailable: () => this.GetCurrentNativeCombatProfile() is not null,
+            logStatus: (message, warn) => this.LogNativeCombatStatus(interaction, message, warn),
+            unavailableMessage: "iFate Internal has no supported action profile for the current job yet.",
+            activateBackend: () => this.TryStartNativeCombatSession(interaction, liveFate),
+            activationFailureMessage: $"iFate Internal failed to activate for {interaction.FateName}; combat handoff is waiting.");
+    }
 
-        if ((DateTime.UtcNow - interaction.LastNativeCombatHandoffAttemptUtc).TotalSeconds < NativeCombatRetrySeconds)
+    private bool TryStartNativeCombatSession(FateInteractionState interaction, IFate? liveFate)
+    {
+        var startResult = this.nativeCombatStart.TryStart();
+        if (!startResult.Started)
         {
+            this.AppendCombatBackendTelemetry(interaction, "Internal", "Start", success: false, detail: startResult.FailureMessage);
             return false;
         }
 
-        if (this.configuration.AutoLevelSyncAtFates
-            && !interaction.LevelSyncCompleted
-            && interaction.LevelSyncAttempts < FateLevelSyncMaxAttempts)
-        {
-            return false;
-        }
+        this.ApplyNativeBackendStartState(
+            interaction,
+            movementContext: "MainWindow.NativeCombat (Activate)",
+            applyState: startTimes =>
+            {
+                interaction.NativeCombatActive = true;
+                interaction.NativeCombatActivatedUtc = startTimes.ActivatedUtc;
+                interaction.LastNativeCombatLiveFateUtc = startTimes.LastLiveFateUtc;
+                interaction.LastNativeCombatStatusUtc = DateTime.MinValue;
+                interaction.NativeCombatTargetAddress = IntPtr.Zero;
+                interaction.NativeCombatTargetName = string.Empty;
+                interaction.NativeCombatLastActionLabel = string.Empty;
+                interaction.NativeCombatLastActionId = 0;
+                interaction.NativeCombatLastNearbyClusterSize = 0;
+                interaction.NativeCombatLastTargetScore = 0f;
+            });
 
-        if (preferNpcInteraction
-            && this.configuration.AutoInteractFateTargets
-            && interaction.WorldInteractionAttempts == 0
-            && interaction.UiActionCount == 0)
-        {
-            return false;
-        }
-
-        interaction.LastNativeCombatHandoffAttemptUtc = DateTime.UtcNow;
-        var profile = this.GetCurrentNativeCombatProfile();
-        if (profile is null)
-        {
-            this.LogNativeCombatStatus(interaction, "iFate Internal has no supported action profile for the current job yet.", warning: true);
-            return false;
-        }
-
-        interaction.NativeCombatActive = true;
-        interaction.NativeCombatActivatedUtc = DateTime.UtcNow;
-        interaction.LastNativeCombatLiveFateUtc = DateTime.UtcNow;
-        interaction.LastNativeCombatStatusUtc = DateTime.MinValue;
-        interaction.NativeCombatTargetAddress = IntPtr.Zero;
-        interaction.NativeCombatTargetName = string.Empty;
-        interaction.NativeCombatLastActionLabel = string.Empty;
-        interaction.NativeCombatLastActionId = 0;
-        interaction.NativeCombatLastNearbyClusterSize = 0;
-        interaction.NativeCombatLastTargetScore = 0f;
-
-        this.SetRouteActionStatus(
-            $"iFate Internal is handling combat for {interaction.FateName} via {profile.Label}.",
-            new Vector4(0.44f, 0.86f, 0.58f, 1f));
-        this.pluginLog?.Information("iFate Internal handoff armed for {FateName}; profile={Profile}", interaction.FateName, profile.Label);
+        this.PublishBackendActivationStatus(
+            $"iFate Internal is handling combat for {interaction.FateName} via {startResult.ProfileLabel}.",
+            "iFate Internal handoff armed for {FateName}; profile={Profile}",
+            interaction.FateName,
+            startResult.ProfileLabel);
+        this.AppendCombatBackendTelemetry(interaction, "Internal", "Start", success: true);
         return true;
     }
 
@@ -161,10 +166,10 @@ public sealed partial class MainWindow
             return;
         }
 
-        var bossModFallbackActive = interaction.SuppressBossModForCurrentEncounter
-            && this.configuration.CombatEngine == CombatEngineKind.BossModReborn;
-        if (!bossModFallbackActive
-            && this.configuration.CombatEngine is not CombatEngineKind.InternalTactical and not CombatEngineKind.AdaptiveHybrid)
+        if (!this.combatBackendPolicy.ShouldMaintainBackend(
+            this.configuration.CombatEngine,
+            CombatBackendKind.InternalTactical,
+            interaction.SuppressBossModForCurrentEncounter))
         {
             this.StopNativeCombatSession(interaction, "iFate Internal combat handoff released.", clearInteraction: false);
             return;
@@ -229,13 +234,14 @@ public sealed partial class MainWindow
         }
 
         var holdingForCombatStart = interaction.LearnedOnlyAttackInCombat && !this.condition[ConditionFlag.InCombat];
-        if (holdingForCombatStart)
-        {
-            this.ResetSharedCombatMobility(interaction, stopMovement: true);
-            interaction.NativeCombatMoveActive = false;
-            this.LogNativeCombatStatus(interaction, $"iFate Internal is holding fire at {interaction.FateName} until combat starts.", warning: false);
-            return;
-        }
+        // Disabled: Always attack on FATE arrival, regardless of adaptive learning.
+        // if (holdingForCombatStart)
+        // {
+        //     this.ResetSharedCombatMobility(interaction, stopMovement: true);
+        //     interaction.NativeCombatMoveActive = false;
+        //     this.LogNativeCombatStatus(interaction, $"iFate Internal is holding fire at {interaction.FateName} until combat starts.", warning: false);
+        //     return;
+        // }
 
         var actionChoice = this.ResolveNativeCombatActionChoice(interaction, profile, focus.Target, focus.ClusterSize, focus.DistanceToPlayer);
         var desiredRange = ResolveNativeCombatDesiredRange(profile, actionChoice);
@@ -253,7 +259,7 @@ public sealed partial class MainWindow
         {
             if (this.IsCombatMovementPathActive())
             {
-                this.movementIpc.StopPath();
+                this.EnsureStopMovement("MainWindow.NativeCombat (Casting)");
             }
 
             interaction.NativeCombatMoveActive = false;
@@ -279,13 +285,13 @@ public sealed partial class MainWindow
         {
             if (this.IsCombatMovementPathActive())
             {
-                this.movementIpc.StopPath();
+                this.EnsureStopMovement("MainWindow.NativeCombat (InRange)");
             }
 
             interaction.NativeCombatMoveActive = false;
             interaction.NativeCombatMoveDestination = Vector3.Zero;
-                // Ensure movement is fully stopped before attempting an action to reduce action-fail races
-                try { this.movementIpc.StopPath(); } catch { }
+            // Ensure movement is fully stopped before attempting an action to reduce action-fail races
+            this.EnsureStopMovement("MainWindow.NativeCombat (InRange) (ensured)");
             if ((DateTime.UtcNow - interaction.LastNativeCombatActionAttemptUtc).TotalSeconds >= NativeCombatActionRetrySeconds
                 && this.TryUseNativeCombatAction(actionChoice.Value.ActionId, focus.Target.GameObjectId))
             {
@@ -318,10 +324,11 @@ public sealed partial class MainWindow
 
             return;
         }
+        var activatedUtc = interaction.NativeCombatActivatedUtc;
 
         if (interaction.NativeCombatMoveActive || this.movementIpc.IsPathRunning() || this.movementIpc.IsSimpleMovePathfindInProgress())
         {
-            this.movementIpc.StopPath();
+            this.EnsureStopMovement("MainWindow.NativeCombat (StopNativeCombatSession)");
         }
 
         interaction.NativeCombatActive = false;
@@ -340,6 +347,7 @@ public sealed partial class MainWindow
         interaction.NativeCombatLastTargetScore = 0f;
         interaction.NativeCombatMoveDestination = Vector3.Zero;
         this.ResetSharedCombatMobility(interaction, stopMovement: true);
+        this.AppendCombatBackendStopTelemetry(interaction, "Internal", activatedUtc, clearInteraction, statusMessage);
 
         if (!string.IsNullOrWhiteSpace(statusMessage))
         {
@@ -484,7 +492,7 @@ public sealed partial class MainWindow
                 return true;
             }
 
-            this.movementIpc.StopPath();
+            this.EnsureStopMovement("MainWindow.NativeCombat (TryMoveToNativeCombatTarget)");
             interaction.LastNativeCombatMoveAttemptUtc = DateTime.MinValue;
             interaction.NativeCombatMoveActive = false;
             interaction.NativeCombatMoveDestination = Vector3.Zero;
@@ -550,19 +558,15 @@ public sealed partial class MainWindow
         return true;
     }
 
-    private unsafe bool CanUseNativeCombatAction(uint actionId, ulong targetId)
+    private bool CanUseNativeCombatAction(uint actionId, ulong targetId)
     {
-        var actionManager = ActionManager.Instance();
-        return actionManager is not null
-            && actionManager->GetActionStatus(ActionType.Action, actionId, targetId, true, true, null) == 0;
+        return ClientInterop.IsActionReady(ActionType.Action, actionId, targetId);
     }
 
-    private unsafe bool TryUseNativeCombatAction(uint actionId, ulong targetId)
+    private bool TryUseNativeCombatAction(uint actionId, ulong targetId)
     {
-        var actionManager = ActionManager.Instance();
-        return actionManager is not null
-            && actionManager->GetActionStatus(ActionType.Action, actionId, targetId, true, true, null) == 0
-            && actionManager->UseAction(ActionType.Action, actionId, targetId, 0, 0, 0, null);
+        return ClientInterop.IsActionReady(ActionType.Action, actionId, targetId)
+            && ClientInterop.UseAction(ActionType.Action, actionId, targetId);
     }
 
     private string GetNativeCombatActionLabel(uint actionId)
@@ -576,20 +580,12 @@ public sealed partial class MainWindow
 
     private void LogNativeCombatStatus(FateInteractionState interaction, string message, bool warning)
     {
-        if ((DateTime.UtcNow - interaction.LastNativeCombatStatusUtc).TotalSeconds < NativeCombatStatusIntervalSeconds)
+        if (!this.TryLogCombatStatus(interaction.LastNativeCombatStatusUtc, NativeCombatStatusIntervalSeconds, message, warning))
         {
             return;
         }
 
         interaction.LastNativeCombatStatusUtc = DateTime.UtcNow;
-        if (warning)
-        {
-            this.pluginLog?.Warning(message);
-        }
-        else
-        {
-            this.pluginLog?.Information(message);
-        }
     }
 
     private static IReadOnlyDictionary<uint, NativeCombatProfile> CreateNativeCombatProfiles()

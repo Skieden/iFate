@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FATE Route Planner</title>
+  <style>
+    <script>
+      const STORAGE_KEY = "fate_planner_state_v1";
+      // zone names are loaded from zones.json when available; these values
+      // act as a safe fallback when the file cannot be read.
+      let zoneNames = ["Urqopacha", "Kozama'uka", "Yak T'el"];
+      let plannerConfig = null;
+
+      async function loadPlannerConfig() {
+        try {
+          const resp = await fetch('zones.json');
+          if (!resp.ok) return;
+          const cfg = await resp.json();
+          plannerConfig = cfg;
+          if (Array.isArray(cfg.loop) && cfg.loop.length) {
+            zoneNames = cfg.loop;
+          } else if (Array.isArray(cfg.zones) && cfg.zones.length) {
+            zoneNames = cfg.zones.map(z => typeof z === 'string' ? z : (z.name || '')).filter(n => !!n);
+          }
+        } catch (e) {
+          // ignore and fall back to built-in names
+        }
+      }
+
+      function normalizeKind(k) {
+        if (!k) return 'Normal';
+        const kk = String(k).toLowerCase();
+        if (kk === 'boss') return 'Boss';
+        if (kk === 'chain') return 'Chain';
+        return 'Normal';
+      }
+
+      function createZone(name, zoneDef) {
+        const fates = [];
+        if (zoneDef && Array.isArray(zoneDef.fates)) {
+          for (const f of zoneDef.fates) {
+            fates.push({
+              id: f.id || `${name}-${Math.random().toString(36).slice(2,8)}`,
+              name: f.name || 'Unnamed FATE',
+              kind: normalizeKind(f.kind),
+              seen: false,
+              done: false
+            });
+          }
+        }
+
+        return {
+          name,
+          boss: 0,
+          chain: 0,
+          done: 0,
+          leaves: 0,
+          metadata: zoneDef || {},
+          fates
+        };
+      }
+
+      function buildDefaultState() {
+        const defaultState = {
+          currentZone: zoneNames.length > 0 ? zoneNames[0] : '',
+          totals: { bosses: 0, chains: 0, done: 0 },
+          zones: {},
+          log: []
+        };
+
+        const zoneDefsByName = {};
+        if (plannerConfig && Array.isArray(plannerConfig.zones)) {
+          for (const zd of plannerConfig.zones) {
+            zoneDefsByName[zd.name] = zd;
+          }
+        }
+
+        for (const name of zoneNames) {
+          const zoneDef = zoneDefsByName[name];
+          defaultState.zones[name] = createZone(name, zoneDef);
+          // initialize counts based on fates (none are seen/done by default)
+          updateZoneCountsLocal(defaultState.zones[name]);
+        }
+
+        return defaultState;
+      }
+
+      function updateZoneCountsLocal(zone) {
+        if (zone.fates && zone.fates.length > 0) {
+          zone.boss = zone.fates.filter(f => f.kind === 'Boss' && f.seen && !f.done).length;
+          zone.chain = zone.fates.filter(f => f.kind === 'Chain' && f.seen && !f.done).length;
+          zone.done = zone.fates.filter(f => f.done).length;
+        }
+      }
+
+      function loadState() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (!saved) return structuredClone(buildDefaultState());
+          const parsed = JSON.parse(saved);
+          const base = buildDefaultState();
+
+          // ensure each configured zone exists and merge fate statuses
+          for (const name of zoneNames) {
+            if (!parsed.zones) parsed.zones = {};
+            if (!parsed.zones[name]) {
+              parsed.zones[name] = base.zones[name];
+              continue;
+            }
+
+            const savedZone = parsed.zones[name];
+            const baseZone = base.zones[name];
+
+            if (!savedZone.metadata) savedZone.metadata = baseZone.metadata || {};
+            // merge fate lists
+            if (baseZone.fates && baseZone.fates.length > 0) {
+              savedZone.fates = savedZone.fates || [];
+              const mergedFates = [];
+              for (const bf of baseZone.fates) {
+                const sv = savedZone.fates.find(x => x.id === bf.id);
+                if (sv) {
+                  mergedFates.push({ id: bf.id, name: bf.name, kind: bf.kind, seen: !!sv.seen, done: !!sv.done });
+                } else {
+                  mergedFates.push(Object.assign({}, bf));
+                }
+              }
+              savedZone.fates = mergedFates;
+            } else {
+              savedZone.fates = savedZone.fates || [];
+            }
+
+            savedZone.boss = savedZone.boss || 0;
+            savedZone.chain = savedZone.chain || 0;
+            savedZone.done = savedZone.done || 0;
+            savedZone.leaves = savedZone.leaves || 0;
+            parsed.zones[name] = savedZone;
+          }
+
+          // recompute counts from fate statuses where applicable
+          for (const name of zoneNames) {
+            const z = parsed.zones[name];
+            if (z && z.fates && z.fates.length > 0) {
+              z.boss = z.fates.filter(f => f.kind === 'Boss' && f.seen && !f.done).length;
+              z.chain = z.fates.filter(f => f.kind === 'Chain' && f.seen && !f.done).length;
+              z.done = z.fates.filter(f => f.done).length;
+            }
+          }
+
+          return parsed;
+        } catch (e) {
+          return structuredClone(buildDefaultState());
+        }
+      }
+
+      function saveState() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      function addLog(message) {
+        const time = new Date().toLocaleTimeString();
+        state.log.unshift(`[${time}] ${message}`);
+        state.log = state.log.slice(0, 100);
+        saveState();
+        renderLog();
+      }
+
+      function zoneScore(zone) {
+        return (zone.boss * 100) + (zone.chain * 60) - (zone.done * 15) - (zone.leaves * 5);
+      }
+
+      function getBestZone() {
+        let best = null;
+        for (const name of zoneNames) {
+          const zone = state.zones[name];
+          const score = zoneScore(zone);
+          if (!best || score > best.score) {
+            best = { name, score, zone };
+          }
+        }
+        return best;
+      }
+
+      function getSuggestion() {
+        const current = state.zones[state.currentZone];
+
+        if (current && current.boss > 0) {
+          return { text: `Stay in ${state.currentZone}: boss FATE active`, hint: `Highest priority. Finish the boss before rotating.` };
+        }
+
+        if (current && current.chain > 0) {
+          return { text: `Stay in ${state.currentZone}: chain FATE active`, hint: `Chain FATEs outrank normal clears. Keep the zone rolling.` };
+        }
+
+        const fatigue = current && current.done >= 3;
+        const dryZone = current && current.boss === 0 && current.chain === 0;
+
+        const best = getBestZone();
+
+        if ((fatigue || dryZone) && best && best.name !== state.currentZone && best.score > 0) {
+          return { text: `Leave ${state.currentZone} → Go to ${best.name}`, hint: `Current zone is low value. ${best.name} has the strongest live score right now.` };
+        }
+
+        if (best && best.score > 0) {
+          return { text: `Best live zone: ${best.name}`, hint: `You can stay manual, but ${best.name} currently has the strongest priority score.` };
+        }
+
+        return { text: `No strong live signals. Keep the loop moving.`, hint: `If nothing spawns within a few seconds, rotate to the next zone in your loop.` };
+      }
+
+      function updateTotals() {
+        state.totals.bosses = zoneNames.reduce((n, z) => n + (state.zones[z]?.boss || 0), 0);
+        state.totals.chains = zoneNames.reduce((n, z) => n + (state.zones[z]?.chain || 0), 0);
+        state.totals.done = zoneNames.reduce((n, z) => n + (state.zones[z]?.done || 0), 0);
+      }
+
+      function markFirstUnseenFate(zoneName, kind) {
+        const zone = state.zones[zoneName];
+        if (!zone || !zone.fates || zone.fates.length === 0) return false;
+        const fate = zone.fates.find(f => f.kind === kind && !f.seen && !f.done);
+        if (!fate) return false;
+        fate.seen = true;
+        addLog(`${zoneName}: ${kind} detected - ${fate.name}`);
+        updateZoneCounts(zoneName);
+        postChange();
+        return true;
+      }
+
+      function handleBoss(zoneName) {
+        if (markFirstUnseenFate(zoneName, 'Boss')) return;
+        state.zones[zoneName].boss += 1;
+        addLog(`${zoneName}: boss +1`);
+        postChange(zoneName);
+      }
+
+      function handleChain(zoneName) {
+        if (markFirstUnseenFate(zoneName, 'Chain')) return;
+        state.zones[zoneName].chain += 1;
+        addLog(`${zoneName}: chain +1`);
+        postChange(zoneName);
+      }
+
+      function handleDone(zoneName) {
+        const zone = state.zones[zoneName];
+        if (zone && zone.fates && zone.fates.length > 0) {
+          // mark first active (seen && !done) fate as done
+          const fate = zone.fates.find(f => f.seen && !f.done) || zone.fates.find(f => !f.done);
+          if (fate) {
+            fate.done = true;
+            fate.seen = true;
+            addLog(`${zoneName}: marked '${fate.name}' done`);
+            updateZoneCounts(zoneName);
+            postChange(zoneName);
+            return;
+          }
+        }
+
+        if (zone.boss > 0) {
+          zone.boss -= 1;
+          zone.done += 1;
+          addLog(`${zoneName}: boss marked done`);
+        } else if (zone.chain > 0) {
+          zone.chain -= 1;
+          zone.done += 1;
+          addLog(`${zoneName}: chain marked done`);
+        } else {
+          zone.done += 1;
+          addLog(`${zoneName}: normal clear marked done`);
+        }
+
+        postChange(zoneName);
+      }
+
+      function handleLeave(zoneName) {
+        state.zones[zoneName].leaves += 1;
+        state.currentZone = nextZone(zoneName);
+        addLog(`Left ${zoneName} → moved to ${state.currentZone}`);
+        postChange(zoneName);
+      }
+
+      function nextZone(current) {
+        const idx = zoneNames.indexOf(current);
+        return zoneNames[(idx + 1) % zoneNames.length];
+      }
+
+      function moveToZone(zoneName) {
+        state.currentZone = zoneName;
+        addLog(`Current zone set to ${zoneName}`);
+        postChange(zoneName);
+      }
+
+      function updateZoneCounts(zoneName) {
+        const zone = state.zones[zoneName];
+        if (!zone) return;
+        if (zone.fates && zone.fates.length > 0) {
+          zone.boss = zone.fates.filter(f => f.kind === 'Boss' && f.seen && !f.done).length;
+          zone.chain = zone.fates.filter(f => f.kind === 'Chain' && f.seen && !f.done).length;
+          zone.done = zone.fates.filter(f => f.done).length;
+        }
+      }
+
+      function postChange() {
+        updateTotals();
+        saveState();
+        render();
+      }
+
+      function resetSession() {
+        state = structuredClone(buildDefaultState());
+        saveState();
+        render();
+      }
+
+      function handleFateToggleSeen(zoneName, fateId) {
+        const zone = state.zones[zoneName];
+        if (!zone || !zone.fates) return;
+        const f = zone.fates.find(x => x.id === fateId);
+        if (!f) return;
+        f.seen = !f.seen;
+        addLog(`${zoneName}: ${f.seen ? 'seen' : 'cleared'} '${f.name}'`);
+        updateZoneCounts(zoneName);
+        postChange();
+      }
+
+      function handleFateToggleDone(zoneName, fateId) {
+        const zone = state.zones[zoneName];
+        if (!zone || !zone.fates) return;
+        const f = zone.fates.find(x => x.id === fateId);
+        if (!f) return;
+        f.done = !f.done;
+        if (f.done) f.seen = true;
+        addLog(`${zoneName}: '${f.name}' ${f.done ? 'done' : 'undone'}`);
+        updateZoneCounts(zoneName);
+        postChange();
+      }
+
+      function renderZones() {
+        const grid = document.getElementById("zonesGrid");
+        grid.innerHTML = "";
+
+        for (const zoneName of zoneNames) {
+          const zone = state.zones[zoneName];
+          const score = zoneScore(zone);
+
+          const card = document.createElement("div");
+          card.className = "card" + (state.currentZone === zoneName ? " current-zone" : "");
+
+          let metadataHtml = '';
+          if (zone.metadata && (zone.metadata.expansion || zone.metadata.levelRange || zone.metadata.notes)) {
+            metadataHtml = `<div class="hint">${zone.metadata.expansion || ''} ${zone.metadata.levelRange ? '· ' + zone.metadata.levelRange : ''} ${zone.metadata.notes ? '· ' + zone.metadata.notes : ''}</div>`;
+          }
+
+          let fatesHtml = '';
+          if (zone.fates && zone.fates.length > 0) {
+            fatesHtml = '<div class="fates"><div class="label">Fates</div><ul class="fate-list">';
+            for (const f of zone.fates) {
+              const seenLabel = f.seen ? 'Seen ✓' : 'Seen';
+              const doneLabel = f.done ? 'Undone' : 'Done';
+              fatesHtml += `<li class="fate-entry"><small class="muted">${f.kind}</small> <strong>${f.name}</strong> <span style="float:right"><button data-action="fate-seen" data-zone="${zoneName}" data-fate="${f.id}">${seenLabel}</button> <button class="btn-done" data-action="fate-done" data-zone="${zoneName}" data-fate="${f.id}">${doneLabel}</button></span></li>`;
+            }
+            fatesHtml += '</ul></div>';
+          }
+
+          card.innerHTML = `
+            <div class="zone-title">
+              <h2>${zoneName}</h2>
+              <span class="badge">Score: ${score}</span>
+            </div>
+
+            ${metadataHtml}
+
+            <div class="metrics">
+              <div class="metric">
+                <div class="label">Boss</div>
+                <div class="value bad">${zone.boss}</div>
+              </div>
+              <div class="metric">
+                <div class="label">Chain</div>
+                <div class="value warn">${zone.chain}</div>
+              </div>
+              <div class="metric">
+                <div class="label">Done</div>
+                <div class="value good">${zone.done}</div>
+              </div>
+              <div class="metric">
+                <div class="label">Leaves</div>
+                <div class="value muted">${zone.leaves}</div>
+              </div>
+            </div>
+
+            ${fatesHtml}
+
+            <div class="controls">
+              <button class="btn-boss" data-action="boss" data-zone="${zoneName}">Boss</button>
+              <button class="btn-chain" data-action="chain" data-zone="${zoneName}">Chain</button>
+              <button class="btn-done" data-action="done" data-zone="${zoneName}">Done</button>
+              <button class="btn-leave" data-action="leave" data-zone="${zoneName}">Leave Zone</button>
+              <button data-action="move" data-zone="${zoneName}">Set Current</button>
+            </div>
+          `;
+
+          grid.appendChild(card);
+        }
+
+        // control handlers
+        grid.querySelectorAll("button[data-action]").forEach((btn) => {
+          const action = btn.dataset.action;
+          const zoneName = btn.dataset.zone;
+          const fateId = btn.dataset.fate;
+
+          btn.addEventListener("click", () => {
+            switch (action) {
+              case "boss":
+                handleBoss(zoneName);
+                break;
+              case "chain":
+                handleChain(zoneName);
+                break;
+              case "done":
+                handleDone(zoneName);
+                break;
+              case "leave":
+                handleLeave(zoneName);
+                break;
+              case "move":
+                moveToZone(zoneName);
+                break;
+              case "fate-seen":
+                handleFateToggleSeen(zoneName, fateId);
+                break;
+              case "fate-done":
+                handleFateToggleDone(zoneName, fateId);
+                break;
+            }
+          });
+        });
+      }
+
+      function renderSummary() {
+        const suggestion = getSuggestion();
+        document.getElementById("suggestionText").textContent = `Suggested next move: ${suggestion.text}`;
+        document.getElementById("suggestionHint").textContent = suggestion.hint;
+        document.getElementById("currentZoneValue").textContent = state.currentZone;
+        document.getElementById("totalBosses").textContent = state.totals.bosses;
+        document.getElementById("totalChains").textContent = state.totals.chains;
+        document.getElementById("totalDone").textContent = state.totals.done;
+      }
+
+      function renderLog() {
+        const log = document.getElementById("log");
+        if (state.log.length === 0) {
+          log.innerHTML = `<div class="log-entry muted">No events yet.</div>`;
+          return;
+        }
+
+        log.innerHTML = state.log.map((entry) => `<div class="log-entry">${escapeHtml(entry)}</div>`).join("");
+      }
+
+      function render() {
+        renderSummary();
+        renderZones();
+        renderLog();
+      }
+
+      function escapeHtml(str) {
+        return String(str).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
+      }
+
+      // Initialize planner after attempting to load an external configuration.
+      (async function initPlanner() {
+        await loadPlannerConfig();
+
+        // build initial state now that zoneNames is finalized
+        state = loadState();
+
+        const resetBtn = document.getElementById("resetBtn");
+        if (resetBtn) resetBtn.addEventListener("click", resetSession);
+
+        updateTotals();
+        render();
+      })();
+    </script>
+        const score = zoneScore(zone);
+        if (!best || score > best.score) {
+          best = { name, score, zone };
+        }
+      }
+      return best;
+    }
+
+    function getSuggestion() {
+      const current = state.zones[state.currentZone];
+
+      if (current.boss > 0) {
+        return {
+          text: `Stay in ${state.currentZone}: boss FATE active`,
+          hint: `Highest priority. Finish the boss before rotating.`
+        };
+      }
+
+      if (current.chain > 0) {
+        return {
+          text: `Stay in ${state.currentZone}: chain FATE active`,
+          hint: `Chain FATEs outrank normal clears. Keep the zone rolling.`
+        };
+      }
+
+      const fatigue = current.done >= 3;
+      const dryZone = current.boss === 0 && current.chain === 0;
+
+      const best = getBestZone();
+
+      if ((fatigue || dryZone) && best && best.name !== state.currentZone && best.score > 0) {
+        return {
+          text: `Leave ${state.currentZone} → Go to ${best.name}`,
+          hint: `Current zone is low value. ${best.name} has the strongest live score right now.`
+        };
+      }
+
+      if (best && best.score > 0) {
+        return {
+          text: `Best live zone: ${best.name}`,
+          hint: `You can stay manual, but ${best.name} currently has the strongest priority score.`
+        };
+      }
+
+      return {
+        text: `No strong live signals. Keep the loop moving.`,
+        hint: `If nothing spawns within a few seconds, rotate to the next zone in your loop.`
+      };
+    }
+
+    function updateTotals() {
+      state.totals.bosses = zoneNames.reduce((n, z) => n + state.zones[z].boss, 0);
+      state.totals.chains = zoneNames.reduce((n, z) => n + state.zones[z].chain, 0);
+      state.totals.done = zoneNames.reduce((n, z) => n + state.zones[z].done, 0);
+    }
+
+    function handleBoss(zoneName) {
+      state.zones[zoneName].boss += 1;
+      addLog(`${zoneName}: boss +1`);
+      postChange(zoneName);
+    }
+
+    function handleChain(zoneName) {
+      state.zones[zoneName].chain += 1;
+      addLog(`${zoneName}: chain +1`);
+      postChange(zoneName);
+    }
+
+    function handleDone(zoneName) {
+      const zone = state.zones[zoneName];
+
+      if (zone.boss > 0) {
+        zone.boss -= 1;
+        zone.done += 1;
+        addLog(`${zoneName}: boss marked done`);
+      } else if (zone.chain > 0) {
+        zone.chain -= 1;
+        zone.done += 1;
+        addLog(`${zoneName}: chain marked done`);
+      } else {
+        zone.done += 1;
+        addLog(`${zoneName}: normal clear marked done`);
+      }
+
+      postChange(zoneName);
+    }
+
+    function handleLeave(zoneName) {
+      state.zones[zoneName].leaves += 1;
+      state.currentZone = nextZone(zoneName);
+      addLog(`Left ${zoneName} → moved to ${state.currentZone}`);
+      postChange(zoneName);
+    }
+
+    function nextZone(current) {
+      const idx = zoneNames.indexOf(current);
+      return zoneNames[(idx + 1) % zoneNames.length];
+    }
+
+    function moveToZone(zoneName) {
+      state.currentZone = zoneName;
+      addLog(`Current zone set to ${zoneName}`);
+      postChange(zoneName);
+    }
+
+    function postChange() {
+      updateTotals();
+      saveState();
+      render();
+    }
+
+    function resetSession() {
+      state = structuredClone(buildDefaultState());
+      saveState();
+      render();
+    }
+
+    function renderZones() {
+      const grid = document.getElementById("zonesGrid");
+      grid.innerHTML = "";
+
+      for (const zoneName of zoneNames) {
+        const zone = state.zones[zoneName];
+        const score = zoneScore(zone);
+
+        const card = document.createElement("div");
+        card.className = "card" + (state.currentZone === zoneName ? " current-zone" : "");
+
+        card.innerHTML = `
+          <div class="zone-title">
+            <h2>${zoneName}</h2>
+            <span class="badge">Score: ${score}</span>
+          </div>
+
+          <div class="metrics">
+            <div class="metric">
+              <div class="label">Boss</div>
+              <div class="value bad">${zone.boss}</div>
+            </div>
+            <div class="metric">
+              <div class="label">Chain</div>
+              <div class="value warn">${zone.chain}</div>
+            </div>
+            <div class="metric">
+              <div class="label">Done</div>
+              <div class="value good">${zone.done}</div>
+            </div>
+            <div class="metric">
+              <div class="label">Leaves</div>
+              <div class="value muted">${zone.leaves}</div>
+            </div>
+          </div>
+
+          <div class="controls">
+            <button class="btn-boss" data-action="boss" data-zone="${zoneName}">Boss</button>
+            <button class="btn-chain" data-action="chain" data-zone="${zoneName}">Chain</button>
+            <button class="btn-done" data-action="done" data-zone="${zoneName}">Done</button>
+            <button class="btn-leave" data-action="leave" data-zone="${zoneName}">Leave Zone</button>
+            <button data-action="move" data-zone="${zoneName}">Set Current</button>
+          </div>
+        `;
+
+        grid.appendChild(card);
+      }
+
+      grid.querySelectorAll("button[data-action]").forEach((btn) => {
+        const action = btn.dataset.action;
+        const zoneName = btn.dataset.zone;
+
+        btn.addEventListener("click", () => {
+          switch (action) {
+            case "boss":
+              handleBoss(zoneName);
+              break;
+            case "chain":
+              handleChain(zoneName);
+              break;
+            case "done":
+              handleDone(zoneName);
+              break;
+            case "leave":
+              handleLeave(zoneName);
+              break;
+            case "move":
+              moveToZone(zoneName);
+              break;
+          }
+        });
+      });
+    }
+
+    function renderSummary() {
+      const suggestion = getSuggestion();
+      document.getElementById("suggestionText").textContent = `Suggested next move: ${suggestion.text}`;
+      document.getElementById("suggestionHint").textContent = suggestion.hint;
+      document.getElementById("currentZoneValue").textContent = state.currentZone;
+      document.getElementById("totalBosses").textContent = state.totals.bosses;
+      document.getElementById("totalChains").textContent = state.totals.chains;
+      document.getElementById("totalDone").textContent = state.totals.done;
+    }
+
+    function renderLog() {
+      const log = document.getElementById("log");
+      if (state.log.length === 0) {
+        log.innerHTML = `<div class="log-entry muted">No events yet.</div>`;
+        return;
+      }
+
+      log.innerHTML = state.log
+        .map((entry) => `<div class="log-entry">${escapeHtml(entry)}</div>`)
+        .join("");
+    }
+
+    function render() {
+      renderSummary();
+      renderZones();
+      renderLog();
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    // Initialize planner after attempting to load an external configuration.
+    (async function initPlanner() {
+      await loadPlannerConfig();
+
+      // build initial state now that zoneNames is finalized
+      state = loadState();
+
+      const resetBtn = document.getElementById("resetBtn");
+      if (resetBtn) resetBtn.addEventListener("click", resetSession);
+
+      updateTotals();
+      render();
+    })();
+  </script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using iFate.Services.Persistence;
 using Xunit;
 
 namespace iFate.Tests
@@ -10,15 +11,20 @@ namespace iFate.Tests
         public void ProbeJson_IfPresent_Parses()
         {
             var baseDir = AppContext.BaseDirectory ?? Directory.GetCurrentDirectory();
-            var candidates = new[] {
+            var candidates = new[]
+            {
+                Path.Combine(baseDir, "questionable_probe.json"),
                 Path.Combine(baseDir, "third_party", "Questionable", "questionable_probe.json"),
-                Path.Combine(baseDir, "..", "third_party", "Questionable", "questionable_probe.json"),
             };
 
             string? found = null;
             foreach (var c in candidates)
             {
-                if (File.Exists(c)) { found = c; break; }
+                if (!string.IsNullOrWhiteSpace(c) && File.Exists(c))
+                {
+                    found = c;
+                    break;
+                }
             }
 
             if (found is null)

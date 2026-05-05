@@ -6,18 +6,7 @@ internal static class FateContentCatalog
 {
     private static readonly IReadOnlyList<FateZoneContentEntry> Entries = new ReadOnlyCollection<FateZoneContentEntry>(
     [
-        new("Central Shroud", "Relic", "ARR Zodiac: Atma of the Maiden", "Quest: Up in Arms", "Random drop from any FATE while your Zenith relic is equipped.", "1 of 12 Atma", "arr_atma", "atma_maiden", 1, "Atma"),
-        new("North Shroud", "Relic", "ARR Zodiac: Atma of the Archer", "Quest: Up in Arms", "Random drop from any FATE while your Zenith relic is equipped.", "1 of 12 Atma", "arr_atma", "atma_archer", 1, "Atma"),
-        new("East Shroud", "Relic", "ARR Zodiac: Atma of the Goat", "Quest: Up in Arms", "Random drop from any FATE while your Zenith relic is equipped.", "1 of 12 Atma", "arr_atma", "atma_goat", 1, "Atma"),
-        new("Middle La Noscea", "Relic", "ARR Zodiac: Atma of the Ram", "Quest: Up in Arms", "Random drop from any FATE while your Zenith relic is equipped.", "1 of 12 Atma", "arr_atma", "atma_ram", 1, "Atma"),
-        new("Outer La Noscea", "Relic", "ARR Zodiac: Atma of the Lion", "Quest: Up in Arms", "Random drop from any FATE while your Zenith relic is equipped.", "1 of 12 Atma", "arr_atma", "atma_lion", 1, "Atma"),
-        new("Lower La Noscea", "Relic", "ARR Zodiac: Atma of the Fish", "Quest: Up in Arms", "Random drop from any FATE while your Zenith relic is equipped.", "1 of 12 Atma", "arr_atma", "atma_fish", 1, "Atma"),
-        new("Upper La Noscea", "Relic", "ARR Zodiac: Atma of the Water-bearer", "Quest: Up in Arms", "Random drop from any FATE while your Zenith relic is equipped.", "1 of 12 Atma", "arr_atma", "atma_water_bearer", 1, "Atma"),
-        new("Western La Noscea", "Relic", "ARR Zodiac: Atma of the Crab", "Quest: Up in Arms", "Random drop from any FATE while your Zenith relic is equipped.", "1 of 12 Atma", "arr_atma", "atma_crab", 1, "Atma"),
-        new("Eastern Thanalan", "Relic", "ARR Zodiac: Atma of the Bull", "Quest: Up in Arms", "Random drop from any FATE while your Zenith relic is equipped.", "1 of 12 Atma", "arr_atma", "atma_bull", 1, "Atma"),
-        new("Central Thanalan", "Relic", "ARR Zodiac: Atma of the Scales", "Quest: Up in Arms", "Random drop from any FATE while your Zenith relic is equipped.", "1 of 12 Atma", "arr_atma", "atma_scales", 1, "Atma"),
-        new("Western Thanalan", "Relic", "ARR Zodiac: Atma of the Twins", "Quest: Up in Arms", "Random drop from any FATE while your Zenith relic is equipped.", "1 of 12 Atma", "arr_atma", "atma_twins", 1, "Atma"),
-        new("Southern Thanalan", "Relic", "ARR Zodiac: Atma of the Scorpion", "Quest: Up in Arms", "Random drop from any FATE while your Zenith relic is equipped.", "1 of 12 Atma", "arr_atma", "atma_scorpion", 1, "Atma"),
+        ..ArrAtmaCatalog.ToFateEntries(),
 
         new("Coerthas Western Highlands", "Relic", "Resistance: Tortured Memory", "Quest: For Want of a Memory", "Farm FATEs here for Tortured Memories of the Dying.", "20 needed", "resistance_for_want", "tortured_memory", 20, "Memories"),
         new("The Sea of Clouds", "Relic", "Resistance: Tortured Memory", "Quest: For Want of a Memory", "Farm FATEs here for Tortured Memories of the Dying.", "20 needed", "resistance_for_want", "tortured_memory", 20, "Memories"),

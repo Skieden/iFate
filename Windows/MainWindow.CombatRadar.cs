@@ -48,9 +48,11 @@ public sealed partial class MainWindow
             .Where(candidate => candidate.Address != IntPtr.Zero
                 && candidate.IsTargetable
                 && candidate.CurrentHp > 0
-                && this.IsFateBattleNpcObject(candidate, liveFate)
+                // Fast spatial/visibility checks first to avoid expensive interop calls
+                && IsWithinLiveFateCombatBounds(candidate.Position, liveFate)
                 && this.IsCombatRadarTrackableTarget(candidate, playerPosition)
-                && IsWithinLiveFateCombatBounds(candidate.Position, liveFate))
+                // Only ask the client for the object's FateId after cheap filters pass
+                && this.IsFateBattleNpcObject(candidate, liveFate))
             .ToList();
 
     private CombatRadarSnapshot BuildCombatRadarSnapshot(FateInteractionState interaction, IFate liveFate, Vector3 playerPosition)

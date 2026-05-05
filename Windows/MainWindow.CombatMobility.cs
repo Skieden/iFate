@@ -50,7 +50,7 @@ public sealed partial class MainWindow
             this.ResetSharedCombatMobility(interaction, stopMovement: true);
             this.LogSharedCombatMobilityStatus(
                 interaction,
-                $"{GetCombatEngineDisplayName(engine)} is waiting for {interaction.FateName}; no reachable live FATE mob is available.",
+                $"{this.GetCombatEngineDisplayName(engine)} is waiting for {interaction.FateName}; no reachable live FATE mob is available.",
                 warning: false);
             return;
         }
@@ -67,7 +67,24 @@ public sealed partial class MainWindow
         }
 
         var desiredRange = this.ResolveSharedCombatMobilityRange(desiredRangeOverride);
-        var hazard = this.configuration.EnableCombatAvoidance
+
+        // NEW: Try new avoidance system first if enabled
+        Vector3? newSystemTargetPoint = null;
+        if (this.ShouldUseNewAvoidanceSystem())
+        {
+            var isMelee = desiredRange < 10f;
+            newSystemTargetPoint = this.FindOptimalPosition(
+                liveFate,
+                interaction.Destination,
+                localPlayer.Position,
+                focusTarget.Position,
+                nearbyTargets,
+                desiredRange,
+                isMelee);
+        }
+
+        // LEGACY: Fall back to old hazard resolution if new system not available or disabled
+        var hazard = (newSystemTargetPoint == null && this.configuration.EnableCombatAvoidance)
             ? this.ResolveSharedCombatHazard(localPlayer, nearbyTargets)
             : null;
         var survival = this.EvaluateSharedCombatSurvival(interaction, localPlayer, nearbyTargets, hazard, desiredRange);
@@ -79,33 +96,53 @@ public sealed partial class MainWindow
         var focusAnchorPosition = radar.Focus is not null
             ? this.ResolveCombatRadarApproachAnchor(interaction, radar, effectiveDesiredRange)
             : focusTarget.Position;
-        var shouldUseSpacing = survival.ShouldEmergencyRetreat
-            || !shouldDodgeHazard
-            && this.configuration.EnableCombatAvoidance
-            && this.ShouldUseSharedCombatAvoidance(localPlayer.Position, focusAnchorPosition, nearbyTargets, effectiveDesiredRange);
-        var targetPoint = shouldDodgeHazard
-            ? this.ResolveCombatHazardAvoidancePoint(liveFate, interaction.Destination, localPlayer.Position, focusAnchorPosition, activeHazard, effectiveDesiredRange)
-            : shouldUseSpacing
-                ? this.ResolveSharedCombatAvoidancePoint(liveFate, interaction.Destination, localPlayer.Position, focusAnchorPosition, nearbyTargets, effectiveDesiredRange)
-            : this.ResolveNativeCombatApproachPoint(localPlayer.Position, focusAnchorPosition, effectiveDesiredRange);
-        var alreadyPositioned = shouldDodgeHazard
-            ? !this.IsPlayerInsideCombatHazard(localPlayer.Position, activeHazard)
-            : shouldUseSpacing
-                ? this.IsSharedCombatAvoidanceSatisfied(localPlayer.Position, focusAnchorPosition, nearbyTargets, effectiveDesiredRange)
-            : this.IsTargetWithinNativeCombatRange(localPlayer.Position, focusAnchorPosition, effectiveDesiredRange);
+
+        // Determine target point: new system > legacy hazard dodge > spacing > approach
+        Vector3 targetPoint;
+        bool usingNewSystem = false;
+        bool shouldUseSpacing = false;
+
+        if (newSystemTargetPoint.HasValue)
+        {
+            targetPoint = newSystemTargetPoint.Value;
+            usingNewSystem = true;
+        }
+        else
+        {
+            shouldUseSpacing = survival.ShouldEmergencyRetreat
+                || (!shouldDodgeHazard
+                    && this.configuration.EnableCombatAvoidance
+                    && this.ShouldUseSharedCombatAvoidance(localPlayer.Position, focusAnchorPosition, nearbyTargets, effectiveDesiredRange));
+            targetPoint = shouldDodgeHazard
+                ? this.ResolveCombatHazardAvoidancePoint(liveFate, interaction.Destination, localPlayer.Position, focusAnchorPosition, activeHazard, effectiveDesiredRange)
+                : shouldUseSpacing
+                    ? this.ResolveSharedCombatAvoidancePoint(liveFate, interaction.Destination, localPlayer.Position, focusAnchorPosition, nearbyTargets, effectiveDesiredRange)
+                    : this.ResolveNativeCombatApproachPoint(localPlayer.Position, focusAnchorPosition, effectiveDesiredRange);
+        }
+
+        var alreadyPositioned = usingNewSystem
+            ? Vector3.DistanceSquared(localPlayer.Position, targetPoint) < CombatMobilityPathRefreshDistance * CombatMobilityPathRefreshDistance
+            : shouldDodgeHazard
+                ? !this.IsPlayerInsideCombatHazard(localPlayer.Position, activeHazard)
+                : shouldUseSpacing
+                    ? this.IsSharedCombatAvoidanceSatisfied(localPlayer.Position, focusAnchorPosition, nearbyTargets, effectiveDesiredRange)
+                : this.IsTargetWithinNativeCombatRange(localPlayer.Position, focusAnchorPosition, effectiveDesiredRange);
         var directive = survival.ShouldEmergencyRetreat
             ? shouldDodgeHazard
                 ? $"Emergency retreat at {survival.HpRatio * 100f:F0}% HP while dodging {activeHazard.ActionLabel} from {activeHazard.SourceName}"
                 : $"Emergency retreat at {survival.HpRatio * 100f:F0}% HP around {focusTargetName}"
             : isTankRoundup
                 ? $"Round up a {packSize}-mob pack around {focusTargetName}"
+            : usingNewSystem
+                ? $"Avoidance repositioning around {focusTargetName} (new system)"
             : BuildCombatMobilityDirective(hazard, shouldUseSpacing, focusTargetName);
 
         if (this.IsCombatMovementPathActive()
             && (!string.Equals(interaction.CombatMobilityDirective, directive, StringComparison.Ordinal)
                 || this.HasCombatMovementDestinationChanged(interaction.CombatMobilityDestination, targetPoint, CombatMobilityPathRefreshDistance)))
         {
-            this.movementIpc.StopPath();
+            this.EnsureStopMovement("MainWindow.CombatMobility");
+
             interaction.CombatMobilityMoveActive = false;
             interaction.LastCombatMobilityMoveAttemptUtc = DateTime.MinValue;
             interaction.CombatMobilityDestination = Vector3.Zero;
@@ -119,7 +156,7 @@ public sealed partial class MainWindow
         {
             if (this.IsCombatMovementPathActive())
             {
-                this.movementIpc.StopPath();
+                this.EnsureStopMovement("MainWindow.CombatMobility");
             }
 
             interaction.CombatMobilityMoveActive = false;
@@ -146,30 +183,45 @@ public sealed partial class MainWindow
             interaction.CombatMobilityDestination = Vector3.Zero;
             this.LogSharedCombatMobilityStatus(
                 interaction,
-                $"{GetCombatEngineDisplayName(engine)} could not start a combat {(shouldDodgeHazard ? "hazard dodge" : shouldUseSpacing ? "spacing" : "approach")} path for {interaction.FateName}.",
+                $"{this.GetCombatEngineDisplayName(engine)} could not start a combat {(shouldDodgeHazard ? "hazard dodge" : shouldUseSpacing ? "spacing" : "approach")} path for {interaction.FateName}.",
                 warning: true);
             return;
         }
 
         interaction.CombatMobilityMoveActive = true;
         interaction.CombatMobilityDestination = targetPoint;
-        this.LogSharedCombatMobilityStatus(
-            interaction,
-            shouldDodgeHazard
-                ? $"{GetCombatEngineDisplayName(engine)} is dodging {activeHazard.ActionLabel} from {activeHazard.SourceName} at {interaction.FateName}."
-                : isTankRoundup
-                    ? $"{GetCombatEngineDisplayName(engine)} is rounding up a {packSize}-mob pack at {interaction.FateName} around {focusTargetName}."
-                : shouldUseSpacing
-                    ? $"{GetCombatEngineDisplayName(engine)} is repositioning at {interaction.FateName} to restore safer ranged spacing around {focusTargetName}."
-                : $"{GetCombatEngineDisplayName(engine)} is moving into range for {interaction.FateName} via {focusTargetName}.",
-            warning: false);
+
+        // Determine status message based on which system is being used
+        string statusMessage;
+        if (usingNewSystem)
+        {
+            statusMessage = $"{this.GetCombatEngineDisplayName(engine)} is repositioning via new avoidance system at {interaction.FateName} around {focusTargetName}.";
+        }
+        else if (shouldDodgeHazard)
+        {
+            statusMessage = $"{this.GetCombatEngineDisplayName(engine)} is dodging {activeHazard.ActionLabel} from {activeHazard.SourceName} at {interaction.FateName}.";
+        }
+        else if (isTankRoundup)
+        {
+            statusMessage = $"{this.GetCombatEngineDisplayName(engine)} is rounding up a {packSize}-mob pack at {interaction.FateName} around {focusTargetName}.";
+        }
+        else if (shouldUseSpacing)
+        {
+            statusMessage = $"{this.GetCombatEngineDisplayName(engine)} is repositioning at {interaction.FateName} to restore safer ranged spacing around {focusTargetName}.";
+        }
+        else
+        {
+            statusMessage = $"{this.GetCombatEngineDisplayName(engine)} is moving into range for {interaction.FateName} via {focusTargetName}.";
+        }
+
+        this.LogSharedCombatMobilityStatus(interaction, statusMessage, warning: false);
     }
 
     private void ResetSharedCombatMobility(FateInteractionState interaction, bool stopMovement)
     {
         if (stopMovement && (interaction.CombatMobilityMoveActive || this.movementIpc.IsPathRunning() || this.movementIpc.IsSimpleMovePathfindInProgress()))
         {
-            this.movementIpc.StopPath();
+            this.EnsureStopMovement("MainWindow.CombatMobility (ResetShared)");
         }
 
         interaction.CombatMobilityMoveActive = false;
@@ -226,10 +278,15 @@ public sealed partial class MainWindow
 
     private bool ShouldUseSharedCombatAvoidance(Vector3 playerPosition, Vector3 focusTargetPosition, IReadOnlyList<IBattleChara> nearbyTargets, float desiredRange)
     {
-        if (desiredRange < 10f)
+        // NEW: Check if melee avoidance is enabled
+        var isMelee = desiredRange < 10f;
+        if (isMelee && !this.configuration.AvoidanceEnableMelee)
         {
             return false;
         }
+
+        // OLD: Hard disable for melee removed - now configurable
+        // if (desiredRange < 10f) { return false; }
 
         var distanceToFocus = Vector3.Distance(playerPosition, focusTargetPosition);
         var closeThreats = nearbyTargets.Count(candidate => Vector2.Distance(candidate.Position.ToVector2(), playerPosition.ToVector2()) <= CombatMobilityThreatRadius);
@@ -350,19 +407,11 @@ public sealed partial class MainWindow
 
     private void LogSharedCombatMobilityStatus(FateInteractionState interaction, string message, bool warning)
     {
-        if ((DateTime.UtcNow - interaction.LastCombatMobilityStatusUtc).TotalSeconds < CombatMobilityStatusIntervalSeconds)
+        if (!this.TryLogCombatStatus(interaction.LastCombatMobilityStatusUtc, CombatMobilityStatusIntervalSeconds, message, warning))
         {
             return;
         }
 
         interaction.LastCombatMobilityStatusUtc = DateTime.UtcNow;
-        if (warning)
-        {
-            this.pluginLog?.Warning(message);
-        }
-        else
-        {
-            this.pluginLog?.Information(message);
-        }
     }
 }

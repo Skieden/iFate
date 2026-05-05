@@ -20,7 +20,27 @@ namespace iFate.Services
 
         public bool CancelAllPathfinds() => this.movement?.CancelAllPathfinds() ?? false;
 
-        public bool StopPath() => this.movement?.StopPath() ?? false;
+        public bool StopPath()
+        {
+            try
+            {
+                if (this.movement is null)
+                {
+                    return false;
+                }
+
+                var stopped = false;
+                try { stopped = this.movement.StopPath(); } catch { stopped = false; }
+                if (stopped) return true;
+
+                // Fallback: try canceling all pathfinds
+                try { return this.movement.CancelAllPathfinds(); } catch { return false; }
+            }
+            catch
+            {
+                return false;
+            }
+        }
 
         public List<Vector3> ListWaypoints() => this.movement?.ListWaypoints() ?? new List<Vector3>();
 

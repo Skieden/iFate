@@ -8,6 +8,7 @@ using FFXIVClientStructs.FFXIV.Client.System.Memory;
 using FFXIVClientStructs.FFXIV.Client.System.String;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using iFate.Services;
+using iFate.Services.Combat;
 using Lumina.Excel.Sheets;
 
 namespace iFate.Windows;
@@ -104,8 +105,6 @@ public sealed partial class MainWindow
             else
             {
                 this.ProcessFateInteractionAutomation();
-                this.ProcessRelicBookAutomation();
-                this.ProcessAnimusEnemyAutomation();
             }
 
             if (this.ProcessPendingRouteTeleport())
@@ -198,7 +197,7 @@ public sealed partial class MainWindow
 
         ImGui.TextColored(
             new Vector4(0.68f, 0.68f, 0.74f, 1f),
-            "Full route playback follows the whole vnavmesh waypoint list into the FATE. Staged objective handoff stops at the computed landing or approach handoff and lets arrival or NPC automation finish, similar to GatherBuddy/Questionable-style travel tasks.");
+            "Full route playback follows the whole vnavmesh waypoint list into the FATE. Staged objective handoff stops at the computed landing or approach handoff and lets arrival or NPC automation finish.");
 
         var moveWhileMounting = this.configuration.MoveWhileMounting;
         if (ImGui.Checkbox("Move while mounting up", ref moveWhileMounting))
@@ -219,40 +218,6 @@ public sealed partial class MainWindow
             this.RecordSettingChange("Automate FATE prompts and NPC interaction", previousValue, automateFateInteraction, "Automation settings");
         }
         ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), "One main switch now covers prompt acceptance and nearby FATE-object interaction. Expand details only if you want to split them again.");
-
-        var continuousFateAutomation = this.configuration.EnableContinuousFateAutomation;
-        if (ImGui.Checkbox("Continuously detect, route, and clear live FATEs", ref continuousFateAutomation))
-        {
-            this.SetContinuousFateAutomationEnabled(continuousFateAutomation, "Automation settings");
-        }
-
-        ImGui.BeginDisabled(!this.HasContinuousFateAutomationArmed());
-        if (ImGui.Button("Turn off continuous farming"))
-        {
-            this.StopContinuousFateAutomationFromUi();
-        }
-        ImGui.EndDisabled();
-        if (ImGui.IsItemHovered())
-        {
-            ImGui.SetTooltip("Disable continuous FATE automation and cancel any active route, arrival, or combat handoff it started.");
-        }
-
-        ImGui.TextColored(
-            new Vector4(0.68f, 0.68f, 0.74f, 1f),
-            "When enabled, iFate keeps selecting the highest-ranked detected live FATE that matches the current tracker filters, completes it with the current arrival and combat settings, then moves to the next one.");
-
-        var preventAfkWhileAutomating = this.configuration.PreventAfkWhileAutomating;
-        if (ImGui.Checkbox("Prevent AFK while automation is armed", ref preventAfkWhileAutomating))
-        {
-            var previousValue = this.configuration.PreventAfkWhileAutomating;
-            this.configuration.PreventAfkWhileAutomating = preventAfkWhileAutomating;
-            this.configuration.Save();
-            this.RecordSettingChange("Prevent AFK while automation is armed", previousValue, preventAfkWhileAutomating, "Automation settings");
-        }
-
-        ImGui.TextColored(
-            new Vector4(0.68f, 0.68f, 0.74f, 1f),
-            "While iFate has an active route, arrival, interaction, or continuous farming session, it can send a low-noise keepalive command every few minutes so the client does not drift into AFK.");
 
         if (ImGui.CollapsingHeader("Interaction details##iFateInteractionAutomationDetails", ImGuiTreeNodeFlags.SpanAvailWidth))
         {
@@ -315,32 +280,6 @@ public sealed partial class MainWindow
         ImGui.TextColored(
             new Vector4(0.68f, 0.68f, 0.74f, 1f),
             "iFate owns routing, landing, level sync, and nearby FATE prompt handling. The selected combat engine takes over only after the arrival flow clears.");
-
-        var enableCombatMobility = this.configuration.EnableCombatMobility;
-        if (ImGui.Checkbox("Combat approach assist", ref enableCombatMobility))
-        {
-            var previousValue = this.configuration.EnableCombatMobility;
-            this.configuration.EnableCombatMobility = enableCombatMobility;
-            this.configuration.Save();
-            this.RecordSettingChange("Combat approach assist", previousValue, enableCombatMobility, "Combat settings");
-        }
-
-        ImGui.TextColored(
-            new Vector4(0.68f, 0.68f, 0.74f, 1f),
-            "While Rotation Solver, Wrath Combo, or BossMod own actions, iFate can still select a live FATE mob and path into combat range so the backend does not stall out of reach.");
-
-        var enableCombatAvoidance = this.configuration.EnableCombatAvoidance;
-        if (ImGui.Checkbox("Combat telegraph avoidance", ref enableCombatAvoidance))
-        {
-            var previousValue = this.configuration.EnableCombatAvoidance;
-            this.configuration.EnableCombatAvoidance = enableCombatAvoidance;
-            this.configuration.Save();
-            this.RecordSettingChange("Combat telegraph avoidance", previousValue, enableCombatAvoidance, "Combat settings");
-        }
-
-        ImGui.TextColored(
-            new Vector4(0.68f, 0.68f, 0.74f, 1f),
-            "iFate can step out of live enemy cast telegraphs using cast targets, ground target locations, and action ranges. On ranged and caster jobs it also falls back to crowd-spacing when FATE mobs collapse onto your position.");
 
         this.DrawCombatEngineSettings();
 
@@ -424,32 +363,94 @@ public sealed partial class MainWindow
         }
     }
 
+    private void DrawOptInAutomationSettings()
+    {
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
+        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Automation opt-ins");
+
+        var continuousFateAutomation = this.configuration.EnableContinuousFateAutomation;
+        if (ImGui.Checkbox("Continuously detect, route, and clear live FATEs", ref continuousFateAutomation))
+        {
+            this.SetContinuousFateAutomationEnabled(continuousFateAutomation, "Automation settings");
+        }
+
+        ImGui.BeginDisabled(!this.HasContinuousFateAutomationArmed());
+        if (ImGui.Button("Turn off continuous farming"))
+        {
+            this.StopContinuousFateAutomationFromUi();
+        }
+        ImGui.EndDisabled();
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip("Disable continuous FATE automation and cancel any active route, arrival, or combat handoff it started.");
+        }
+
+        ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), "Disclaimer: this can trigger long-running unattended automation cycles.");
+        ImGui.TextColored(
+            new Vector4(0.68f, 0.68f, 0.74f, 1f),
+            "Reason: use this when you want uninterrupted farm loops across multiple live FATEs.");
+
+        var preventAfkWhileAutomating = this.configuration.PreventAfkWhileAutomating;
+        if (ImGui.Checkbox("Prevent AFK while automation is armed", ref preventAfkWhileAutomating))
+        {
+            var previousValue = this.configuration.PreventAfkWhileAutomating;
+            this.configuration.PreventAfkWhileAutomating = preventAfkWhileAutomating;
+            this.configuration.Save();
+            this.RecordSettingChange("Prevent AFK while automation is armed", previousValue, preventAfkWhileAutomating, "Automation settings");
+        }
+
+        ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), "Disclaimer: keepalive behavior sends periodic anti-idle input while automation is active.");
+        ImGui.TextColored(
+            new Vector4(0.68f, 0.68f, 0.74f, 1f),
+            "Reason: use this to avoid AFK interruptions during long automation sessions.");
+
+        var enableCombatMobility = this.configuration.EnableCombatMobility;
+        if (ImGui.Checkbox("Combat approach assist", ref enableCombatMobility))
+        {
+            var previousValue = this.configuration.EnableCombatMobility;
+            this.configuration.EnableCombatMobility = enableCombatMobility;
+            this.configuration.Save();
+            this.RecordSettingChange("Combat approach assist", previousValue, enableCombatMobility, "Combat settings");
+        }
+
+        ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), "Disclaimer: movement corrections during combat can alter your manual positioning.");
+        ImGui.TextColored(
+            new Vector4(0.68f, 0.68f, 0.74f, 1f),
+            "Reason: use this when your combat backend stalls because targets stay out of range.");
+
+        var enableCombatAvoidance = this.configuration.EnableCombatAvoidance;
+        if (ImGui.Checkbox("Combat telegraph avoidance", ref enableCombatAvoidance))
+        {
+            var previousValue = this.configuration.EnableCombatAvoidance;
+            this.configuration.EnableCombatAvoidance = enableCombatAvoidance;
+            this.configuration.Save();
+            this.RecordSettingChange("Combat telegraph avoidance", previousValue, enableCombatAvoidance, "Combat settings");
+        }
+
+        ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), "Disclaimer: reposition decisions are heuristic and may differ from your preferred movement path.");
+        ImGui.TextColored(
+            new Vector4(0.68f, 0.68f, 0.74f, 1f),
+            "Reason: use this to reduce avoidable telegraph hits during automated combat handoff.");
+
+        var useNewSystem = this.configuration.UseNewAvoidanceSystem;
+        if (ImGui.Checkbox("Use new avoidance system (experimental)", ref useNewSystem))
+        {
+            this.configuration.UseNewAvoidanceSystem = useNewSystem;
+            this.configuration.Save();
+        }
+
+        ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), "Disclaimer: experimental behavior can change and may need tuning between builds.");
+        ImGui.TextColored(
+            new Vector4(0.68f, 0.68f, 0.74f, 1f),
+            "Reason: use this to test predictive hazard handling and improved safe-position scoring.");
+    }
+
     private void DrawRouteMountSelector()
     {
-        var preview = this.routeMountChoices.FirstOrDefault(choice => choice.RowId == this.configuration.RouteMountRowId)?.Name ?? "Mount roulette";
-        if (!ImGui.BeginCombo("Route mount", preview))
-        {
-            return;
-        }
-
-        foreach (var choice in this.routeMountChoices)
-        {
-            var selected = this.configuration.RouteMountRowId == choice.RowId;
-            if (ImGui.Selectable(choice.Name, selected))
-            {
-                var previousValue = preview;
-                this.configuration.RouteMountRowId = choice.RowId;
-                this.configuration.Save();
-                this.RecordSettingChange("Route mount", previousValue, choice.Name, "Movement settings");
-            }
-
-            if (selected)
-            {
-                ImGui.SetItemDefaultFocus();
-            }
-        }
-
-        ImGui.EndCombo();
+        // Disabled: route mount selector removed from iFate UI to avoid duplicate dropdowns.
+        return;
     }
 
     private static string GetMovementRoutingDisplayName(MovementRoutingKind routing)
@@ -521,7 +522,6 @@ public sealed partial class MainWindow
             liveFate is not null ? this.ResolveLiveFateRouteDestination(liveFate) : fate.Position,
             DateTime.UtcNow,
             RouteAutomationKind.Fate,
-            null,
             DateTime.MinValue);
         this.ResetRouteRetryBackoff();
         this.ClearRouteStallHistory();
@@ -558,6 +558,102 @@ public sealed partial class MainWindow
         else
         {
             this.SetRouteActionStatus($"Heading to {fate.Name}.", new Vector4(0.44f, 0.86f, 0.58f, 1f));
+        }
+
+        this.EnsureRouteNavigation();
+    }
+
+    private void StartRouteToPosition(string key, uint territoryTypeRowId, Vector3 destination, string name, ActivityJournalOrigin origin = ActivityJournalOrigin.Manual, string trigger = "Route requested")
+    {
+        using var activityScope = this.PushActivityContext(origin, "Routing", key, name);
+        this.RecordActivity(origin, "Routing", trigger, $"Preparing route to {name} in territory {territoryTypeRowId}.", key, name);
+        this.ClearAutomationSafetyLockout();
+
+        if (!this.configuration.UseNavigation)
+        {
+            this.SetRouteActionStatus("Navigation is off in Controls.", new Vector4(0.92f, 0.42f, 0.42f, 1f));
+            return;
+        }
+
+        if (!this.movementIpc.IsVnavmeshReady())
+        {
+            this.SetRouteActionStatus("vnavmesh isn't ready yet.", new Vector4(0.92f, 0.42f, 0.42f, 1f));
+            return;
+        }
+
+        var localPlayer = this.objectTable.LocalPlayer;
+        if (localPlayer is null)
+        {
+            this.SetRouteActionStatus("Your position hasn't loaded yet.", new Vector4(0.92f, 0.42f, 0.42f, 1f));
+            return;
+        }
+
+        if (this.IsTeleportOperationActive(out var busyDetail))
+        {
+            this.RecordActivity(origin, "Routing", "Route blocked by active teleport", busyDetail, key, name);
+            this.SetRouteActionStatus(busyDetail, new Vector4(0.84f, 0.76f, 0.50f, 1f));
+            return;
+        }
+
+        var routePlan = this.AssessRouteStartPlan(territoryTypeRowId, destination);
+        if (routePlan.Mode == RouteStartMode.Unreachable)
+        {
+            this.SetRouteActionStatus($"{name} is in another zone, and I couldn't find an unlocked aetheryte for it.", new Vector4(0.92f, 0.42f, 0.42f, 1f));
+            return;
+        }
+
+        this.ResetNavigationWork();
+        this.activeArrival = null;
+        if (this.activeFateInteraction is { } activeInteraction)
+        {
+            this.FinalizeCombatLearningAttempt(activeInteraction, completed: false, DateTime.UtcNow);
+        }
+
+        this.activeFateInteraction = null;
+        this.activeRouteTeleport = null;
+        this.activeRoute = new ActiveRouteState(
+            key,
+            name,
+            territoryTypeRowId,
+            destination,
+            DateTime.UtcNow,
+            RouteAutomationKind.Fate,
+            DateTime.MinValue);
+        this.ResetRouteRetryBackoff();
+        this.ClearRouteStallHistory();
+        this.lastRouteKickUtc = DateTime.MinValue;
+        this.lastNavigationProgressPosition = localPlayer.Position;
+        this.lastNavigationProgressUtc = DateTime.UtcNow;
+
+        if (this.pendingPostFateMount is not null && !this.IsMounted())
+        {
+            this.SetRouteActionStatus($"Still finishing the post-fate mount before heading to {name}.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+            return;
+        }
+
+        if (routePlan.UseTeleport && routePlan.TeleportHint is not null)
+        {
+            if (this.IsAtRouteAetheryte(routePlan.TeleportHint))
+            {
+                this.SetRouteActionStatus($"Already at {routePlan.TeleportHint.Name}; heading to {name} from here.", new Vector4(0.44f, 0.86f, 0.58f, 1f));
+            }
+            else if (this.TryBeginRouteTeleport(routePlan))
+            {
+                return;
+            }
+
+            if (routePlan.Mode == RouteStartMode.TeleportRequired)
+            {
+                this.activeRoute = null;
+                this.SetRouteActionStatus($"Couldn't start the teleport to {routePlan.TeleportHint.Name}, so I canceled the route.", new Vector4(0.92f, 0.42f, 0.42f, 1f));
+                return;
+            }
+
+            this.SetRouteActionStatus($"Couldn't start the teleport to {routePlan.TeleportHint.Name}, so I'm heading out from here instead.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+        }
+        else
+        {
+            this.SetRouteActionStatus($"Heading to {name}.", new Vector4(0.44f, 0.86f, 0.58f, 1f));
         }
 
         this.EnsureRouteNavigation();
@@ -612,7 +708,7 @@ public sealed partial class MainWindow
         }
 
         var localPlayer = this.objectTable.LocalPlayer;
-        if (localPlayer is null || !this.TryTeleportToAetheryte(routePlan.TeleportHint))
+        if (localPlayer is null)
         {
             return false;
         }
@@ -620,14 +716,14 @@ public sealed partial class MainWindow
         this.ResetNavigationWork();
         this.activeRouteTeleport = new RouteTeleportState(
             routePlan.TeleportHint,
-            DateTime.UtcNow,
+            DateTime.MinValue,
             localPlayer.Position,
             routePlan.Mode == RouteStartMode.TeleportRequired,
             null);
         this.SetRouteActionStatus(
             routePlan.Mode == RouteStartMode.TeleportRequired
-                ? $"Teleporting to {routePlan.TeleportHint.Name} first, then heading to {this.activeRoute.FateName}."
-                : $"Teleporting to {routePlan.TeleportHint.Name} first; it's the quickest way to {this.activeRoute.FateName}.",
+                ? $"Mounting up before teleporting to {routePlan.TeleportHint.Name}, then heading to {this.activeRoute.FateName}."
+                : $"Mounting up before teleporting to {routePlan.TeleportHint.Name}; it's the quickest way to {this.activeRoute.FateName}.",
             new Vector4(0.84f, 0.76f, 0.50f, 1f));
         return true;
     }
@@ -648,6 +744,36 @@ public sealed partial class MainWindow
             return true;
         }
 
+        if (this.activeRouteTeleport.StartedUtc == DateTime.MinValue)
+        {
+            var aetheryteName = this.activeRouteTeleport.TeleportHint.Name;
+            if (!this.IsMounted())
+            {
+                if (!this.IsMountedOrMounting() && this.CanMount())
+                {
+                    this.TryMountUp();
+                }
+
+                this.SetRouteActionStatus($"Mounting up before teleporting to {aetheryteName}.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+                return true;
+            }
+
+            if (!this.TryTeleportToAetheryte(this.activeRouteTeleport.TeleportHint))
+            {
+                this.SetRouteActionStatus($"Waiting to teleport to {aetheryteName}.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+                return true;
+            }
+
+            this.activeRouteTeleport = this.activeRouteTeleport with
+            {
+                StartedUtc = DateTime.UtcNow,
+                StartPosition = localPlayer.Position,
+            };
+
+            this.SetRouteActionStatus($"Teleporting to {aetheryteName} now that you're mounted.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+            return true;
+        }
+
         var sameTerritoryAsTarget = this.clientState.TerritoryType == this.activeRoute.TerritoryTypeRowId;
         var playerWorld = new Vector2(localPlayer.Position.X, localPlayer.Position.Z);
         var nearPlannedAetheryte = sameTerritoryAsTarget
@@ -663,25 +789,13 @@ public sealed partial class MainWindow
                 : this.activeRouteTeleport;
             this.activeRouteTeleport = completedTeleport;
 
-            if (this.activeRoute.Kind == RouteAutomationKind.AnimusEnemy
-                && this.activeRoute.AnimusEnemyContext is { } enemyContext)
-            {
-                var refreshedContext = this.RefreshAnimusEnemyRouteContextDestination(enemyContext);
-                this.activeRoute = this.activeRoute with
-                {
-                    TerritoryTypeRowId = refreshedContext.TerritoryTypeRowId,
-                    Destination = refreshedContext.Destination,
-                    AnimusEnemyContext = refreshedContext,
-                };
-            }
-
             if (this.IsMountedOrMounting() || this.CanMount())
             {
                 this.ResetActiveRouteMountWait();
             }
 
             var horizontalDistance = Vector2.Distance(localPlayer.Position.ToVector2(), this.activeRoute.Destination.ToVector2());
-            var shouldMountForGroundRoute = this.ShouldMountForRoute(this.activeRoute.Destination, this.activeRoute.Kind == RouteAutomationKind.AnimusEnemy);
+            var shouldMountForGroundRoute = this.ShouldMountForRoute(this.activeRoute.Destination, false);
             var flightEligible = this.ShouldFly(this.activeRoute.Destination, horizontalDistance, out _);
             if (flightEligible || shouldMountForGroundRoute)
             {
@@ -705,6 +819,16 @@ public sealed partial class MainWindow
                         if (waitedSeconds < RouteTeleportMountWaitSeconds)
                         {
                             this.SetRouteActionStatus(waitReason, new Vector4(0.84f, 0.76f, 0.50f, 1f));
+                            return true;
+                        }
+
+                        if (this.activeRoute.Kind == RouteAutomationKind.Fate)
+                        {
+                            this.SetRouteActionStatus(
+                                flightEligible
+                                    ? $"Made it to {aetheryteName}, but mount is still unavailable, so I'm waiting before flying to {fateName}."
+                                    : $"Made it to {aetheryteName}, but mount is still unavailable, so I'm waiting before heading to {fateName}.",
+                                new Vector4(0.84f, 0.76f, 0.50f, 1f));
                             return true;
                         }
 
@@ -767,15 +891,78 @@ public sealed partial class MainWindow
 
     private void StopRouteFromUi()
     {
-        this.RecordManualActivity("Routing", "Stop requested from UI", this.activeRoute?.FateName ?? this.activeArrival?.FateName ?? this.activeFateInteraction?.FateName ?? "No active objective.");
-        var disabledContinuousAutomation = this.DisableContinuousFateAutomation();
-        this.ClearPendingPostFateMount();
-        this.StopMovementInternal(clearRoute: true);
-        this.SetRouteActionStatus(
-            disabledContinuousAutomation
-                ? "Stopped moving, and continuous FATE automation is off."
-                : "Stopped moving.",
-            new Vector4(0.84f, 0.76f, 0.50f, 1f));
+        this.StopEverythingFromUi("Stop requested from UI (route)");
+    }
+
+    private void StopEverythingFromUi(string reason = "Stop requested from UI")
+    {
+        try
+        {
+            using var activity = this.PushActivityContext(ActivityJournalOrigin.Manual, "Stop");
+            this.RecordManualActivity("Stop", reason);
+
+            var hadContinuous = this.DisableContinuousFateAutomation();
+            this.pluginLog?.Information("GlobalStop: DisableContinuousFateAutomation returned {HadContinuous}", hadContinuous);
+
+            this.ClearPendingPostFateMount();
+            this.pendingFateChainContinuation = null;
+            this.pluginLog?.Information("GlobalStop: Cleared pending post-fate mount and fate chain continuation");
+
+            // Stop periodic audit if running
+            try { this.selfAuditService?.StopPeriodicAudit(); this.pluginLog?.Information("GlobalStop: Stopped self-audit service"); } catch (Exception ex) { this.pluginLog?.Warning(ex, "GlobalStop: selfAuditService.StopPeriodicAudit threw"); }
+
+            // Forcefully stop combat engines and movement
+            try { this.ForceStopAllCombatEngines(); this.pluginLog?.Information("GlobalStop: ForceStopAllCombatEngines completed"); } catch (Exception ex) { this.pluginLog?.Warning(ex, "GlobalStop: ForceStopAllCombatEngines threw"); }
+            try { this.StopMovementInternal(clearRoute: true); this.pluginLog?.Information("GlobalStop: StopMovementInternal(clearRoute:true) completed"); } catch (Exception ex) { this.pluginLog?.Warning(ex, "GlobalStop: StopMovementInternal threw"); }
+            try { this.EnsureStopMovement("StopEverythingFromUi"); this.pluginLog?.Information("GlobalStop: EnsureStopMovement invoked"); } catch (Exception ex) { this.pluginLog?.Warning(ex, "GlobalStop: EnsureStopMovement threw"); }
+
+            this.SetRouteActionStatus(
+                hadContinuous ? "Stopped everything; continuous FATE automation is off." : "Stopped everything.",
+                new Vector4(0.92f, 0.42f, 0.42f, 1f));
+            this.UpdateAutomationStageSnapshot();
+
+            // Emit a structured telemetry snapshot so runtime logs can be used to assert all subsystems are stopped
+            try { this.EmitStopTelemetrySnapshot(reason); } catch (Exception ex) { this.pluginLog?.Warning(ex, "GlobalStop: EmitStopTelemetrySnapshot threw"); }
+        }
+        catch (Exception ex)
+        {
+            this.pluginLog?.Warning(ex, "StopEverythingFromUi threw");
+        }
+    }
+
+    private void EmitStopTelemetrySnapshot(string source)
+    {
+        var activeRouteKey = this.activeRoute?.FateKey ?? "<null>";
+        var activeArrivalKey = this.activeArrival?.FateKey ?? "<null>";
+        var activeFateKey = this.activeFateInteraction?.FateKey ?? "<null>";
+        var pendingPostMount = this.pendingPostFateMount is not null;
+        var pendingChain = this.pendingFateChainContinuation is not null;
+        var continuous = this.configuration?.EnableContinuousFateAutomation ?? false;
+
+        this.pluginLog?.Information(
+            "StopSnapshot {Source}: activeRoute={ActiveRoute} activeArrival={ActiveArrival} activeFateInteraction={ActiveFate} pendingPostFateMount={PendingPost} pendingFateChainContinuation={PendingChain} continuousAutomation={Continuous}",
+            source,
+            activeRouteKey,
+            activeArrivalKey,
+            activeFateKey,
+            pendingPostMount,
+            pendingChain,
+            continuous);
+    }
+
+    // Public helper to allow external triggers (commands/tests) to emit the stop snapshot
+    public void TriggerStopSnapshot(string source = "manual")
+    {
+        try
+        {
+            this.RecordManualActivity("StopSnapshot", "Triggered stop snapshot via command", source);
+            this.EmitStopTelemetrySnapshot(source);
+            try { this.ShowToast("Stop snapshot emitted.", 2000, new Vector4(0.2f, 0.6f, 1f, 1f)); } catch { }
+        }
+        catch (Exception ex)
+        {
+            this.pluginLog?.Warning(ex, "TriggerStopSnapshot threw");
+        }
     }
 
     private bool ShouldMountForRoute(Vector3 destination, bool preferMount = false)
@@ -803,7 +990,7 @@ public sealed partial class MainWindow
 
     private float GetFlightDistanceThreshold()
         => Math.Max(5f, this.configuration.FlightBiasDistance);
-    
+
     private float GetOnFootFlightDistanceThreshold()
         => Math.Max(this.GetFlightDistanceThreshold(), this.GetMountDistanceThreshold());
 
@@ -839,6 +1026,11 @@ public sealed partial class MainWindow
     private bool ShouldBypassMountUpForShortRoute(IReadOnlyList<Vector3> path, out float routeDistance)
     {
         routeDistance = 0f;
+
+        if (this.activeRoute?.Kind == RouteAutomationKind.Fate)
+        {
+            return false;
+        }
 
         if (!this.configuration.MoveWhileMounting
             || !this.routeNavigation.MountingUp
@@ -1030,13 +1222,40 @@ public sealed partial class MainWindow
         var horizontalDistance = Vector2.Distance(localPlayer.Position.ToVector2(), destination.ToVector2());
         var mountDistanceThreshold = this.GetMountDistanceThreshold();
         var flightDistanceThreshold = this.GetFlightDistanceThreshold();
+        var mountRequiredForFateRoute = this.activeRoute?.Kind == RouteAutomationKind.Fate;
+        var routeMountSatisfied = this.IsMounted() || this.IsInFlight() || this.IsDiving();
+        if (mountRequiredForFateRoute && !routeMountSatisfied)
+        {
+            if (!this.IsMountedOrMounting())
+            {
+                if (!this.CanMount())
+                {
+                    if (this.TryDeferActiveRouteRetry(destination, "Waiting for mount availability before routing to the FATE.", logWarning: false))
+                    {
+                        return RouteQueueAttemptResult.Deferred;
+                    }
+
+                    this.SetRouteActionStatus("Waiting for mount availability before routing to the FATE.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+                    return RouteQueueAttemptResult.Failed;
+                }
+
+                if (!this.TryMountUp())
+                {
+                    this.SetRouteActionStatus("Trying to mount up before routing to the FATE.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+                    return RouteQueueAttemptResult.Failed;
+                }
+            }
+
+            this.SetRouteActionStatus("Mounting up before routing to the FATE.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+            return RouteQueueAttemptResult.Failed;
+        }
         var canMount = this.CanMount();
         if (canMount || this.IsMountedOrMounting())
         {
             this.ResetActiveRouteMountWait();
         }
 
-        var shouldMount = this.ShouldMountForRoute(destination, this.activeRoute?.Kind == RouteAutomationKind.AnimusEnemy) && canMount;
+        var shouldMount = this.ShouldMountForRoute(destination, false) && canMount;
         var flightEligible = this.ShouldFly(destination, horizontalDistance, out var flightReason);
         var shouldFly = flightEligible;
         var currentlyAirborne = this.IsInFlight() || this.IsDiving();
@@ -1060,6 +1279,17 @@ public sealed partial class MainWindow
                 shouldFly = false;
                 flightEligible = false;
                 flightReason = $"ground-only: mount unavailable after waiting {RouteTeleportMountWaitSeconds:0}s";
+                if (mountRequiredForFateRoute)
+                {
+                    if (this.TryDeferActiveRouteRetry(destination, "Mount is still unavailable; waiting before routing to the FATE.", logWarning: false))
+                    {
+                        return RouteQueueAttemptResult.Deferred;
+                    }
+
+                    this.SetRouteActionStatus("Mount is still unavailable; waiting before routing to the FATE.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+                    return RouteQueueAttemptResult.Failed;
+                }
+
                 this.SetRouteActionStatus("Mount stayed unavailable, so I'm continuing on foot.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
             }
 
@@ -1167,7 +1397,8 @@ public sealed partial class MainWindow
             var queuedWaypoints = this.movementIpc.ListWaypoints();
             if (queuedWaypoints.Count > 0 && queuedWaypoints.Count < this.routeNavigation.LandSwitchWaypointCount)
             {
-                this.movementIpc.StopPath();
+                this.EnsureStopMovement("MainWindow.Movement (LandingHandoff)");
+
                 if (this.TryStartWaypointPlayback(queuedWaypoints, false, "landing handoff"))
                 {
                     this.routeNavigation.Flying = false;
@@ -1193,7 +1424,8 @@ public sealed partial class MainWindow
             if (this.routeNavigation.UsesSimpleMove)
             {
                 this.routeNavigation.MountingUp = false;
-                this.movementIpc.StopPath();
+                this.EnsureStopMovement("MainWindow.Movement (MountingUp.SimpleMove)");
+
                 if (!this.movementIpc.PathfindAndMoveTo(this.routeNavigation.Destination, true))
                 {
                     this.StopMovementInternal(clearRoute: true);
@@ -1208,7 +1440,7 @@ public sealed partial class MainWindow
             }
 
             var destination = this.routeNavigation.Destination;
-            this.movementIpc.StopPath();
+            this.EnsureStopMovement("MainWindow.Movement (MountingUp.Requeue)");
             this.routeNavigation.MountingUp = false;
             this.pluginLog?.Information("Mount-up completed; re-queuing flight route from current position to {Destination}", destination);
             var queueResult = this.TryQueueRouteNavigation(destination, "Mounted up, and I'm waiting to re-queue the flight path.");
@@ -1378,7 +1610,7 @@ public sealed partial class MainWindow
             RemoveWaypointsBehindPlayer(path, this.objectTable.LocalPlayer?.Position ?? Vector3.Zero);
         }
 
-        this.movementIpc.StopPath();
+        this.EnsureStopMovement("MainWindow.Movement (StartWaypointPlayback)");
         if (!this.TryStartWaypointPlayback(path, this.routeNavigation.Flying && !this.routeNavigation.MountingUp, "initial route"))
         {
             if (!this.TryStartSimpleMoveFallback(this.routeNavigation.Destination, this.routeNavigation.Flying, "The generated waypoint list didn't stick, so I switched to SimpleMove."))
@@ -1409,33 +1641,10 @@ public sealed partial class MainWindow
         var liveFate = this.GetLiveFateByKey(this.activeRoute.FateKey);
         var horizontalDistance = Vector2.Distance(localPlayer.Position.ToVector2(), this.activeRoute.Destination.ToVector2());
         var verticalDistance = Math.Abs(localPlayer.Position.Y - this.activeRoute.Destination.Y);
-        var arrivalThreshold = this.activeRoute.Kind == RouteAutomationKind.AnimusEnemy
-            ? AnimusEnemyArrivalDistance
-            : this.ResolveFateArrivalThreshold(liveFate);
+        var arrivalThreshold = this.ResolveFateArrivalThreshold(liveFate);
         if (horizontalDistance > arrivalThreshold || verticalDistance > 30f)
         {
             return false;
-        }
-
-        if (this.activeRoute.Kind == RouteAutomationKind.AnimusEnemy)
-        {
-            if (this.activeRoute.AnimusEnemyContext is not { } enemyContext)
-            {
-                this.activeRoute = null;
-                this.ResetNavigationWork();
-                return true;
-            }
-
-            this.pluginLog?.Information("Reached Animus enemy objective anchor for {ObjectiveTitle}.", enemyContext.ObjectiveTitle);
-            this.activeRoute = null;
-            this.ResetRouteRetryBackoff();
-            this.ResetNavigationWork();
-            this.lastArrivalActionUtc = DateTime.MinValue;
-            this.lastArrivalLandingRequestUtc = DateTime.MinValue;
-            this.lastArrivalLandingPoint = Vector3.Zero;
-            this.BeginAnimusEnemyAutomation(enemyContext);
-            this.ProcessAnimusEnemyAutomation();
-            return true;
         }
 
         if (liveFate is null)
@@ -1547,7 +1756,8 @@ public sealed partial class MainWindow
 
         if (this.IsInFlight() || this.IsDiving() || this.IsMounted())
         {
-            this.movementIpc.StopPath();
+            this.EnsureStopMovement("MainWindow.Movement (ArrivalFinalize)");
+
             if (this.TryDismount())
             {
                 this.pluginLog?.Information("Finalizing arrival for {FateName}; forcing immediate landing/dismount.", this.activeArrival.FateName);
@@ -1772,7 +1982,7 @@ public sealed partial class MainWindow
 
     private void StopMovementInternal(bool clearRoute)
     {
-        this.ResetNavigationWork();
+        this.ResetNavigationWork(forceStopPlayback: true);
         this.ResetRouteRetryBackoff();
         this.ClearRouteStallHistory();
         this.DisableAutoMove();
@@ -1790,12 +2000,57 @@ public sealed partial class MainWindow
                 this.FinalizeCombatLearningAttempt(clearedInteraction, completed: false, DateTime.UtcNow);
             }
 
+            // Forcefully clear all combat engine state and pending actions
+            this.ForceStopAllCombatEngines();
+
             this.activeRoute = null;
             this.activeArrival = null;
             this.activeFateInteraction = null;
             this.activeRouteTeleport = null;
-            this.activeAnimusEnemyAutomation = null;
         }
+    }
+
+    // Ensures all combat engine state and pending actions are forcefully stopped
+    private void ForceStopAllCombatEngines()
+    {
+        if (this.activeFateInteraction is not { } interaction)
+        {
+            return;
+        }
+
+        // Stop any remaining combat sessions or automation in all engines
+        // (Extend this as needed for other engines)
+        try { this.StopNativeCombatSession(interaction, "Force stop (UI)", true); } catch { }
+        try { this.StopWrathComboCombatSession(interaction, "Force stop (UI)", true); } catch { }
+        try { this.StopRotationSolverCombatSession(interaction, "Force stop (UI)", true); } catch { }
+        try { this.StopBossModCombatSession(interaction, "Force stop (UI)", true); } catch { }
+    }
+
+    private void EnsureStopMovement(string caller)
+    {
+        try
+        {
+            var __movementStopResult = this.movementIpc.StopPath();
+            try { this.pluginLog?.Information("MovementIpc.StopPath called from {0}: result={1}", caller ?? "MainWindow.Movement", __movementStopResult); } catch { }
+        }
+        catch (Exception ex)
+        {
+            try { this.pluginLog?.Warning(ex, "MovementIpc.StopPath threw in {0}", caller ?? "MainWindow.Movement"); } catch { }
+        }
+    }
+
+    private bool DrawStopButton(string label, Vector2 size)
+    {
+        var danger = new Vector4(0.92f, 0.42f, 0.42f, 1f);
+        var dangerHover = new Vector4(1f, 0.5f, 0.5f, 1f);
+        var dangerActive = new Vector4(0.8f, 0.28f, 0.28f, 1f);
+        ImGui.PushStyleColor(ImGuiCol.Button, danger);
+        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, dangerHover);
+        ImGui.PushStyleColor(ImGuiCol.ButtonActive, dangerActive);
+        var pressed = ImGui.Button(label, size);
+        ImGui.PopStyleColor(3);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Stops movement, automation, and combat engines.");
+        return pressed;
     }
 
     private bool TryDeferActiveRouteRetry(Vector3 destination, string statusMessage, bool logWarning = true)
@@ -1879,42 +2134,25 @@ public sealed partial class MainWindow
         }
     }
 
-    private unsafe bool TryExecuteGameCommand(string command)
+    private bool TryExecuteGameCommand(string command)
     {
         if (string.IsNullOrWhiteSpace(command) || !command.StartsWith('/'))
         {
             return false;
         }
 
-        var uiModule = UIModule.Instance();
-        if (uiModule == null)
-        {
-            return false;
-        }
-
-        Utf8String* payload = null;
         try
         {
-            payload = Utf8String.FromString(command);
-            uiModule->ProcessChatBoxEntry(payload, IntPtr.Zero, false);
-            return true;
+            return ClientInterop.TryExecuteGameCommand(command);
         }
         catch (Exception ex)
         {
             this.pluginLog?.Warning(ex, "Failed to dispatch game command {Command}.", command);
             return false;
         }
-        finally
-        {
-            if (payload != null)
-            {
-                payload->Dtor();
-                IMemorySpace.Free<Utf8String>(payload);
-            }
-        }
     }
 
-    private unsafe bool TryJumpForUnstuck(string statusMessage)
+    private bool TryJumpForUnstuck(string statusMessage)
     {
         var now = DateTime.UtcNow;
         if ((now - this.lastUnstuckJumpUtc).TotalSeconds < RouteUnstuckJumpCooldownSeconds
@@ -1925,10 +2163,8 @@ public sealed partial class MainWindow
             return false;
         }
 
-        var actionManager = ActionManager.Instance();
-        if (actionManager is null
-            || actionManager->GetActionStatus(ActionType.GeneralAction, 2, 3758096384uL, true, true, null) != 0
-            || !actionManager->UseAction(ActionType.GeneralAction, 2, 3758096384uL, 0, 0, 0, null))
+        if (!ClientInterop.IsActionReady(ActionType.GeneralAction, 2)
+            || !ClientInterop.UseAction(ActionType.GeneralAction, 2))
         {
             return false;
         }
@@ -1946,14 +2182,15 @@ public sealed partial class MainWindow
         return true;
     }
 
-    private void ResetNavigationWork()
+    private void ResetNavigationWork(bool forceStopPlayback = false)
     {
         var pendingTask = this.routeNavigation.Task;
         var cancellation = this.routeNavigation.Cancellation;
 
-        var preservePlayback = this.movementIpc.IsPathRunning()
-            || this.movementIpc.IsSimpleMovePathfindInProgress()
-            || this.routeNavigation.PlaybackStartedUtc != DateTime.MinValue;
+        var preservePlayback = !forceStopPlayback
+            && (this.movementIpc.IsPathRunning()
+                || this.movementIpc.IsSimpleMovePathfindInProgress()
+                || this.routeNavigation.PlaybackStartedUtc != DateTime.MinValue);
 
         if (!preservePlayback)
         {
@@ -1984,7 +2221,7 @@ public sealed partial class MainWindow
 
             this.routeNavigation = new RouteNavigationState();
             this.movementIpc.CancelAllPathfinds();
-            this.movementIpc.StopPath();
+            this.EnsureStopMovement("MainWindow.Movement (ResetNavigationWork)");
         }
         else
         {
@@ -2303,31 +2540,27 @@ public sealed partial class MainWindow
             return false;
         }
 
-        unsafe
+        if (!ClientInterop.IsPlayerStateAvailable())
         {
-            var playerState = FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState.Instance();
-            if (playerState is null)
-            {
-                reason = "ground-only: player state unavailable";
-                return false;
-            }
-
-            var unlocked = playerState->IsAetherCurrentZoneComplete(territory.AetherCurrentCompFlgSet.RowId);
-            if (horizontalDistance < effectiveFlightDistanceThreshold && !this.IsInFlight() && !this.IsDiving())
-            {
-                reason = $"ground-only: distance {horizontalDistance:0.0} below flight threshold {effectiveFlightDistanceThreshold:0.0}";
-                return false;
-            }
-
-            if (unlocked)
-            {
-                reason = "flight queued: zone flight unlocked";
-                return true;
-            }
-
-            reason = "ground-only: flight not unlocked in current territory";
+            reason = "ground-only: player state unavailable";
             return false;
         }
+
+        var unlocked = ClientInterop.IsAetherCurrentZoneComplete(territory.AetherCurrentCompFlgSet.RowId);
+        if (horizontalDistance < effectiveFlightDistanceThreshold && !this.IsInFlight() && !this.IsDiving())
+        {
+            reason = $"ground-only: distance {horizontalDistance:0.0} below flight threshold {effectiveFlightDistanceThreshold:0.0}";
+            return false;
+        }
+
+        if (unlocked)
+        {
+            reason = "flight queued: zone flight unlocked";
+            return true;
+        }
+
+        reason = "ground-only: flight not unlocked in current territory";
+        return false;
     }
 
     private void TryTriggerSprintIfNeeded(IReadOnlyList<Vector3> waypoints, bool flying)
@@ -2372,80 +2605,61 @@ public sealed partial class MainWindow
 
     private static float GetSprintDistanceThreshold()
     {
-        unsafe
+        var id = ClientInterop.GetCurrentTerritoryIntendedUseId();
+        if (id < 0) return 30f;
+
+        return id switch
         {
-            var gameMain = GameMain.Instance();
-            if (gameMain is null)
-            {
-                return 30f;
-            }
-
-            return (int)gameMain->CurrentTerritoryIntendedUseId switch
-            {
-                0 or 7 or 13 or 14 or 15 or 19 or 23 or 29 => 30f,
-                _ => 100f,
-            };
-        }
+            0 or 7 or 13 or 14 or 15 or 19 or 23 or 29 => 30f,
+            _ => 100f,
+        };
     }
 
-    private unsafe bool TryUseSprint()
+    private bool TryUseSprint()
     {
-        var actionManager = ActionManager.Instance();
-        return actionManager is not null
-            && actionManager->GetActionStatus(ActionType.GeneralAction, 4, 3758096384uL, true, true, null) == 0
-            && actionManager->UseAction(ActionType.GeneralAction, 4, 3758096384uL, 0, 0, 0, null);
+        return ClientInterop.IsActionReady(ActionType.GeneralAction, 4)
+            && ClientInterop.UseAction(ActionType.GeneralAction, 4);
     }
 
-    private unsafe bool CanMount()
+    private bool CanMount()
     {
-        var actionManager = ActionManager.Instance();
-        return actionManager is not null
-            && actionManager->GetActionStatus(ActionType.Mount, 0, 3758096384uL, true, true, null) == 0;
+        return ClientInterop.IsActionReady(ActionType.Mount, 0);
     }
 
-    private unsafe bool TryMountUp()
+    private bool TryMountUp()
     {
         if (this.IsMountedOrMounting())
         {
             return true;
         }
 
-        var actionManager = ActionManager.Instance();
-        if (actionManager is null)
-        {
-            return false;
-        }
-
         var preferredMount = this.configuration.RouteMountRowId;
         if (preferredMount > 0
             && this.routeMountChoices.Any(choice => choice.RowId == preferredMount)
             && this.IsMountUnlocked(preferredMount)
-            && actionManager->GetActionStatus(ActionType.Mount, preferredMount, 3758096384uL, true, true, null) == 0)
+            && ClientInterop.IsActionReady(ActionType.Mount, preferredMount))
         {
-            return actionManager->UseAction(ActionType.Mount, preferredMount, 3758096384uL, 0, 0, 0, null);
+            return ClientInterop.UseAction(ActionType.Mount, preferredMount);
         }
 
-        return actionManager->GetActionStatus(ActionType.GeneralAction, 24, 3758096384uL, true, true, null) == 0
-            && actionManager->UseAction(ActionType.GeneralAction, 24, 3758096384uL, 0, 0, 0, null);
+        return ClientInterop.IsActionReady(ActionType.GeneralAction, 24)
+            && ClientInterop.UseAction(ActionType.GeneralAction, 24);
     }
 
-    private unsafe bool TryDismount()
+    private bool TryDismount()
     {
         if (!this.IsMounted())
         {
             return true;
         }
 
-        var actionManager = ActionManager.Instance();
-        return actionManager is not null
-            && actionManager->GetActionStatus(ActionType.GeneralAction, 23, 3758096384uL, true, true, null) == 0
-            && actionManager->UseAction(ActionType.GeneralAction, 23, 3758096384uL, 0, 0, 0, null);
+        return ClientInterop.IsActionReady(ActionType.GeneralAction, 23)
+            && ClientInterop.UseAction(ActionType.GeneralAction, 23);
     }
 
-    private unsafe bool IsMountUnlocked(uint mountId)
+    private bool IsMountUnlocked(uint mountId)
     {
-        var playerState = FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState.Instance();
-        return playerState is not null && playerState->IsMountUnlocked(mountId);
+        return ClientInterop.IsMountUnlocked(mountId);
     }
 
     private bool IsMounted()
@@ -2548,7 +2762,7 @@ public sealed partial class MainWindow
         return start + ((end - start) * t);
     }
 
-    private sealed record ActiveRouteState(string FateKey, string FateName, uint TerritoryTypeRowId, Vector3 Destination, DateTime LastLiveFateUtc, RouteAutomationKind Kind, AnimusEnemyRouteContext? AnimusEnemyContext, DateTime MountUnavailableSinceUtc);
+    private sealed record ActiveRouteState(string FateKey, string FateName, uint TerritoryTypeRowId, Vector3 Destination, DateTime LastLiveFateUtc, RouteAutomationKind Kind, DateTime MountUnavailableSinceUtc);
 
     private sealed record ActiveArrivalState(string FateKey, string FateName, uint TerritoryTypeRowId, Vector3 Destination, DateTime LastLiveFateUtc);
 
@@ -2572,7 +2786,6 @@ public sealed partial class MainWindow
     private enum RouteAutomationKind
     {
         Fate,
-        AnimusEnemy,
     }
 
     private enum RouteNavigationStage

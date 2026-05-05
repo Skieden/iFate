@@ -2,7 +2,9 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Fates;
+using System.Linq;
 using iFate;
+using iFate.Services.Combat;
 
 namespace iFate.Windows;
 
@@ -71,91 +73,88 @@ public sealed partial class MainWindow
     }
 
     private bool ShouldUseWrathComboCombatEngine(FateInteractionState interaction, bool allowOverride = false)
-        => (allowOverride
-            || this.configuration.CombatEngine == CombatEngineKind.WrathCombo
-            || this.configuration.CombatEngine == CombatEngineKind.AdaptiveHybrid)
-            && interaction.Behavior is FateBehaviorType.GenericCombat or FateBehaviorType.BossCombat or FateBehaviorType.DefenseObjective;
+        => this.combatBackendPolicy.ShouldUseBackend(
+            this.configuration.CombatEngine,
+            CombatBackendKind.WrathCombo,
+            interaction.Behavior,
+            allowOverride);
 
     private bool TryActivateWrathComboCombat(FateInteractionState interaction, IFate? liveFate, bool preferNpcInteraction, bool allowOverride = false)
     {
-        if (liveFate is null
-            || !this.ShouldUseWrathComboCombatEngine(interaction, allowOverride)
-            || interaction.WrathComboCombatActive
-            || interaction.BossModCombatActive
-            || interaction.RotationSolverCombatActive
-            || interaction.NativeCombatActive
-            || this.IsAnyFateDialogOpen())
+        if (!this.TryBeginBackendActivation(
+            interaction,
+            engineName: "Wrath Combo",
+            hasLiveFate: liveFate is not null,
+            selectedForEncounter: this.ShouldUseWrathComboCombatEngine(interaction, allowOverride),
+            backendAlreadyActive: interaction.WrathComboCombatActive,
+            anotherBackendActive: interaction.BossModCombatActive || interaction.RotationSolverCombatActive || interaction.NativeCombatActive,
+            lastAttemptUtc: interaction.LastWrathComboHandoffAttemptUtc,
+            retrySeconds: WrathComboCombatRetrySeconds,
+            preferNpcInteraction: preferNpcInteraction,
+            recordAttemptUtc: now => interaction.LastWrathComboHandoffAttemptUtc = now,
+            logStatus: this.LogWrathComboStatus,
+            backendNotSelectedMessage: $"Wrath Combo is not selected for {interaction.FateName}; skipping activation."))
         {
             return false;
         }
 
-        if ((DateTime.UtcNow - interaction.LastWrathComboHandoffAttemptUtc).TotalSeconds < WrathComboCombatRetrySeconds)
-        {
-            return false;
-        }
+        return this.TryStartBackendActivation(
+            isBackendAvailable: this.wrathComboIpc.IsAvailable,
+            logStatus: (message, warn) => this.LogWrathComboStatus(interaction, message, warn),
+            unavailableMessage: "Wrath Combo is not available; combat handoff is waiting.",
+            activateBackend: () => this.TryStartWrathComboCombatSession(interaction, liveFate),
+            activationFailureMessage: $"Wrath Combo handoff failed for {interaction.FateName}; combat handoff is waiting.");
+    }
 
-        if (this.configuration.AutoLevelSyncAtFates
-            && !interaction.LevelSyncCompleted
-            && interaction.LevelSyncAttempts < FateLevelSyncMaxAttempts)
-        {
-            return false;
-        }
-
-        if (preferNpcInteraction
-            && this.configuration.AutoInteractFateTargets
-            && interaction.WorldInteractionAttempts == 0
-            && interaction.UiActionCount == 0)
-        {
-            return false;
-        }
-
-        interaction.LastWrathComboHandoffAttemptUtc = DateTime.UtcNow;
-        if (!this.wrathComboIpc.IsAvailable())
-        {
-            this.LogWrathComboStatus(interaction, "Wrath Combo is not available; combat handoff is waiting.", warning: true);
-            return false;
-        }
-
-        if (!this.wrathComboIpc.TryRegisterForLease(out var lease))
-        {
-            this.LogWrathComboStatus(interaction, "Wrath Combo did not grant a control lease yet; combat handoff is waiting.", warning: true);
-            return false;
-        }
-
+    private bool TryStartWrathComboCombatSession(FateInteractionState interaction, IFate? liveFate)
+    {
         var learnedOnlyAttackInCombat = interaction.LearnedOnlyAttackInCombat;
         var onlyAttackInCombat = this.configuration.WrathComboOnlyAttackInCombat || learnedOnlyAttackInCombat;
-        var profileReady = this.wrathComboIpc.TrySetConfigBool(lease, "FATEPriority", true)
-            && this.wrathComboIpc.TrySetConfigBool(lease, "BypassFATE", false)
-            && this.wrathComboIpc.TrySetConfigBool(lease, "IncludeNPCs", this.configuration.WrathComboIncludeNpcs)
-            && this.wrathComboIpc.TrySetConfigBool(lease, "OnlyAttackInCombat", onlyAttackInCombat);
-        var autoRotationReady = this.wrathComboIpc.TrySetAutoRotationState(lease, enabled: true);
-        var currentJobReady = this.wrathComboIpc.TrySetCurrentJobAutoRotationReady(lease);
-        if (!profileReady || !autoRotationReady || !currentJobReady)
+        var startResult = this.wrathComboCombatStart.TryStart(this.configuration.WrathComboIncludeNpcs, onlyAttackInCombat);
+        if (!startResult.Started)
         {
-            _ = this.wrathComboIpc.TryReleaseControl(lease);
-            this.LogWrathComboStatus(
-                interaction,
-                $"Wrath Combo handoff failed for {interaction.FateName}; profile ready={profileReady}, auto rotation={autoRotationReady}, current job ready={currentJobReady}.",
-                warning: true);
+            var compatStatuses = this.combatBackendCompatibility.GetBackendStatuses(this.GetCurrentNativeCombatProfile() is not null, this.GetCurrentNativeCombatProfile()?.Label);
+            var wrathStatus = compatStatuses.FirstOrDefault(status => status.Kind == CombatBackendKind.WrathCombo);
+            var compatibilityDetail = wrathStatus is null
+                ? string.Empty
+                : $" Compatibility snapshot: available={wrathStatus.Available}, summary={wrathStatus.Summary}.";
+            if (!string.IsNullOrWhiteSpace(startResult.FailureMessage))
+            {
+                var detail = startResult.FailureMessage + compatibilityDetail;
+                this.LogWrathComboStatus(interaction, detail, warning: true);
+                this.AppendCombatBackendTelemetry(interaction, "WrathCombo", "Start", success: false, detail: detail);
+            }
+            else
+            {
+                var detail = $"Wrath Combo handoff failed for {interaction.FateName}; profile ready={startResult.ProfileReady}, auto rotation={startResult.AutoRotationReady}, current job ready={startResult.CurrentJobReady}.{compatibilityDetail}";
+                this.LogWrathComboStatus(interaction, detail, warning: true);
+                this.AppendCombatBackendTelemetry(interaction, "WrathCombo", "Start", success: false, detail: detail);
+            }
             return false;
         }
 
-        interaction.WrathComboLease = lease;
-        interaction.WrathComboCombatActive = true;
-        interaction.WrathComboActivatedUtc = DateTime.UtcNow;
-        interaction.LastWrathComboLiveFateUtc = liveFate is null ? DateTime.MinValue : DateTime.UtcNow;
-        interaction.LastWrathComboStatusUtc = DateTime.MinValue;
+        interaction.WrathComboLease = startResult.Lease;
+        this.ApplyBackendStartState(
+            interaction,
+            movementContext: "MainWindow.WrathCombo (Activate)",
+            hasLiveFate: liveFate is not null,
+            applyState: startTimes =>
+            {
+                interaction.WrathComboCombatActive = true;
+                interaction.WrathComboActivatedUtc = startTimes.ActivatedUtc;
+                interaction.LastWrathComboLiveFateUtc = startTimes.LastLiveFateUtc;
+                interaction.LastWrathComboStatusUtc = DateTime.MinValue;
+            });
 
-        this.SetRouteActionStatus(
+        this.PublishBackendActivationStatus(
             $"Wrath Combo is handling combat for {interaction.FateName} with FATE priority.",
-            new Vector4(0.44f, 0.86f, 0.58f, 1f));
-        this.pluginLog?.Information(
             "Wrath Combo handoff armed for {FateName}; includeNPCs={IncludeNPCs}, onlyAttackInCombat={OnlyAttackInCombat}, adaptiveOnlyAttack={AdaptiveOnlyAttack}, learnedPosture={Posture}",
             interaction.FateName,
             this.configuration.WrathComboIncludeNpcs,
             onlyAttackInCombat,
             learnedOnlyAttackInCombat,
             string.IsNullOrWhiteSpace(interaction.LearnedCombatLabel) ? "calibrating" : interaction.LearnedCombatLabel);
+        this.AppendCombatBackendTelemetry(interaction, "WrathCombo", "Start", success: true);
         return true;
     }
 
@@ -166,10 +165,10 @@ public sealed partial class MainWindow
             return;
         }
 
-        var bossModFallbackActive = interaction.SuppressBossModForCurrentEncounter
-            && this.configuration.CombatEngine == CombatEngineKind.BossModReborn;
-        if (!bossModFallbackActive
-            && this.configuration.CombatEngine is not CombatEngineKind.WrathCombo and not CombatEngineKind.AdaptiveHybrid)
+        if (!this.combatBackendPolicy.ShouldMaintainBackend(
+            this.configuration.CombatEngine,
+            CombatBackendKind.WrathCombo,
+            interaction.SuppressBossModForCurrentEncounter))
         {
             this.StopWrathComboCombatSession(interaction, "Wrath Combo combat handoff released.", clearInteraction: false);
             return;
@@ -228,6 +227,7 @@ public sealed partial class MainWindow
 
             return;
         }
+        var activatedUtc = interaction.WrathComboActivatedUtc;
 
         if (interaction.WrathComboLease is Guid lease && lease != Guid.Empty)
         {
@@ -240,6 +240,7 @@ public sealed partial class MainWindow
         interaction.LastWrathComboStatusUtc = DateTime.MinValue;
         interaction.LastWrathComboLiveFateUtc = DateTime.MinValue;
         this.ResetSharedCombatMobility(interaction, stopMovement: true);
+        this.AppendCombatBackendStopTelemetry(interaction, "WrathCombo", activatedUtc, clearInteraction, statusMessage);
 
         if (!string.IsNullOrWhiteSpace(statusMessage))
         {
@@ -274,19 +275,11 @@ public sealed partial class MainWindow
 
     private void LogWrathComboStatus(FateInteractionState interaction, string message, bool warning)
     {
-        if ((DateTime.UtcNow - interaction.LastWrathComboStatusUtc).TotalSeconds < 5d)
+        if (!this.TryLogCombatStatus(interaction.LastWrathComboStatusUtc, 5d, message, warning))
         {
             return;
         }
 
         interaction.LastWrathComboStatusUtc = DateTime.UtcNow;
-        if (warning)
-        {
-            this.pluginLog?.Warning(message);
-        }
-        else
-        {
-            this.pluginLog?.Information(message);
-        }
     }
 }

@@ -1,4 +1,0 @@
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\Installer\obj\Debug\net10.0-windows\win-x64\iFate.Installer.GeneratedMSBuildEditorConfig.editorconfig
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\Installer\obj\Debug\net10.0-windows\win-x64\iFate.Installer.AssemblyInfoInputs.cache
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\Installer\obj\Debug\net10.0-windows\win-x64\iFate.Installer.AssemblyInfo.cs
-C:\xampp\ProjectX\ffxiv-dalamud-plugin\iFate\Installer\obj\Debug\net10.0-windows\win-x64\iFate.Installer.csproj.CoreCompileInputs.cache

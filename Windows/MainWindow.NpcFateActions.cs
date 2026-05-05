@@ -1,6 +1,7 @@
 using System.Numerics;
 using Dalamud.Game.ClientState.Fates;
 using Dalamud.Game.ClientState.Objects.Types;
+using iFate.Services;
 
 namespace iFate.Windows;
 
@@ -116,10 +117,26 @@ public sealed partial class MainWindow
             return false;
         }
 
-        var kindName = candidate.ObjectKind.ToString();
-        if (!kindName.Contains("Event", StringComparison.OrdinalIgnoreCase))
+        // Accept either event-style world objects or battle NPCs, but ensure the object is part
+        // of the current live FATE (by matching the game's FateId) to avoid selecting unrelated
+        // encounter objects.
+        // Use interface-type checks for battle NPCs (hot path) and fall back to a defensive
+        // kind-name check for event-like objects to preserve behavior.
+        var isBattleNpcLike = candidate is IBattleChara;
+        var isEventLike = !isBattleNpcLike && candidate.ObjectKind.ToString().Contains("Event", StringComparison.OrdinalIgnoreCase);
+        if (!isEventLike && !isBattleNpcLike)
         {
             return false;
+        }
+
+        // Ensure object is actually associated with this live FATE (if the FATE has a FateId).
+        if (liveFate.FateId != 0)
+        {
+            var fateId = ClientInterop.GetGameObjectFateId(candidate.Address);
+            if (fateId == 0 || fateId != liveFate.FateId)
+            {
+                return false;
+            }
         }
 
         if (!this.IsPlayerWithinActiveFateBounds(candidate.Position, liveFate, destination))
@@ -189,7 +206,7 @@ public sealed partial class MainWindow
     {
         if (stopMovement && (interaction.NpcFateActionMoveActive || this.movementIpc.IsPathRunning() || this.movementIpc.IsSimpleMovePathfindInProgress()))
         {
-            this.movementIpc.StopPath();
+            this.EnsureStopMovement("MainWindow.NpcFateActions.ResetNpcFateActionState");
         }
 
         interaction.NpcFateActionMoveActive = false;
@@ -214,19 +231,11 @@ public sealed partial class MainWindow
 
     private void LogNpcFateActionStatus(FateInteractionState interaction, string message, bool warning)
     {
-        if ((DateTime.UtcNow - interaction.LastNpcFateActionStatusUtc).TotalSeconds < NpcFateActionStatusIntervalSeconds)
+        if (!this.TryLogCombatStatus(interaction.LastNpcFateActionStatusUtc, NpcFateActionStatusIntervalSeconds, message, warning))
         {
             return;
         }
 
         interaction.LastNpcFateActionStatusUtc = DateTime.UtcNow;
-        if (warning)
-        {
-            this.pluginLog?.Warning(message);
-        }
-        else
-        {
-            this.pluginLog?.Information(message);
-        }
     }
 }

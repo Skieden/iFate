@@ -1,2 +1,28 @@
-Installer/dist/
 artifacts/
+Installer/dist/
+TestResults/
+
+# .NET build outputs
+[Bb]in/
+[Oo]bj/
+**/[Bb]in/
+**/[Oo]bj/
+
+# IDE and local workspace state
+.vs/
+.vscode/
+*.lscache
+*.suo
+*.user
+
+# Local scratch/reference material
+backups/
+python-3.12-embed/
+third_party_sources/
+activity_tail*.txt
+applied_mappings_*.json
+pending_*.json
+pending_*.txt
+pluginconfigs_listing.json
+proposed_changes_report.md
+*.bak

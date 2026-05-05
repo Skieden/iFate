@@ -11,6 +11,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
+using iFate.Services;
 
 namespace iFate.Windows;
 
@@ -331,6 +332,23 @@ public sealed partial class MainWindow
 
         this.RefreshCombatLearningDecision(this.activeFateInteraction);
 
+        this.pluginLog?.Information("Armed FATE interaction for {FateName} at {Utc}", this.activeFateInteraction.FateName, DateTime.UtcNow);
+
+        // Attempt an immediate forced combat handoff on arrival to avoid adaptive learning gates
+        // blocking user-intended engine activation. This tries once and logs diagnostics.
+        try
+        {
+            var preferNpcInteraction = this.ShouldPreferNpcInteraction(arrival.FateKey, arrival.FateName, arrival.TerritoryTypeRowId, arrival.Destination);
+            if (this.configuration.CombatEngine != CombatEngineKind.Manual && liveFate is not null)
+            {
+                _ = this.TryActivateConfiguredCombatEngine(this.activeFateInteraction, liveFate, preferNpcInteraction, force: true);
+            }
+        }
+        catch
+        {
+            // Best-effort: never throw from arrival handling
+        }
+
         return true;
     }
 
@@ -410,19 +428,19 @@ public sealed partial class MainWindow
         return true; // We performed an action (or tried to), yield until next frame to check status
     }
 
-    private unsafe bool TryHandleFateYesNoPrompt(Vector3 playerPosition)
+    private bool TryHandleFateYesNoPrompt(Vector3 playerPosition)
     {
         using var scope = this.ProfileRuntimeFunction(reportWarning: false);
 
         var interaction = this.activeFateInteraction;
         if (interaction is null
             || !CanIssueFateInteractionUiAction(interaction)
-            || !this.TryGetReadyAddon("SelectYesno", out AddonSelectYesno* addon))
+            || !this.TryGetReadyAddon("SelectYesno", out var addonAddr))
         {
             return false;
         }
 
-        var prompt = ReadYesNoPrompt(addon);
+        var prompt = AddonInterop.ReadYesNoPrompt(addonAddr);
         if (string.IsNullOrWhiteSpace(prompt))
         {
             return false;
@@ -434,26 +452,25 @@ public sealed partial class MainWindow
             return false;
         }
 
-        ((AtkUnitBase*)addon)->FireCallbackInt(0);
+        AddonInterop.FireCallbackInt(addonAddr, 0);
         this.RecordFateInteractionUiAction($"Accepted FATE confirmation for {interaction.FateName}.");
         return true;
     }
 
-    private unsafe bool TryHandleFateSelectStringPrompt(Vector3 playerPosition)
+    private bool TryHandleFateSelectStringPrompt(Vector3 playerPosition)
     {
         using var scope = this.ProfileRuntimeFunction(reportWarning: false);
 
         var interaction = this.activeFateInteraction;
         if (interaction is null
             || !CanIssueFateInteractionUiAction(interaction)
-            || !this.TryGetReadyAddon("SelectString", out AddonSelectString* addon))
+            || !this.TryGetReadyAddon("SelectString", out var addonAddr))
         {
             return false;
         }
 
-        var unitBase = (AtkUnitBase*)addon;
-        var prompt = ReadAddonString(unitBase, 2);
-        var choices = ReadSelectStringChoices(unitBase);
+        var prompt = AddonInterop.ReadAddonString(addonAddr, 2);
+        var choices = AddonInterop.ReadSelectStringChoices(addonAddr);
         if (choices.Count == 0)
         {
             return false;
@@ -466,26 +483,25 @@ public sealed partial class MainWindow
             return false;
         }
 
-        unitBase->FireCallbackInt(choiceIndex.Value);
+        AddonInterop.FireCallbackInt(addonAddr, choiceIndex.Value);
         this.RecordFateInteractionUiAction($"Selected FATE option for {interaction.FateName}.");
         return true;
     }
 
-    private unsafe bool TryHandleFateSelectIconStringPrompt(Vector3 playerPosition)
+    private bool TryHandleFateSelectIconStringPrompt(Vector3 playerPosition)
     {
         using var scope = this.ProfileRuntimeFunction(reportWarning: false);
 
         var interaction = this.activeFateInteraction;
         if (interaction is null
             || !CanIssueFateInteractionUiAction(interaction)
-            || !this.TryGetReadyAddon("SelectIconString", out AddonSelectIconString* addon))
+            || !this.TryGetReadyAddon("SelectIconString", out var addonAddr))
         {
             return false;
         }
 
-        var unitBase = (AtkUnitBase*)addon;
-        var prompt = ReadAddonString(unitBase, 3);
-        var choices = ReadSelectIconStringChoices(unitBase);
+        var prompt = AddonInterop.ReadAddonString(addonAddr, 3);
+        var choices = AddonInterop.ReadSelectIconStringChoices(addonAddr);
         if (choices.Count == 0)
         {
             return false;
@@ -498,19 +514,19 @@ public sealed partial class MainWindow
             return false;
         }
 
-        unitBase->FireCallbackInt(choiceIndex.Value);
+        AddonInterop.FireCallbackInt(addonAddr, choiceIndex.Value);
         this.RecordFateInteractionUiAction($"Selected icon choice for {interaction.FateName}.");
         return true;
     }
 
-    private unsafe bool TryHandleFateTalkPrompt(Vector3 playerPosition)
+    private bool TryHandleFateTalkPrompt(Vector3 playerPosition)
     {
         using var scope = this.ProfileRuntimeFunction(reportWarning: false);
 
         var interaction = this.activeFateInteraction;
         if (interaction is null
             || !CanIssueFateInteractionUiAction(interaction)
-            || !this.TryGetReadyAddon("Talk", out AtkUnitBase* addon))
+            || !this.TryGetReadyAddon("Talk", out var addonAddr))
         {
             return false;
         }
@@ -520,7 +536,7 @@ public sealed partial class MainWindow
             return false;
         }
 
-        ClickTalkAddon(addon);
+        AddonInterop.ClickTalkAddon(addonAddr);
         this.RecordFateInteractionUiAction($"Advanced FATE dialogue for {interaction.FateName}.");
         return true;
     }
@@ -657,25 +673,17 @@ public sealed partial class MainWindow
         this.targetManager.Target = null;
     }
 
-    private unsafe bool IsAnyFateDialogOpen()
+    private bool IsAnyFateDialogOpen()
     {
+        if (this.TryGetReadyAddon("SelectYesno", out var addr) && AddonInterop.IsAddonFullyLoadedAndReady(addr)) return true;
+        if (this.TryGetReadyAddon("SelectString", out addr) && AddonInterop.IsAddonFullyLoadedAndReady(addr)) return true;
+        if (this.TryGetReadyAddon("SelectIconString", out addr) && AddonInterop.IsAddonFullyLoadedAndReady(addr)) return true;
+        if (this.TryGetReadyAddon("Talk", out addr) && AddonInterop.IsAddonFullyLoadedAndReady(addr)) return true;
         return false;
     }
 
-    private unsafe static string? ReadYesNoPrompt(AddonSelectYesno* addon)
-    {
-        if (addon == null)
-        {
-            return null;
-        }
-
-        if (addon->PromptText != null)
-        {
-            return NormalizeAddonText(addon->PromptText->NodeText.ExtractText());
-        }
-
-        return ReadAddonString((AtkUnitBase*)addon, 0);
-    }
+    private static string? ReadYesNoPrompt(IntPtr addonAddr)
+        => AddonInterop.ReadYesNoPrompt(addonAddr);
 
     private void RecordFateInteractionUiAction(string status)
     {
@@ -863,89 +871,26 @@ public sealed partial class MainWindow
             .ToArray();
     }
 
-    private unsafe bool TryGetReadyAddon<T>(string addonName, out T* addon) where T : unmanaged
+    private bool TryGetReadyAddon(string addonName, out IntPtr addonAddress)
     {
         var addonPtr = this.gameGui.GetAddonByName(addonName, 1);
-        addon = (T*)addonPtr.Address;
-        if (addon == null)
+        addonAddress = addonPtr.Address;
+        if (addonAddress == IntPtr.Zero)
         {
             return false;
         }
 
-        var unitBase = (AtkUnitBase*)addon;
-        return unitBase->IsFullyLoaded() && unitBase->IsReady;
+        return AddonInterop.IsAddonFullyLoadedAndReady(addonAddress);
     }
 
-    private unsafe static string? ReadAddonString(AtkUnitBase* addon, int index)
-    {
-        if (addon == null || addon->AtkValues == null || index < 0 || index >= addon->AtkValuesCount)
-        {
-            return null;
-        }
+    private static string? ReadAddonString(IntPtr addonAddress, int index)
+        => AddonInterop.ReadAddonString(addonAddress, index);
 
-        return NormalizeAddonText(addon->AtkValues[index].GetValueAsString());
-    }
+    private static List<string> ReadSelectStringChoices(IntPtr addonAddress)
+        => AddonInterop.ReadSelectStringChoices(addonAddress);
 
-    private unsafe static List<string> ReadSelectStringChoices(AtkUnitBase* addon)
-    {
-        var choices = new List<string>();
-        if (addon == null || addon->AtkValues == null)
-        {
-            return choices;
-        }
-
-        for (var index = 7; index < addon->AtkValuesCount; index++)
-        {
-            if (!IsStringValue(addon->AtkValues[index].Type))
-            {
-                continue;
-            }
-
-            var text = NormalizeAddonText(addon->AtkValues[index].GetValueAsString());
-            if (!string.IsNullOrWhiteSpace(text))
-            {
-                choices.Add(text);
-            }
-        }
-
-        return choices;
-    }
-
-    private unsafe static List<string> ReadSelectIconStringChoices(AtkUnitBase* addon)
-    {
-        var choices = new List<string>();
-        if (addon == null || addon->AtkValues == null || addon->AtkValuesCount <= 5)
-        {
-            return choices;
-        }
-
-        var count = addon->AtkValues[5].Int;
-        if (count <= 0)
-        {
-            return choices;
-        }
-
-        for (var index = 0; index < count; index++)
-        {
-            var atkValueIndex = (index * 3) + 7;
-            if (atkValueIndex >= addon->AtkValuesCount)
-            {
-                break;
-            }
-
-            choices.Add(NormalizeAddonText(addon->AtkValues[atkValueIndex].GetValueAsString()) ?? string.Empty);
-        }
-
-        return choices;
-    }
-
-    private static bool IsStringValue(FFXIVClientStructs.FFXIV.Component.GUI.ValueType type)
-    {
-        var baseType = type & FFXIVClientStructs.FFXIV.Component.GUI.ValueType.TypeMask;
-        return baseType is FFXIVClientStructs.FFXIV.Component.GUI.ValueType.String
-            or FFXIVClientStructs.FFXIV.Component.GUI.ValueType.String8
-            or FFXIVClientStructs.FFXIV.Component.GUI.ValueType.WideString;
-    }
+    private static List<string> ReadSelectIconStringChoices(IntPtr addonAddress)
+        => AddonInterop.ReadSelectIconStringChoices(addonAddress);
 
     private static string? NormalizeAddonText(string? value)
     {
@@ -957,24 +902,8 @@ public sealed partial class MainWindow
         return FateInteractionWhitespace.Replace(value, " ").Trim();
     }
 
-    private unsafe static void ClickTalkAddon(AtkUnitBase* addon)
-    {
-        AtkEvent* atkEvent = stackalloc AtkEvent[1];
-        *atkEvent = new AtkEvent
-        {
-            Listener = (AtkEventListener*)addon,
-            Target = &AtkStage.Instance()->AtkEventTarget,
-            Param = 0,
-            NextEvent = null,
-        };
-
-        AtkEventData* eventData = stackalloc AtkEventData[1];
-        Unsafe.InitBlockUnaligned(eventData, 0, (uint)Unsafe.SizeOf<AtkEventData>());
-
-        addon->ReceiveEvent((AtkEventType)3, 0, atkEvent, eventData);
-        addon->ReceiveEvent((AtkEventType)9, 0, atkEvent, eventData);
-        addon->ReceiveEvent((AtkEventType)4, 0, atkEvent, eventData);
-    }
+    private static void ClickTalkAddon(IntPtr addonAddress)
+        => AddonInterop.ClickTalkAddon(addonAddress);
 
     private sealed class FateInteractionState
     {
@@ -1017,6 +946,8 @@ public sealed partial class MainWindow
         public int WorldInteractionAttempts { get; set; }
 
         public int UiActionCount { get; set; }
+
+        public DateTime DialogOpenSinceUtc { get; set; }
 
         public DateTime LastNpcFateActionTargetUtc { get; set; }
 

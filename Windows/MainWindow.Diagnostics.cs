@@ -56,6 +56,9 @@ public sealed partial class MainWindow
                 $"Latest: {summary.LatestEntry.LastSeenUtc.ToLocalTime():HH:mm:ss}  |  {TruncateText($"{summary.LatestEntry.Source}: {summary.LatestEntry.Message}", 120)}");
         }
 
+        ImGui.Spacing();
+        this.DrawExternalCompatibilitySnapshot();
+
         // Recent movement recovery metrics (from activity journal)
         try
         {
@@ -125,6 +128,49 @@ public sealed partial class MainWindow
 
         ImGui.Spacing();
         this.DrawActivityJournalPanel();
+    }
+
+    private void DrawExternalCompatibilitySnapshot()
+    {
+        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "External compatibility snapshot");
+
+        var bossModAvailable = this.bossModIpc.IsAvailable();
+        var wrathAvailable = this.wrathComboIpc.IsAvailable();
+        var rotationAvailable = this.rotationSolverIpc.IsAvailable();
+        var vnavmeshAvailable = this.movementIpc.IsVnavmeshAvailable();
+        var vnavmeshReady = this.movementIpc.IsVnavmeshReady();
+        var lifestreamAvailable = this.movementIpc.IsLifestreamAvailable();
+
+        var green = new Vector4(0.44f, 0.86f, 0.58f, 1f);
+        var amber = new Vector4(0.92f, 0.76f, 0.38f, 1f);
+        var red = new Vector4(0.92f, 0.42f, 0.42f, 1f);
+        var neutral = new Vector4(0.68f, 0.68f, 0.74f, 1f);
+
+        var integrationCount = (bossModAvailable ? 1 : 0)
+            + (wrathAvailable ? 1 : 0)
+            + (rotationAvailable ? 1 : 0)
+            + (vnavmeshAvailable ? 1 : 0)
+            + (lifestreamAvailable ? 1 : 0);
+        var overallColor = integrationCount >= 3 ? green : integrationCount >= 2 ? amber : red;
+        ImGui.TextColored(overallColor, $"Detected integrations: {integrationCount}/5");
+
+        ImGui.TextColored(bossModAvailable ? green : neutral,
+            $"BossMod: {(bossModAvailable ? "Detected" : "Not detected")}  |  Preset {(this.bossModIpc.SupportsPresetControl() ? "Yes" : "No")}  |  AI preset {(this.bossModIpc.SupportsAiPresetControl() ? "Yes" : "No")}  |  Active module {(this.bossModIpc.SupportsActiveModuleQueries() ? "Yes" : "No")}");
+
+        ImGui.TextColored(wrathAvailable ? green : neutral,
+            $"Wrath Combo: {(wrathAvailable ? "Detected" : "Not detected")}  |  Lease {(this.wrathComboIpc.SupportsLeaseControl() ? "Yes" : "No")}  |  Auto state {(this.wrathComboIpc.SupportsAutoRotationStateControl() ? "Yes" : "No")}  |  Job ready {(this.wrathComboIpc.SupportsJobReadinessControl() ? "Yes" : "No")}");
+
+        ImGui.TextColored(rotationAvailable ? green : neutral,
+            $"Rotation Solver: {(rotationAvailable ? "Detected" : "Not detected")}  |  Mode switch {(this.rotationSolverIpc.SupportsModeSwitching() ? "Yes" : "No")}");
+
+        var navColor = !vnavmeshAvailable ? neutral : (vnavmeshReady ? green : amber);
+        ImGui.TextColored(navColor,
+            $"vnavmesh: {(vnavmeshAvailable ? "Detected" : "Not detected")}  |  Ready {(vnavmeshReady ? "Yes" : "No")}");
+
+        ImGui.TextColored(lifestreamAvailable ? green : neutral,
+            $"Lifestream: {(lifestreamAvailable ? "Detected" : "Not detected")}");
+
+        ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), "Not detected means iFate will automatically degrade to safe fallback behavior.");
     }
 
     private void DrawActivityJournalPanel()

@@ -15,6 +15,7 @@ public sealed class PresenceStore
     private readonly PresenceCollectorOptions options;
     private readonly string snapshotFilePath;
     private readonly string eventsFilePath;
+    private readonly string sightingsEventsFilePath;
     private readonly Dictionary<string, StoredPresenceClient> activeClients = new(StringComparer.Ordinal);
     private readonly HashSet<string> knownClientIds = new(StringComparer.Ordinal);
 
@@ -31,7 +32,34 @@ public sealed class PresenceStore
         Directory.CreateDirectory(dataDirectory);
         this.snapshotFilePath = Path.Combine(dataDirectory, "presence-snapshot.json");
         this.eventsFilePath = Path.Combine(dataDirectory, "presence-events.jsonl");
+        this.sightingsEventsFilePath = Path.Combine(dataDirectory, "sightings-events.jsonl");
         this.LoadSnapshot();
+    }
+
+    public void UpsertSighting(SightingRequest request)
+    {
+        var timestampUtc = SanitizeTimestamp(request.TimestampUtc);
+        lock (this.gate)
+        {
+            this.AppendSightingUnsafe(new SightingCollectorEvent
+            {
+                TimestampUtc = timestampUtc,
+                ClientId = request.ClientId ?? string.Empty,
+                Source = request.Source ?? string.Empty,
+                Sender = request.Sender ?? string.Empty,
+                FateName = request.FateName ?? string.Empty,
+                FateKey = request.FateKey ?? string.Empty,
+                TerritoryTypeRowId = request.TerritoryTypeRowId,
+                ZoneName = request.ZoneName ?? string.Empty,
+                MapId = request.MapId,
+                MapX = request.MapX,
+                MapY = request.MapY,
+                DetailLabel = request.DetailLabel ?? string.Empty,
+                StateLabel = request.StateLabel ?? string.Empty,
+                ProgressPercent = request.ProgressPercent,
+                TimeRemainingSeconds = request.TimeRemainingSeconds,
+            });
+        }
     }
 
     public void Upsert(PresenceHeartbeatRequest request)
@@ -225,6 +253,18 @@ public sealed class PresenceStore
         catch (Exception ex)
         {
             this.logger.LogWarning(ex, "Failed to append presence event to {Path}", this.eventsFilePath);
+        }
+    }
+
+    private void AppendSightingUnsafe(SightingCollectorEvent entry)
+    {
+        try
+        {
+            File.AppendAllText(this.sightingsEventsFilePath, JsonSerializer.Serialize(entry) + Environment.NewLine);
+        }
+        catch (Exception ex)
+        {
+            this.logger.LogWarning(ex, "Failed to append sighting event to {Path}", this.sightingsEventsFilePath);
         }
     }
 

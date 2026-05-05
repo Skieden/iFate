@@ -30,11 +30,29 @@ internal sealed class WrathComboIpcClient
     public bool IsAvailable()
         => this.TryInvokeBool(this.ipcReadyMethod, out var ready) && ready;
 
+    public bool SupportsLeaseControl()
+        => this.EnsureLoaded()
+            && this.registerForLeaseMethod is not null
+            && this.releaseControlMethod is not null;
+
+    public bool SupportsAutoRotationStateControl()
+        => this.EnsureLoaded()
+            && this.getAutoRotationStateMethod is not null
+            && this.setAutoRotationStateMethod is not null;
+
+    public bool SupportsJobReadinessControl()
+        => this.EnsureLoaded()
+            && this.isCurrentJobAutoRotationReadyMethod is not null
+            && this.setCurrentJobAutoRotationReadyMethod is not null;
+
     public bool TryRegisterForLease(out Guid lease)
     {
         lease = Guid.Empty;
-        if (!this.TryInvoke(this.registerForLeaseMethod, out var result, "iFate", "iFate"))
+        var invoked = this.TryInvoke(this.registerForLeaseMethod, out var result, "iFate", "iFate");
+        try { IpcTelemetry.Append("WrathCombo.RegisterForLease", new object[] { "iFate", "iFate" }, result, invoked && result is Guid); } catch { }
+        if (!invoked)
         {
+            lease = Guid.Empty;
             return false;
         }
 
@@ -44,24 +62,45 @@ internal sealed class WrathComboIpcClient
             return true;
         }
 
+        lease = Guid.Empty;
         return false;
     }
 
     public bool TryReleaseControl(Guid lease)
-        => lease != Guid.Empty
-            && this.TryInvoke(this.releaseControlMethod, out _, lease);
+    {
+        if (lease == Guid.Empty) return false;
+        var ok = this.TryInvoke(this.releaseControlMethod, out var r, lease);
+        try { IpcTelemetry.Append("WrathCombo.ReleaseControl", new object[] { lease }, r, ok && r is not null); } catch { }
+        return ok;
+    }
 
     public bool TryGetAutoRotationState(out bool enabled)
-        => this.TryInvokeBool(this.getAutoRotationStateMethod, out enabled);
+    {
+        var ok = this.TryInvokeBool(this.getAutoRotationStateMethod, out enabled);
+        try { IpcTelemetry.Append("WrathCombo.GetAutoRotationState", Array.Empty<object>(), enabled, ok); } catch { }
+        return ok;
+    }
 
     public bool TryIsCurrentJobAutoRotationReady(out bool ready)
-        => this.TryInvokeBool(this.isCurrentJobAutoRotationReadyMethod, out ready);
+    {
+        var ok = this.TryInvokeBool(this.isCurrentJobAutoRotationReadyMethod, out ready);
+        try { IpcTelemetry.Append("WrathCombo.IsCurrentJobAutoRotationReady", Array.Empty<object>(), ready, ok); } catch { }
+        return ok;
+    }
 
     public bool TrySetAutoRotationState(Guid lease, bool enabled)
-        => this.TryInvokeSetResult(this.setAutoRotationStateMethod, lease, enabled);
+    {
+        var ok = this.TryInvokeSetResult(this.setAutoRotationStateMethod, lease, enabled);
+        try { IpcTelemetry.Append("WrathCombo.SetAutoRotationState", new object[] { lease, enabled }, ok ? "Okay" : null, ok); } catch { }
+        return ok;
+    }
 
     public bool TrySetCurrentJobAutoRotationReady(Guid lease)
-        => this.TryInvokeSetResult(this.setCurrentJobAutoRotationReadyMethod, lease);
+    {
+        var ok = this.TryInvokeSetResult(this.setCurrentJobAutoRotationReadyMethod, lease);
+        try { IpcTelemetry.Append("WrathCombo.SetCurrentJobAutoRotationReady", new object[] { lease }, ok ? "Okay" : null, ok); } catch { }
+        return ok;
+    }
 
     public bool TrySetConfigBool(Guid lease, string optionName, bool value)
     {
@@ -73,10 +112,13 @@ internal sealed class WrathComboIpcClient
         try
         {
             var parsedOption = Enum.Parse(this.configOptionType, optionName, ignoreCase: true);
-            return this.TryInvokeSetResult(this.setAutoRotationConfigStateBoolMethod, lease, parsedOption, value);
+            var ok = this.TryInvokeSetResult(this.setAutoRotationConfigStateBoolMethod, lease, parsedOption, value);
+            try { IpcTelemetry.Append($"WrathCombo.SetConfig.{optionName}", new object[] { lease, value }, ok ? "Okay" : null, ok); } catch { }
+            return ok;
         }
         catch
         {
+            try { IpcTelemetry.Append($"WrathCombo.SetConfig.{optionName}", new object[] { lease, value }, null, false); } catch { }
             return false;
         }
     }
@@ -228,10 +270,12 @@ internal sealed class WrathComboIpcClient
         try
         {
             result = method.Invoke(null, arguments);
+            try { IpcTelemetry.Append(method.Name, arguments, result, true); } catch { }
             return true;
         }
         catch
         {
+            try { IpcTelemetry.Append(method?.Name ?? "WrathCombo", arguments, null, false); } catch { }
             result = null;
             return false;
         }
