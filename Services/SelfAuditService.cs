@@ -26,7 +26,7 @@ namespace iFate.Services
             this.activityJournal = activityJournal;
             this.configuration = configuration;
             this.pluginLog = pluginLog;
-            this.movementIpc = new MovementIpc(pluginInterface, pluginLog);
+            this.movementIpc = new MovementIpc(new DefaultIpcProvider(pluginInterface), new DefaultPluginLogAdapter(pluginLog));
         }
 
         public void StartPeriodicAudit(TimeSpan interval)
@@ -110,60 +110,60 @@ namespace iFate.Services
 
         private object? SafeReadJsonFile(string path)
         {
-                try
+            try
+            {
+                if (!File.Exists(path)) return null;
+                var fi = new FileInfo(path);
+                return new
                 {
-                    if (!File.Exists(path)) return null;
-                    var fi = new FileInfo(path);
-                    return new
-                    {
-                        FileName = Path.GetFileName(path),
-                        Length = fi.Length,
-                        LastModifiedUtc = fi.LastWriteTimeUtc
-                    };
-                }
-                catch
-                {
-                    return null;
-                }
+                    FileName = Path.GetFileName(path),
+                    Length = fi.Length,
+                    LastModifiedUtc = fi.LastWriteTimeUtc
+                };
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private object? SafeReadProbeJson(string probeDir)
         {
-                try
+            try
+            {
+                if (!Directory.Exists(probeDir)) return null;
+                var f = string.Empty;
+                if (string.IsNullOrWhiteSpace(f) || !File.Exists(f)) return null;
+                var fi = new FileInfo(f);
+                return new
                 {
-                    if (!Directory.Exists(probeDir)) return null;
-                    var f = string.Empty;
-                    if (string.IsNullOrWhiteSpace(f) || !File.Exists(f)) return null;
-                    var fi = new FileInfo(f);
-                    return new
-                    {
-                        FileName = Path.GetFileName(f),
-                        Length = fi.Length,
-                        LastModifiedUtc = fi.LastWriteTimeUtc
-                    };
-                }
-                catch
-                {
-                    return null;
-                }
+                    FileName = Path.GetFileName(f),
+                    Length = fi.Length,
+                    LastModifiedUtc = fi.LastWriteTimeUtc
+                };
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private object SafeGetWaypoints()
         {
-                try
+            try
+            {
+                var wps = this.movementIpc.ListWaypoints();
+                if (wps is null) return new { Count = 0, HasWaypoints = false };
+                return new
                 {
-                    var wps = this.movementIpc.ListWaypoints();
-                    if (wps is null) return new { Count = 0, HasWaypoints = false };
-                    return new
-                    {
-                        Count = wps.Count,
-                        HasWaypoints = wps.Count > 0
-                    };
-                }
-                catch
-                {
-                    return new { Count = 0, HasWaypoints = false };
-                }
+                    Count = wps.Count,
+                    HasWaypoints = wps.Count > 0
+                };
+            }
+            catch
+            {
+                return new { Count = 0, HasWaypoints = false };
+            }
         }
 
         public void Dispose()

@@ -1,0 +1,42 @@
+name: Runtime Integration Tests
+
+on:
+  workflow_dispatch:
+
+jobs:
+  runtime-integration:
+    runs-on: windows-latest
+    if: env.RUN_INTEGRATION == 'true' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Download Dalamud deps (secure artifact)
+        uses: actions/download-artifact@v4
+        with:
+          name: dalamud-deps
+          path: deps
+
+      - name: Copy runtime DLLs to repo root
+        run: |
+          echo Copying runtime DLLs
+          copy deps\*.dll .
+
+      - name: Build solution
+        run: dotnet build iFate.sln -c Debug
+
+      - name: Run integration tests (smoke)
+        run: dotnet test Tests/IpcIntegration/iFate.Integration.csproj -c Debug --no-build
+        env:
+          RUN_INTEGRATION: true
+
+      - name: Cleanup sensitive files
+        if: always()
+        run: |
+          echo Removing runtime DLLs
+          del /q *.dll || true

@@ -10,6 +10,74 @@ namespace iFate.Services;
 /// </summary>
 public static class IpcSubscriberHelper
 {
+    // Overloads that accept IIpcProvider to support test seams and decoupling from Dalamud at call sites.
+
+    // Overloads that accept IIpcProvider returning raw subscriber objects and casting to expected types.
+    public static ICallGateSubscriber<TResult>? GetSubscriber<TResult>(IIpcProvider? provider, string label)
+    {
+        try
+        {
+            var obj = provider?.GetSubscriber(label, typeof(TResult));
+            return obj as ICallGateSubscriber<TResult>;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static ICallGateSubscriber<T1, TResult>? GetSubscriber<T1, TResult>(IIpcProvider? provider, string label)
+    {
+        try
+        {
+            var obj = provider?.GetSubscriber(label, typeof(T1), typeof(TResult));
+            return obj as ICallGateSubscriber<T1, TResult>;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static ICallGateSubscriber<T1, T2, TResult>? GetSubscriber<T1, T2, TResult>(IIpcProvider? provider, string label)
+    {
+        try
+        {
+            var obj = provider?.GetSubscriber(label, typeof(T1), typeof(T2), typeof(TResult));
+            return obj as ICallGateSubscriber<T1, T2, TResult>;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static ICallGateSubscriber<T1, T2, T3, TResult>? GetSubscriber<T1, T2, T3, TResult>(IIpcProvider? provider, string label)
+    {
+        try
+        {
+            var obj = provider?.GetSubscriber(label, typeof(T1), typeof(T2), typeof(T3), typeof(TResult));
+            return obj as ICallGateSubscriber<T1, T2, T3, TResult>;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static ICallGateSubscriber<T1, T2, T3, T4, TResult>? GetSubscriber<T1, T2, T3, T4, TResult>(IIpcProvider? provider, string label)
+    {
+        try
+        {
+            var obj = provider?.GetSubscriber(label, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(TResult));
+            return obj as ICallGateSubscriber<T1, T2, T3, T4, TResult>;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public static ICallGateSubscriber<TResult>? GetSubscriber<TResult>(IDalamudPluginInterface pi, string label)
     {
         try
@@ -185,6 +253,80 @@ public static class IpcSubscriberHelper
             catch { }
         }
         result = default!;
+        return false;
+    }
+
+    // Generic object-based invoker to support test doubles that do not reference Dalamud IPC interfaces.
+    public static bool TryInvokeObject<TResult>(object? subscriber, out TResult result, params object?[] args)
+    {
+        result = default!;
+        if (subscriber is null) return false;
+
+        try
+        {
+            var type = subscriber.GetType();
+            var hasFunctionProp = type.GetProperty("HasFunction");
+            if (hasFunctionProp != null)
+            {
+                var hasFunction = hasFunctionProp.GetValue(subscriber) as bool? ?? false;
+                if (!hasFunction) return false;
+            }
+
+            // Find InvokeFunc method with matching parameter count
+            var methods = type.GetMethods();
+            foreach (var m in methods)
+            {
+                if (!m.Name.Equals("InvokeFunc", StringComparison.Ordinal)) continue;
+                var ps = m.GetParameters();
+                if (ps.Length != args.Length) continue;
+                var ret = m.Invoke(subscriber, args);
+                if (ret is TResult t) { result = t; return true; }
+                // try convert
+                if (ret != null)
+                {
+                    result = (TResult)Convert.ChangeType(ret, typeof(TResult));
+                    return true;
+                }
+            }
+        }
+        catch { }
+
+        return false;
+    }
+
+    public static bool TryInvokeActionObject(object? subscriber, params object?[] args)
+    {
+        if (subscriber is null) return false;
+        try
+        {
+            var type = subscriber.GetType();
+            var hasActionProp = type.GetProperty("HasAction");
+            if (hasActionProp != null)
+            {
+                var hasAction = hasActionProp.GetValue(subscriber) as bool? ?? false;
+                if (!hasAction) return false;
+            }
+
+            var m = type.GetMethod("InvokeAction");
+            if (m is null)
+            {
+                // try matching InvokeFunc that returns object
+                var methods = type.GetMethods();
+                foreach (var mm in methods)
+                {
+                    if (!mm.Name.Equals("InvokeFunc", StringComparison.Ordinal)) continue;
+                    var ps = mm.GetParameters();
+                    if (ps.Length != args.Length) continue;
+                    mm.Invoke(subscriber, args);
+                    return true;
+                }
+                return false;
+            }
+
+            m.Invoke(subscriber, args);
+            return true;
+        }
+        catch { }
         return false;
     }
 }

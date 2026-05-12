@@ -5,7 +5,9 @@ namespace iFate.Services;
 
 internal sealed class WrathComboIpcClient
 {
-    private readonly IDalamudPluginInterface pluginInterface;
+    private readonly IDalamudPluginInterface? pluginInterface;
+    private readonly object? pluginInterfaceObject;
+    private readonly Func<object?[]?>? wrapperResolver;
     private readonly object syncRoot = new();
     private Type? wrapperType;
     private Type? configOptionType;
@@ -25,6 +27,12 @@ internal sealed class WrathComboIpcClient
     public WrathComboIpcClient(IDalamudPluginInterface pluginInterface)
     {
         this.pluginInterface = pluginInterface;
+    }
+
+    internal WrathComboIpcClient(object? pluginInterfaceObject, Func<object?[]?>? wrapperResolver = null)
+    {
+        this.pluginInterfaceObject = pluginInterfaceObject;
+        this.wrapperResolver = wrapperResolver;
     }
 
     public bool IsAvailable()
@@ -125,24 +133,178 @@ internal sealed class WrathComboIpcClient
 
     private bool EnsureLoaded()
     {
-        lock (this.syncRoot)
+        try
         {
-            if (this.wrapperType is null)
+            var sync = this.syncRoot ?? new object();
+            lock (sync)
             {
-                var assembly = AppDomain.CurrentDomain
-                    .GetAssemblies()
-                    .FirstOrDefault(candidate => string.Equals(candidate.GetName().Name, "WrathCombo.API", StringComparison.OrdinalIgnoreCase));
-                if (assembly is null)
+                if (this.wrapperType is null)
                 {
-                    var apiPath = ResolveApiPath();
-                    if (string.IsNullOrWhiteSpace(apiPath) || !File.Exists(apiPath))
-                    {
-                        return false;
-                    }
-
                     try
                     {
-                        assembly = Assembly.LoadFrom(apiPath);
+                        if (this.wrapperResolver is not null)
+                        {
+                            var arr = this.wrapperResolver();
+                            if (arr is null || arr.Length == 0 || arr[0] is not Type wt)
+                            {
+                                return false;
+                            }
+
+                            this.wrapperType = wt;
+                            this.configOptionType = arr.Length > 1 ? arr[1] as Type : null;
+                            this.errorTypeType = arr.Length > 2 ? arr[2] as Type : null;
+                        }
+                        else
+                        {
+                            var assembly = AppDomain.CurrentDomain
+                                .GetAssemblies()
+                                .FirstOrDefault(candidate => string.Equals(candidate.GetName().Name, "WrathCombo.API", StringComparison.OrdinalIgnoreCase));
+                            // Fallback: search loaded assemblies for a type named WrathIPCWrapper
+                            if (assembly is null)
+                            {
+                                foreach (var a in AppDomain.CurrentDomain.GetAssemblies())
+                                {
+                                    try
+                                    {
+                                        var types = a.GetTypes();
+                                        if (types.Any(t => string.Equals(t.Name, "WrathIPCWrapper", StringComparison.OrdinalIgnoreCase)))
+                                        {
+                                            assembly = a;
+                                            break;
+                                        }
+                                    }
+                                    catch
+                                    {
+                                        // ignore assemblies we can't inspect
+                                    }
+                                }
+                            }
+                            if (assembly is null)
+                            {
+                                var apiPath = ResolveApiPath();
+                                if (string.IsNullOrWhiteSpace(apiPath) || !File.Exists(apiPath))
+                                {
+                                    return false;
+                                }
+
+                                try
+                                {
+                                    assembly = Assembly.LoadFrom(apiPath);
+                                }
+                                catch
+                                {
+                                    return false;
+                                }
+                            }
+
+                            this.wrapperType = assembly.GetType("WrathCombo.API.WrathIPCWrapper", throwOnError: false);
+                            this.configOptionType = assembly.GetType("WrathCombo.API.Enum.AutoRotationConfigOption", throwOnError: false);
+                            this.errorTypeType = assembly.GetType("WrathCombo.API.WrathIPCWrapper+ErrorType", throwOnError: false);
+
+                            // Fallback: some dynamic assemblies or emit scenarios may not map
+                            // exactly to the expected fullname. Try scanning types as a fallback.
+                            if (this.wrapperType is null)
+                            {
+                                this.wrapperType = assembly.GetTypes().FirstOrDefault(t => string.Equals(t.Name, "WrathIPCWrapper", StringComparison.OrdinalIgnoreCase)
+                                    || (t.FullName ?? string.Empty).EndsWith(".WrathIPCWrapper", StringComparison.OrdinalIgnoreCase));
+                            }
+
+                            if (this.configOptionType is null)
+                            {
+                                this.configOptionType = assembly.GetTypes().FirstOrDefault(t => string.Equals(t.Name, "AutoRotationConfigOption", StringComparison.OrdinalIgnoreCase)
+                                    || (t.FullName ?? string.Empty).EndsWith(".AutoRotationConfigOption", StringComparison.OrdinalIgnoreCase));
+                            }
+
+                            if (this.errorTypeType is null)
+                            {
+                                this.errorTypeType = assembly.GetTypes().FirstOrDefault(t => string.Equals(t.Name, "ErrorType", StringComparison.OrdinalIgnoreCase)
+                                    || (t.FullName ?? string.Empty).EndsWith(".WrathIPCWrapper+ErrorType", StringComparison.OrdinalIgnoreCase)
+                                    || (t.FullName ?? string.Empty).EndsWith(".WrathIPCWrapper.ErrorType", StringComparison.OrdinalIgnoreCase));
+                            }
+
+                            if (this.wrapperType is null || this.configOptionType is null)
+                            {
+                                // Final fallback: scan all loaded assemblies for a candidate
+                                // type that exposes the expected static IPC methods. This
+                                // helps when dynamic emit scenarios create types that don't
+                                // match the expected fullnames exactly.
+                                foreach (var a in AppDomain.CurrentDomain.GetAssemblies())
+                                {
+                                    try
+                                    {
+                                        foreach (var t in a.GetTypes())
+                                        {
+                                            var m = t.GetMethods(BindingFlags.Public | BindingFlags.Static);
+                                            if (m.Any(mm => mm.Name == "RegisterForLease" && mm.GetParameters().Length == 2)
+                                                && m.Any(mm => mm.Name == "IPCReady" && mm.GetParameters().Length == 0))
+                                            {
+                                                this.wrapperType = t;
+                                                this.registerForLeaseMethod = m.FirstOrDefault(mm => mm.Name == "RegisterForLease" && mm.GetParameters().Length == 2);
+                                                this.ipcReadyMethod = m.FirstOrDefault(mm => mm.Name == "IPCReady" && mm.GetParameters().Length == 0);
+                                                this.releaseControlMethod = m.FirstOrDefault(mm => mm.Name == "ReleaseControl" && mm.GetParameters().Length == 1);
+                                                this.getAutoRotationStateMethod = m.FirstOrDefault(mm => mm.Name == "GetAutoRotationState" && mm.GetParameters().Length == 0);
+                                                this.isCurrentJobAutoRotationReadyMethod = m.FirstOrDefault(mm => mm.Name == "IsCurrentJobAutoRotationReady" && mm.GetParameters().Length == 0);
+                                                this.setAutoRotationStateMethod = m.FirstOrDefault(mm => mm.Name == "SetAutoRotationState" && mm.GetParameters() is var ps && ps.Length == 2 && ps[0].ParameterType == typeof(Guid) && ps[1].ParameterType == typeof(bool));
+                                                this.setCurrentJobAutoRotationReadyMethod = m.FirstOrDefault(mm => mm.Name == "SetCurrentJobAutoRotationReady" && mm.GetParameters().Length == 1 && mm.GetParameters()[0].ParameterType == typeof(Guid));
+                                                this.setAutoRotationConfigStateBoolMethod = m.FirstOrDefault(mm => mm.Name == "SetAutoRotationConfigState" && mm.GetParameters() is var ps2 && ps2.Length == 3 && ps2[0].ParameterType == typeof(Guid) && ps2[2].ParameterType == typeof(bool));
+
+                                                // Try to find the config enum type in the assembly
+                                                this.configOptionType = a.GetTypes().FirstOrDefault(tt => string.Equals(tt.Name, "AutoRotationConfigOption", StringComparison.OrdinalIgnoreCase) || (tt.FullName ?? string.Empty).EndsWith(".AutoRotationConfigOption", StringComparison.OrdinalIgnoreCase));
+                                                this.errorTypeType = a.GetTypes().FirstOrDefault(tt => string.Equals(tt.Name, "ErrorType", StringComparison.OrdinalIgnoreCase) || (tt.FullName ?? string.Empty).EndsWith(".WrathIPCWrapper+ErrorType", StringComparison.OrdinalIgnoreCase) || (tt.FullName ?? string.Empty).EndsWith(".WrathIPCWrapper.ErrorType", StringComparison.OrdinalIgnoreCase));
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    catch
+                                    {
+                                        // ignore non-inspectable assemblies
+                                    }
+                                    if (this.wrapperType is not null)
+                                        break;
+                                }
+
+                                if (this.wrapperType is null || this.configOptionType is null)
+                                {
+                                    return false;
+                                }
+                            }
+                        }
+
+                        var methods = this.wrapperType.GetMethods(BindingFlags.Public | BindingFlags.Static);
+                        // Resolve IDalamudPluginInterface by name to avoid forcing the Dalamud
+                        // assembly to be loaded (which may not be present in test/runtime).
+                        var idalamudType = Type.GetType("Dalamud.Plugin.IDalamudPluginInterface, Dalamud, Version=15.0.0.5", throwOnError: false);
+                        if (idalamudType is not null)
+                        {
+                            this.initWithPluginInterfaceMethod = methods.FirstOrDefault(method => method.Name == "Init"
+                                && method.GetParameters() is var parameters
+                                && parameters.Length == 2
+                                && idalamudType.IsAssignableFrom(parameters[0].ParameterType));
+                        }
+                        else
+                        {
+                            this.initWithPluginInterfaceMethod = null;
+                        }
+                        this.initWithoutPluginInterfaceMethod = methods.FirstOrDefault(method => method.Name == "Init"
+                            && method.GetParameters().Length == 1);
+                        this.ipcReadyMethod = methods.FirstOrDefault(method => method.Name == "IPCReady" && method.GetParameters().Length == 0);
+                        this.registerForLeaseMethod = methods.FirstOrDefault(method => method.Name == "RegisterForLease" && method.GetParameters().Length == 2);
+                        this.releaseControlMethod = methods.FirstOrDefault(method => method.Name == "ReleaseControl" && method.GetParameters().Length == 1);
+                        this.getAutoRotationStateMethod = methods.FirstOrDefault(method => method.Name == "GetAutoRotationState" && method.GetParameters().Length == 0);
+                        this.isCurrentJobAutoRotationReadyMethod = methods.FirstOrDefault(method => method.Name == "IsCurrentJobAutoRotationReady" && method.GetParameters().Length == 0);
+                        this.setAutoRotationStateMethod = methods.FirstOrDefault(method => method.Name == "SetAutoRotationState"
+                            && method.GetParameters() is var parameters
+                            && parameters.Length == 2
+                            && parameters[0].ParameterType == typeof(Guid)
+                            && parameters[1].ParameterType == typeof(bool));
+                        this.setCurrentJobAutoRotationReadyMethod = methods.FirstOrDefault(method => method.Name == "SetCurrentJobAutoRotationReady"
+                            && method.GetParameters().Length == 1
+                            && method.GetParameters()[0].ParameterType == typeof(Guid));
+                        this.setAutoRotationConfigStateBoolMethod = methods.FirstOrDefault(method => method.Name == "SetAutoRotationConfigState"
+                            && method.GetParameters() is var parameters
+                            && parameters.Length == 3
+                            && parameters[0].ParameterType == typeof(Guid)
+                            && parameters[2].ParameterType == typeof(bool));
                     }
                     catch
                     {
@@ -150,69 +312,57 @@ internal sealed class WrathComboIpcClient
                     }
                 }
 
-                this.wrapperType = assembly.GetType("WrathCombo.API.WrathIPCWrapper", throwOnError: false);
-                this.configOptionType = assembly.GetType("WrathCombo.API.Enum.AutoRotationConfigOption", throwOnError: false);
-                this.errorTypeType = assembly.GetType("WrathCombo.API.WrathIPCWrapper+ErrorType", throwOnError: false);
-                if (this.wrapperType is null || this.configOptionType is null)
+                if (this.initialized)
+                {
+                    return true;
+                }
+
+                var errorValue = this.GetErrorTypeValue("None");
+                try
+                {
+                    if (this.initWithPluginInterfaceMethod is not null && errorValue is not null)
+                    {
+                        var pluginInterfaceObj = this.GetPluginInterfaceAsObject();
+                        if (pluginInterfaceObj is null)
+                        {
+                            // Plugin interface instance not available in this environment (tests).
+                            // Fall back to the init overload that doesn't require the plugin interface
+                            // if present; otherwise fail.
+                            if (this.initWithoutPluginInterfaceMethod is not null)
+                            {
+                                this.initWithoutPluginInterfaceMethod.Invoke(null, new object?[] { errorValue });
+                            }
+                            else
+                            {
+                                return false;
+                            }
+                        }
+                        else
+                        {
+                            this.initWithPluginInterfaceMethod.Invoke(null, new object?[] { pluginInterfaceObj, errorValue });
+                        }
+                    }
+                    else if (this.initWithoutPluginInterfaceMethod is not null && errorValue is not null)
+                    {
+                        this.initWithoutPluginInterfaceMethod.Invoke(null, new object?[] { errorValue });
+                    }
+                    else
+                    {
+                        return false;
+                    }
+
+                    this.initialized = true;
+                    return true;
+                }
+                catch
                 {
                     return false;
                 }
-
-                var methods = this.wrapperType.GetMethods(BindingFlags.Public | BindingFlags.Static);
-                this.initWithPluginInterfaceMethod = methods.FirstOrDefault(method => method.Name == "Init"
-                    && method.GetParameters() is var parameters
-                    && parameters.Length == 2
-                    && typeof(IDalamudPluginInterface).IsAssignableFrom(parameters[0].ParameterType));
-                this.initWithoutPluginInterfaceMethod = methods.FirstOrDefault(method => method.Name == "Init"
-                    && method.GetParameters().Length == 1);
-                this.ipcReadyMethod = methods.FirstOrDefault(method => method.Name == "IPCReady" && method.GetParameters().Length == 0);
-                this.registerForLeaseMethod = methods.FirstOrDefault(method => method.Name == "RegisterForLease" && method.GetParameters().Length == 2);
-                this.releaseControlMethod = methods.FirstOrDefault(method => method.Name == "ReleaseControl" && method.GetParameters().Length == 1);
-                this.getAutoRotationStateMethod = methods.FirstOrDefault(method => method.Name == "GetAutoRotationState" && method.GetParameters().Length == 0);
-                this.isCurrentJobAutoRotationReadyMethod = methods.FirstOrDefault(method => method.Name == "IsCurrentJobAutoRotationReady" && method.GetParameters().Length == 0);
-                this.setAutoRotationStateMethod = methods.FirstOrDefault(method => method.Name == "SetAutoRotationState"
-                    && method.GetParameters() is var parameters
-                    && parameters.Length == 2
-                    && parameters[0].ParameterType == typeof(Guid)
-                    && parameters[1].ParameterType == typeof(bool));
-                this.setCurrentJobAutoRotationReadyMethod = methods.FirstOrDefault(method => method.Name == "SetCurrentJobAutoRotationReady"
-                    && method.GetParameters().Length == 1
-                    && method.GetParameters()[0].ParameterType == typeof(Guid));
-                this.setAutoRotationConfigStateBoolMethod = methods.FirstOrDefault(method => method.Name == "SetAutoRotationConfigState"
-                    && method.GetParameters() is var parameters
-                    && parameters.Length == 3
-                    && parameters[0].ParameterType == typeof(Guid)
-                    && parameters[2].ParameterType == typeof(bool));
             }
-
-            if (this.initialized)
-            {
-                return true;
-            }
-
-            var errorValue = this.GetErrorTypeValue("None");
-            try
-            {
-                if (this.initWithPluginInterfaceMethod is not null && errorValue is not null)
-                {
-                    this.initWithPluginInterfaceMethod.Invoke(null, [this.pluginInterface, errorValue]);
-                }
-                else if (this.initWithoutPluginInterfaceMethod is not null && errorValue is not null)
-                {
-                    this.initWithoutPluginInterfaceMethod.Invoke(null, [errorValue]);
-                }
-                else
-                {
-                    return false;
-                }
-
-                this.initialized = true;
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
+        }
+        catch
+        {
+            return false;
         }
     }
 
@@ -230,6 +380,20 @@ internal sealed class WrathComboIpcClient
         catch
         {
             return Activator.CreateInstance(this.errorTypeType);
+        }
+    }
+
+    private object? GetPluginInterfaceAsObject()
+    {
+        try
+        {
+            if (this.pluginInterfaceObject is not null) return this.pluginInterfaceObject;
+            var fi = typeof(WrathComboIpcClient).GetField("pluginInterface", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            return fi?.GetValue(this);
+        }
+        catch
+        {
+            return null;
         }
     }
 

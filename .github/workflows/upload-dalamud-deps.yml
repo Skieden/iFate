@@ -1,0 +1,29 @@
+name: Upload Dalamud Dependencies
+
+on:
+  workflow_dispatch:
+
+jobs:
+  upload-deps:
+    # This must run on a secure self-hosted Windows runner that already has the required DLLs.
+    runs-on: [self-hosted, windows]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare artifact directory
+        run: |
+          if (!(Test-Path -Path deps)) { New-Item -ItemType Directory -Path deps | Out-Null }
+          Write-Host "Please copy the required DLLs (Dalamud.dll, FFXIVClientStructs.dll, Lumina.dll) into the 'deps' folder on this runner before invoking this workflow."
+
+      - name: List deps directory
+        run: dir deps\
+
+      - name: Upload Dalamud deps artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dalamud-deps
+          path: deps/**
+
+      - name: Confirm
+        run: Write-Host "Uploaded dalamud-deps artifact."

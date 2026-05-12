@@ -114,6 +114,9 @@ public sealed partial class MainWindow : Window, IDisposable
     private PendingFateChainState? pendingFateChainContinuation;
     private PostFateMountState? pendingPostFateMount;
     private ManualTeleportState? activeManualTeleport;
+    private readonly ITeleportController teleportController;
+    private readonly TeleportOrchestrator teleportOrchestrator;
+    private readonly TeleportManager teleportManager;
     // Chat log scanning for fate completions
     private readonly Dictionary<string, long> chatFileOffsets = new(StringComparer.OrdinalIgnoreCase);
     private DateTime lastChatScanUtc = DateTime.MinValue;
@@ -160,7 +163,8 @@ public sealed partial class MainWindow : Window, IDisposable
         IPluginLog pluginLog,
         ITextureProvider textureProvider,
         RuntimeDiagnostics diagnostics,
-        ActivityJournal activityJournal)
+        ActivityJournal activityJournal,
+        ITeleportController? teleportController = null)
         : base("iFate###iFateMainWindow")
     {
         this.configuration = configuration;
@@ -189,6 +193,9 @@ public sealed partial class MainWindow : Window, IDisposable
         try { this.LoadBundledMapFallbacks(); } catch { }
         this.diagnostics = diagnostics;
         this.activityJournal = activityJournal;
+        this.teleportController = teleportController ?? new TeleportController();
+        this.teleportOrchestrator = new TeleportOrchestrator(this.teleportController);
+        this.teleportManager = new TeleportManager(this.teleportOrchestrator);
         this.greetingDraft = configuration.PreferredGreeting;
         this.presenceTelemetryEndpointDraft = configuration.PresenceTelemetryEndpoint;
         this.presenceTelemetrySharedSecretDraft = this.secureConfiguration.Unprotect(configuration.EncryptedPresenceTelemetrySharedSecret);
@@ -231,7 +238,8 @@ public sealed partial class MainWindow : Window, IDisposable
         this.rotationSolverCombatStart = new RotationSolverCombatStartHandler(this.rotationSolverIpc);
         this.wrathComboCombatStart = new WrathComboCombatStartHandler(this.wrathComboIpc);
         this.nativeCombatStart = new NativeCombatStartHandler(() => this.GetCurrentNativeCombatProfile()?.Label);
-        this.movementIpc = new MovementIpc(pluginInterface, pluginLog);
+        this.movementIpc = new MovementIpc(new DefaultIpcProvider(pluginInterface), new DefaultPluginLogAdapter(pluginLog));
+        try { iFate.Services.TelepoAdapter.BindToRuntime(); } catch { }
         this.chatGui.CheckMessageHandled += this.OnChatMessageHandled;
         this.framework.Update += this.OnFrameworkUpdate;
         this.namePlateGui.OnPostDataUpdate += this.OnNamePlateDataUpdate;
@@ -2761,7 +2769,9 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
-        this.activeManualTeleport = new ManualTeleportState(nearest, DateTime.MinValue, localPlayer.Position);
+        // Convert MainWindow.AetheryteRouteHint to the TeleportManager's AetheryteRouteHint
+        var hint = new iFate.Services.AetheryteRouteHint(nearest.AetheryteId, nearest.TerritoryTypeRowId, nearest.Name, nearest.WorldPosition, nearest.WorldDistance, nearest.GilCost, nearest.IsFavourite, nearest.TeleportCommand);
+        this.teleportManager.StageTeleport(hint, localPlayer.Position);
 
         if (!this.IsMounted())
         {
@@ -2774,30 +2784,36 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
-        if (!this.TryTeleportToAetheryte(nearest))
+        var (started, staged) = this.teleportOrchestrator.TryStartTeleport(nearest.AetheryteId);
+        if (staged)
+        {
+            // Teleport was staged awaiting mount; preserve activeManualTeleport and return
+            this.SetRouteActionStatus($"Mounting up before teleporting to {nearest.Name} (staged).", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+            return;
+        }
+
+        if (!started)
         {
             this.activeManualTeleport = null;
             this.SetRouteActionStatus($"I couldn't start the teleport to {nearest.Name}.", new Vector4(0.92f, 0.42f, 0.42f, 1f));
             return;
         }
 
-        this.activeManualTeleport = this.activeManualTeleport with { StartedUtc = DateTime.UtcNow, StartPosition = localPlayer.Position };
+        var current = this.teleportManager.ActiveManualTeleport;
+        if (current is not null)
+        {
+            // update started fields
+            this.teleportManager.ActiveManualTeleport = current with { StartedUtc = DateTime.UtcNow, StartPosition = localPlayer.Position };
+        }
 
         this.SetRouteActionStatus($"Teleporting to {nearest.Name} for {nearest.GilCost} gil (mount-first).", new Vector4(0.84f, 0.76f, 0.50f, 1f));
     }
 
     private unsafe bool TryTeleportToAetheryte(AetheryteRouteHint nearest)
     {
-        var telepo = Telepo.Instance();
-        if (telepo == null)
-        {
-            return false;
-        }
-
         try
         {
-            telepo->UpdateAetheryteList();
-            return telepo->Teleport(nearest.AetheryteId, 0);
+            return TelepoAdapter.Teleport((int)nearest.AetheryteId);
         }
         catch (Exception ex)
         {
@@ -2808,7 +2824,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void TryProcessManualTeleport()
     {
-        var activeTeleport = this.activeManualTeleport;
+        var activeTeleport = this.teleportManager.ActiveManualTeleport;
         if (activeTeleport is null)
         {
             return;
@@ -2832,12 +2848,12 @@ public sealed partial class MainWindow : Window, IDisposable
                 return;
             }
 
-            if (!this.TryTeleportToAetheryte(activeTeleport.TeleportHint))
+            if (!this.teleportOrchestrator.TryStartTeleport(activeTeleport.TeleportHint.AetheryteId).started)
             {
                 return;
             }
 
-            this.activeManualTeleport = activeTeleport with
+            this.teleportManager.ActiveManualTeleport = activeTeleport with
             {
                 StartedUtc = DateTime.UtcNow,
                 StartPosition = localPlayer.Position,
@@ -2853,7 +2869,7 @@ public sealed partial class MainWindow : Window, IDisposable
             && Vector3.Distance(localPlayer.Position, activeTeleport.StartPosition) >= RouteTeleportCompletionDistance;
         if (nearPlannedAetheryte || movedFarEnough || (DateTime.UtcNow - activeTeleport.StartedUtc).TotalSeconds >= RouteTeleportTimeoutSeconds)
         {
-            this.activeManualTeleport = null;
+            this.teleportManager.Clear();
         }
     }
 

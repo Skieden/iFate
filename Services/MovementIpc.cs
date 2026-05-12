@@ -8,24 +8,25 @@ namespace iFate;
 
 internal sealed class MovementIpc
 {
-    private readonly IDalamudPluginInterface pluginInterface;
-    private readonly IPluginLog? pluginLog;
+    private readonly IIpcProvider? ipcProvider;
+    private readonly IPluginLogProxy? pluginLog;
 
-    public MovementIpc(IDalamudPluginInterface pluginInterface, IPluginLog? pluginLog = null)
+    public MovementIpc(IIpcProvider? ipcProvider, IPluginLogProxy? pluginLog = null)
     {
-        this.pluginInterface = pluginInterface;
+        this.ipcProvider = ipcProvider;
         this.pluginLog = pluginLog;
     }
 
     public bool IsVnavmeshAvailable()
     {
-        return IpcSubscriberHelper.GetSubscriber<bool>(this.pluginInterface, "vnavmesh.Nav.IsReady") is { HasFunction: true };
+        var obj = this.ipcProvider?.GetSubscriber("vnavmesh.Nav.IsReady", typeof(bool));
+        return obj is not null;
     }
 
     public bool IsVnavmeshReady()
     {
-        return IpcSubscriberHelper.TryInvoke(IpcSubscriberHelper.GetSubscriber<bool>(this.pluginInterface, "vnavmesh.Nav.IsReady"), out var ready)
-            && ready;
+        var obj = this.ipcProvider?.GetSubscriber("vnavmesh.Nav.IsReady", typeof(bool));
+        return IpcSubscriberHelper.TryInvokeObject<bool>(obj, out var ready) && ready;
     }
 
     public Task<List<Vector3>>? PathfindCancelable(Vector3 start, Vector3 end, bool flying, CancellationToken cancellationToken)
@@ -36,20 +37,16 @@ internal sealed class MovementIpc
             return null;
         }
 
-        return IpcSubscriberHelper.TryInvoke(
-            IpcSubscriberHelper.GetSubscriber<Vector3, Vector3, bool, CancellationToken, Task<List<Vector3>>>(this.pluginInterface, "vnavmesh.Nav.PathfindCancelable"),
-            out Task<List<Vector3>>? task,
-            start,
-            end,
-            flying,
-            cancellationToken)
+        var obj = this.ipcProvider?.GetSubscriber("vnavmesh.Nav.PathfindCancelable", typeof(Vector3), typeof(Vector3), typeof(bool), typeof(CancellationToken), typeof(Task<List<Vector3>>));
+        return IpcSubscriberHelper.TryInvokeObject<Task<List<Vector3>>>(obj, out Task<List<Vector3>>? task, start, end, flying, cancellationToken)
             ? task
             : null;
     }
 
     public bool CancelAllPathfinds()
     {
-        return IpcSubscriberHelper.TryInvokeAction(IpcSubscriberHelper.GetSubscriber<object>(this.pluginInterface, "vnavmesh.Nav.PathfindCancelAll"));
+        var obj = this.ipcProvider?.GetSubscriber("vnavmesh.Nav.PathfindCancelAll");
+        return IpcSubscriberHelper.TryInvokeActionObject(obj);
     }
 
     public Vector3? NearestPoint(Vector3 position, float horizontalRadius, float verticalRadius)
@@ -60,12 +57,8 @@ internal sealed class MovementIpc
             return null;
         }
 
-        return IpcSubscriberHelper.TryInvoke(
-            IpcSubscriberHelper.GetSubscriber<Vector3, float, float, Vector3?>(this.pluginInterface, "vnavmesh.Query.Mesh.NearestPoint"),
-            out Vector3? point,
-            position,
-            horizontalRadius,
-            verticalRadius)
+        var obj = this.ipcProvider?.GetSubscriber("vnavmesh.Query.Mesh.NearestPoint", typeof(Vector3), typeof(float), typeof(float), typeof(Vector3));
+        return IpcSubscriberHelper.TryInvokeObject<Vector3?>(obj, out Vector3? point, position, horizontalRadius, verticalRadius)
             ? point
             : null;
     }
@@ -78,17 +71,13 @@ internal sealed class MovementIpc
             return null;
         }
 
-        return IpcSubscriberHelper.TryInvoke(
-            IpcSubscriberHelper.GetSubscriber<Vector3, bool, float, Vector3?>(this.pluginInterface, "vnavmesh.Query.Mesh.PointOnFloor"),
-            out Vector3? point,
-            position,
-            allowUnlandable,
-            verticalSearch)
+        var obj = this.ipcProvider?.GetSubscriber("vnavmesh.Query.Mesh.PointOnFloor", typeof(Vector3), typeof(bool), typeof(float), typeof(Vector3));
+        return IpcSubscriberHelper.TryInvokeObject<Vector3?>(obj, out Vector3? point, position, allowUnlandable, verticalSearch)
             ? point
             : null;
     }
 
-    public bool MoveTo(IReadOnlyList<Vector3> waypoints, bool flying)
+    public bool MoveTo(IReadOnlyList<Vector3>? waypoints, bool flying)
     {
         if (!ValidateWaypoints(waypoints))
         {
@@ -96,30 +85,29 @@ internal sealed class MovementIpc
             return false;
         }
 
-        return IpcSubscriberHelper.TryInvokeAction(
-            IpcSubscriberHelper.GetSubscriber<List<Vector3>, bool, object>(this.pluginInterface, "vnavmesh.Path.MoveTo"),
-            waypoints.ToList(),
-            flying);
+        var obj = this.ipcProvider?.GetSubscriber("vnavmesh.Path.MoveTo", typeof(List<Vector3>), typeof(bool));
+        return IpcSubscriberHelper.TryInvokeActionObject(obj, waypoints!.ToList(), flying);
     }
 
     public bool SupportsWaypointPlayback()
     {
-        return IpcSubscriberHelper.GetSubscriber<List<Vector3>, bool, object>(this.pluginInterface, "vnavmesh.Path.MoveTo") is { HasFunction: true };
+        var obj = this.ipcProvider?.GetSubscriber("vnavmesh.Path.MoveTo", typeof(List<Vector3>), typeof(bool));
+        return obj is not null;
     }
 
     public bool StopPath()
     {
         try
         {
-            var subscriber = IpcSubscriberHelper.GetSubscriber<object>(this.pluginInterface, "vnavmesh.Path.Stop");
-            var available = subscriber is { HasFunction: true };
+            var subscriber = this.ipcProvider?.GetSubscriber("vnavmesh.Path.Stop");
+            var available = subscriber is not null;
             try { this.pluginLog?.Information("MovementIpc.StopPath: vnavmesh.Path.Stop subscriber available={0}", available); } catch { }
 
             if (available)
             {
                 try
                 {
-                    IpcSubscriberHelper.TryInvokeAction(subscriber);
+                    IpcSubscriberHelper.TryInvokeActionObject(subscriber);
                     try { this.pluginLog?.Information("MovementIpc.StopPath: invoked vnavmesh.Path.Stop successfully"); } catch { }
                     return true;
                 }
@@ -152,8 +140,8 @@ internal sealed class MovementIpc
 
     public bool IsPathRunning()
     {
-        return IpcSubscriberHelper.TryInvoke(IpcSubscriberHelper.GetSubscriber<bool>(this.pluginInterface, "vnavmesh.Path.IsRunning"), out var running)
-            && running;
+        var obj = this.ipcProvider?.GetSubscriber("vnavmesh.Path.IsRunning", typeof(bool));
+        return IpcSubscriberHelper.TryInvokeObject<bool>(obj, out var running) && running;
     }
 
     public bool PathfindAndMoveTo(Vector3 destination, bool flying)
@@ -164,25 +152,22 @@ internal sealed class MovementIpc
             return false;
         }
 
-        return IpcSubscriberHelper.TryInvoke(
-            IpcSubscriberHelper.GetSubscriber<Vector3, bool, bool>(this.pluginInterface, "vnavmesh.SimpleMove.PathfindAndMoveTo"),
-            out bool moved,
-            destination,
-            flying)
-            && moved;
+        var obj = this.ipcProvider?.GetSubscriber("vnavmesh.SimpleMove.PathfindAndMoveTo", typeof(Vector3), typeof(bool));
+        return IpcSubscriberHelper.TryInvokeObject<bool>(obj, out bool moved, destination, flying) && moved;
     }
 
     public bool IsSimpleMovePathfindInProgress()
     {
-        return IpcSubscriberHelper.TryInvoke(IpcSubscriberHelper.GetSubscriber<bool>(this.pluginInterface, "vnavmesh.SimpleMove.PathfindInProgress"), out var inProgress)
-            && inProgress;
+        var obj = this.ipcProvider?.GetSubscriber("vnavmesh.SimpleMove.PathfindInProgress", typeof(bool));
+        return IpcSubscriberHelper.TryInvokeObject<bool>(obj, out var inProgress) && inProgress;
     }
 
     public List<Vector3> ListWaypoints()
     {
-        return IpcSubscriberHelper.TryInvoke(IpcSubscriberHelper.GetSubscriber<List<Vector3>>(this.pluginInterface, "vnavmesh.Path.ListWaypoints"), out var points)
-            ? points ?? []
-            : [];
+        var obj = this.ipcProvider?.GetSubscriber("vnavmesh.Path.ListWaypoints", typeof(List<Vector3>));
+        return IpcSubscriberHelper.TryInvokeObject<List<Vector3>>(obj, out var points)
+            ? points ?? new List<Vector3>()
+            : new List<Vector3>();
     }
 
     private static bool IsFinite(float f) => !(float.IsNaN(f) || float.IsInfinity(f));
@@ -205,12 +190,13 @@ internal sealed class MovementIpc
 
     public bool IsLifestreamAvailable()
     {
-        return IpcSubscriberHelper.GetSubscriber<string, object>(this.pluginInterface, "Lifestream.ExecuteCommand") is { HasFunction: true };
+        var obj = this.ipcProvider?.GetSubscriber("Lifestream.ExecuteCommand", typeof(string));
+        return obj is not null;
     }
 
     public bool IsLifestreamBusy()
     {
-        return IpcSubscriberHelper.TryInvoke(IpcSubscriberHelper.GetSubscriber<bool>(this.pluginInterface, "Lifestream.IsBusy"), out var busy)
+        return IpcSubscriberHelper.TryInvoke(IpcSubscriberHelper.GetSubscriber<bool>(this.ipcProvider, "Lifestream.IsBusy"), out var busy)
             && busy;
     }
 
@@ -221,13 +207,13 @@ internal sealed class MovementIpc
             return false;
         }
 
-        return IpcSubscriberHelper.TryInvokeAction(
-            IpcSubscriberHelper.GetSubscriber<string, object>(this.pluginInterface, "Lifestream.ExecuteCommand"),
-            command);
+        var obj = this.ipcProvider?.GetSubscriber("Lifestream.ExecuteCommand", typeof(string));
+        return IpcSubscriberHelper.TryInvokeActionObject(obj, command);
     }
 
     public bool AbortLifestream()
     {
-        return IpcSubscriberHelper.TryInvokeAction(IpcSubscriberHelper.GetSubscriber<object>(this.pluginInterface, "Lifestream.Abort"));
+        var obj = this.ipcProvider?.GetSubscriber("Lifestream.Abort");
+        return IpcSubscriberHelper.TryInvokeActionObject(obj);
     }
 }

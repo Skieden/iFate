@@ -42,7 +42,7 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <DalamudLibPath Condition="$([MSBuild]::IsOSPlatform('Windows')) and '$(APPDATA)' != '' and Exists('$(APPDATA)\\XIVLauncher\\addon\\Hooks\\15.0.0.2\\Dalamud.dll')">$(APPDATA)\XIVLauncher\addon\Hooks\15.0.0.2\</DalamudLibPath>
+    <DalamudLibPath Condition="$([MSBuild]::IsOSPlatform('Windows')) and '$(APPDATA)' != '' and Exists('$(APPDATA)\\XIVLauncher\\addon\\Hooks\\15.0.0.5\\Dalamud.dll')">$(APPDATA)\XIVLauncher\addon\Hooks\15.0.0.5\</DalamudLibPath>
     <DalamudLibPath Condition="'$(DalamudLibPath)' == '' and $([MSBuild]::IsOSPlatform('Windows')) and '$(APPDATA)' != ''">$(APPDATA)\XIVLauncher\addon\Hooks\Dev\</DalamudLibPath>
     <DalamudLibPath Condition="'$(DalamudLibPath)' == '' and $([MSBuild]::IsOSPlatform('Windows')) and '$(APPDATA)' != ''">$(APPDATA)\XIVLauncher\addon\Hooks\dev\</DalamudLibPath>
     <DalamudLibPath Condition="'$(DalamudLibPath)' == '' and '$(DALAMUD_HOME)' != ''">$(DALAMUD_HOME)\</DalamudLibPath>
@@ -156,12 +156,20 @@
     when `$(DalamudDevPluginDir)` is defined. This ensures the dev install is updated on every build.
   -->
   <Target Name="CopyDllToDalamudDev" AfterTargets="Build" Condition="'$(DalamudDevPluginDir)' != ''">
-    <Message Text="Copying $(OutputPath)$(AssemblyName).dll to $(DalamudDevPluginDir) (dev plugin)" Importance="High" />
+    <Message Text="Copying iFate dev payload to $(DalamudDevPluginDir)" Importance="High" />
     <MakeDir Directories="$(DalamudDevPluginDir)" Condition="!Exists('$(DalamudDevPluginDir)')" />
-    <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll"
+
+    <ItemGroup>
+      <DevPayload Include="$(OutputPath)$(AssemblyName).dll" Condition="Exists('$(OutputPath)$(AssemblyName).dll')" />
+      <DevPayload Include="$(OutputPath)$(AssemblyName).deps.json" Condition="Exists('$(OutputPath)$(AssemblyName).deps.json')" />
+      <DevPayload Include="$(OutputPath)$(InternalName).json" Condition="Exists('$(OutputPath)$(InternalName).json')" />
+      <DevPayload Include="@(ReferenceCopyLocalPaths)" />
+    </ItemGroup>
+
+    <Copy SourceFiles="@(DevPayload)"
           DestinationFolder="$(DalamudDevPluginDir)"
           SkipUnchangedFiles="false"
-          Condition="Exists('$(OutputPath)$(AssemblyName).dll')" />
+          Condition="'@(DevPayload)' != ''" />
   </Target>
 
   <!-- Exclude decompiled inspection artifacts from the build -->

@@ -26,3 +26,5 @@ pending_*.txt
 pluginconfigs_listing.json
 proposed_changes_report.md
 *.bak
+
+.fake
