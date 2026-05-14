@@ -318,7 +318,7 @@ public sealed partial class MainWindow
             this.RecordSettingChange("Encrypt combat telemetry", previousValue, encryptCombat, "Telemetry");
             if (encryptCombat)
             {
-                try { this.combatTelemetryStore.MigrateToEncrypted(this.configuration); } catch { }
+                try { this.combatTelemetryStore.MigrateToEncrypted(this.configuration.EncryptCombatTelemetry, this.configuration.EncryptOnDiskTelemetry); } catch { }
             }
         }
 

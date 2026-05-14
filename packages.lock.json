@@ -19,6 +19,19 @@
         "requested": "[7.0.0, )",
         "resolved": "7.0.0",
         "contentHash": "xSPiLNlHT6wAHtugASbKAJwV5GVqQK351crnILAucUioFqqieDN79evO1rku1ckt/GfjIn+b17UaSskoY03JuA=="
+      },
+      "ifate.core": {
+        "type": "Project",
+        "dependencies": {
+          "System.Security.Cryptography.ProtectedData": "[7.0.0, )"
+        }
+      },
+      "ifate.runtime": {
+        "type": "Project",
+        "dependencies": {
+          "DalamudPackager": "[15.0.0, )",
+          "iFate.Core": "[1.0.0, )"
+        }
       }
     }
   }

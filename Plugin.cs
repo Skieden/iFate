@@ -60,16 +60,21 @@ public sealed class Plugin : IDalamudPlugin, IAsyncDisposable
         this.combatTelemetryStore = new CombatTelemetryStore(this.pluginInterface.ConfigDirectory.FullName);
         this.combatTelemetryStore.MigrateFromLegacy();
         this.combatLearningStore = new CombatLearningStore(this.pluginInterface.ConfigDirectory.FullName);
-        this.combatLearningStore.Migrate(this.Configuration);
+        this.combatLearningStore.Migrate(this.Configuration.LearningDatabase, onMigrated: () => { this.Configuration.LearningDatabase.Clear(); this.Configuration.Save(); });
         this.diagnostics = new RuntimeDiagnostics();
-        this.activityJournal = new ActivityJournal(this.pluginInterface.ConfigDirectory.FullName, pluginLog, this.Configuration);
+        this.activityJournal = new ActivityJournal(
+            this.pluginInterface.ConfigDirectory.FullName,
+            new DefaultPluginLogAdapter(pluginLog),
+            this.Configuration.ActivityJournalRetentionHours,
+            encryptActivityJournal: this.Configuration.EncryptActivityJournal,
+            encryptOnDiskTelemetry: this.Configuration.EncryptOnDiskTelemetry);
         if (this.Configuration.EncryptOnDiskTelemetry || this.Configuration.EncryptActivityJournal)
         {
-            try { this.activityJournal.MigrateToEncrypted(); } catch { }
+            try { this.activityJournal.MigrateToEncrypted(this.Configuration.EncryptActivityJournal, this.Configuration.EncryptOnDiskTelemetry); } catch { }
         }
         if (this.Configuration.EncryptOnDiskTelemetry || this.Configuration.EncryptCombatTelemetry)
         {
-            try { this.combatTelemetryStore.MigrateToEncrypted(this.Configuration); } catch { }
+            try { this.combatTelemetryStore.MigrateToEncrypted(encryptCombatTelemetry: this.Configuration.EncryptCombatTelemetry, encryptOnDiskTelemetry: this.Configuration.EncryptOnDiskTelemetry); } catch { }
         }
         var reportingPluginLog = new ReportingPluginLog(pluginLog, this.diagnostics, this.activityJournal, "iFate");
 

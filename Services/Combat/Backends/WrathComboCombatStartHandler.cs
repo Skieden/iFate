@@ -4,6 +4,21 @@ namespace iFate.Services.Combat.Backends;
 
 internal sealed class WrathComboCombatStartHandler
 {
+    private static readonly string[] OptionalBoolOptions =
+    [
+        "BypassQuest",
+        "QuestPriority",
+        "ManageKardia",
+        "AutoRez",
+        "AutoRezDPSJobs",
+        "AutoCleanse",
+        "OrbwalkerIntegration",
+        "AutoRezOutOfParty",
+        "AutoRezDPSJobsHealersOnly",
+        "DPSAlwaysHardTarget",
+        "HealerAlwaysHardTarget",
+    ];
+
     private readonly Func<(bool Granted, Guid Lease)> registerForLease;
     private readonly Func<Guid, string, bool, bool> setConfigBool;
     private readonly Func<Guid, bool, bool> setAutoRotationState;
@@ -56,6 +71,7 @@ internal sealed class WrathComboCombatStartHandler
             && this.setConfigBool(lease, "BypassFATE", false)
             && this.setConfigBool(lease, "IncludeNPCs", includeNpcs)
             && this.setConfigBool(lease, "OnlyAttackInCombat", onlyAttackInCombat);
+        this.ApplyOptionalBaseline(lease);
         var autoRotationReady = this.setAutoRotationState(lease, true);
         var currentJobReady = this.setCurrentJobReady(lease);
         if (!profileReady || !autoRotationReady || !currentJobReady)
@@ -77,6 +93,23 @@ internal sealed class WrathComboCombatStartHandler
             ProfileReady: profileReady,
             AutoRotationReady: autoRotationReady,
             CurrentJobReady: currentJobReady);
+    }
+
+    private void ApplyOptionalBaseline(Guid lease)
+    {
+        foreach (var optionName in OptionalBoolOptions)
+        {
+            var value = optionName switch
+            {
+                "ManageKardia" => true,
+                "AutoRez" => true,
+                "AutoRezDPSJobs" => true,
+                "AutoCleanse" => true,
+                _ => false,
+            };
+
+            _ = this.setConfigBool(lease, optionName, value);
+        }
     }
 }
 

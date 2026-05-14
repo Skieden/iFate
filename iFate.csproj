@@ -31,24 +31,22 @@
     <AcceptsFeedback>true</AcceptsFeedback>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
-
   <PropertyGroup Condition="'$(APPDATA)' != ''">
     <DalamudDevPluginRoot>$(APPDATA)\XIVLauncher</DalamudDevPluginRoot>
     <DalamudDevPluginDir>$(DalamudDevPluginRoot)\addon\Hooks\dev\$(InternalName)\</DalamudDevPluginDir>
   </PropertyGroup>
-
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <OutputPath>$(APPDATA)\XIVLauncher\addon\Hooks\Dev\</OutputPath>
   </PropertyGroup>
-
   <PropertyGroup>
-    <DalamudLibPath Condition="$([MSBuild]::IsOSPlatform('Windows')) and '$(APPDATA)' != '' and Exists('$(APPDATA)\\XIVLauncher\\addon\\Hooks\\15.0.0.5\\Dalamud.dll')">$(APPDATA)\XIVLauncher\addon\Hooks\15.0.0.5\</DalamudLibPath>
-    <DalamudLibPath Condition="'$(DalamudLibPath)' == '' and $([MSBuild]::IsOSPlatform('Windows')) and '$(APPDATA)' != ''">$(APPDATA)\XIVLauncher\addon\Hooks\Dev\</DalamudLibPath>
-    <DalamudLibPath Condition="'$(DalamudLibPath)' == '' and $([MSBuild]::IsOSPlatform('Windows')) and '$(APPDATA)' != ''">$(APPDATA)\XIVLauncher\addon\Hooks\dev\</DalamudLibPath>
-    <DalamudLibPath Condition="'$(DalamudLibPath)' == '' and '$(DALAMUD_HOME)' != ''">$(DALAMUD_HOME)\</DalamudLibPath>
+    <DalamudLibPath Condition="'$(DALAMUD_HOME)' != '' and Exists('$(DALAMUD_HOME)\Dalamud.dll')">$(DALAMUD_HOME)\</DalamudLibPath>
+    <DalamudLibPath Condition="'$(DalamudHooksRoot)' != '' and Exists('$(DalamudHooksRoot)\$(DalamudHookVersion)\Dalamud.dll') and ('$(DalamudLibPath)' == '' or !Exists('$(DalamudLibPath)Dalamud.dll'))">$(DalamudHooksRoot)\$(DalamudHookVersion)\</DalamudLibPath>
+    <DalamudLibPath Condition="'$(DalamudHooksRoot)' != '' and Exists('$(DalamudHooksRoot)\Dev\Dalamud.dll') and ('$(DalamudLibPath)' == '' or !Exists('$(DalamudLibPath)Dalamud.dll'))">$(DalamudHooksRoot)\Dev\</DalamudLibPath>
+    <DalamudLibPath Condition="'$(DalamudHooksRoot)' != '' and Exists('$(DalamudHooksRoot)\dev\Dalamud.dll') and ('$(DalamudLibPath)' == '' or !Exists('$(DalamudLibPath)Dalamud.dll'))">$(DalamudHooksRoot)\dev\</DalamudLibPath>
+    <_DalamudDepsPresent>false</_DalamudDepsPresent>
+    <_DalamudDepsPresent Condition="'$(DalamudLibPath)' != '' and Exists('$(DalamudLibPath)Dalamud.dll') and Exists('$(DalamudLibPath)Dalamud.Common.dll') and Exists('$(DalamudLibPath)Dalamud.Bindings.ImGui.dll') and Exists('$(DalamudLibPath)Dalamud.Bindings.ImPlot.dll') and Exists('$(DalamudLibPath)Dalamud.Bindings.ImGuizmo.dll') and Exists('$(DalamudLibPath)FFXIVClientStructs.dll') and Exists('$(DalamudLibPath)InteropGenerator.Runtime.dll') and Exists('$(DalamudLibPath)Lumina.dll') and Exists('$(DalamudLibPath)Lumina.Excel.dll') and Exists('$(DalamudLibPath)Newtonsoft.Json.dll') and Exists('$(DalamudLibPath)Serilog.dll') and Exists('$(DalamudLibPath)Microsoft.Extensions.ObjectPool.dll') and Exists('$(DalamudLibPath)Reloaded.Hooks.Definitions.dll') and Exists('$(DalamudLibPath)Mono.Cecil.dll')">true</_DalamudDepsPresent>
   </PropertyGroup>
-
-  <ItemGroup Condition="'$(DalamudLibPath)' != '' and Exists('$(DalamudLibPath)Dalamud.dll')">
+  <ItemGroup Condition="'$(_DalamudDepsPresent)' == 'true'">
     <Reference Remove="Dalamud" />
     <Reference Remove="Dalamud.Common" />
     <Reference Remove="Dalamud.Bindings.ImGui" />
@@ -63,7 +61,6 @@
     <Reference Remove="Newtonsoft.Json" />
     <Reference Remove="Mono.Cecil" />
     <Reference Remove="Microsoft.Extensions.ObjectPool" />
-
     <Reference Include="Dalamud">
       <HintPath>$(DalamudLibPath)Dalamud.dll</HintPath>
       <Private>false</Private>
@@ -121,36 +118,65 @@
       <Private>false</Private>
     </Reference>
   </ItemGroup>
-
   <ItemGroup>
     <PackageReference Update="DotNet.ReproducibleBuilds" Version="2.0.2" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="7.0.0" />
   </ItemGroup>
-
-    <Target Name="DeployDalamudDevPlugin"
-      AfterTargets="Build"
-      DependsOnTargets="DefaultDalamudPackagerDebug;DefaultDalamudPackagerRelease"
-          Condition="'$(RunDalamudPackager)' == 'true' and '$(DalamudDevPluginDir)' != '' and Exists('$(DalamudDevPluginRoot)')">
+  <ItemGroup>
+    <ProjectReference Include="iFate.Core\iFate.Core.csproj" />
+    <ProjectReference Include="iFate.Runtime\iFate.Runtime.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="Services\IIpcProvider.cs" />
+    <Compile Remove="Services\INavMovementIpc.cs" />
+    <Compile Remove="Services\IPluginLogProxy.cs" />
+    <Compile Remove="Services\IpcResult.cs" />
+    <Compile Remove="Services\NavigationRecovery.cs" />
+    <Compile Remove="Services\VectorExtensions.cs" />
+    <Compile Remove="Services\DefaultPluginLogAdapter.cs" />
+    <Compile Remove="Services\PostFateMountManager.cs" />
+    <Compile Remove="Services\RuntimeDiagnostics.cs" />
+    <Compile Remove="Services\ConcurrencyLimiter.cs" />
+    <Compile Remove="Services\TelemetryEncryption.cs" />
+    <Compile Remove="Services\ITeleportController.cs" />
+    <Compile Remove="Services\TelepoAdapter.cs" />
+    <Compile Remove="Services\IpcTelemetry.cs" />
+    <Compile Remove="Services\ActivityJournal.cs" />
+    <Compile Remove="Services\Persistence\CombatTelemetryStore.cs" />
+    <Compile Remove="Services\Persistence\CombatLearningStore.cs" />
+    <Compile Remove="Services\PublicTeleportTypes.cs" />
+    <Compile Remove="Services\TeleportState.cs" />
+    <Compile Remove="Services\TeleportOrchestrator.cs" />
+    <Compile Remove="Services\TeleportManager.cs" />
+    <Compile Remove="Services\TeleportController.cs" />
+    <Compile Remove="Services\LeveAutomationHelper.cs" />
+    <Compile Remove="Services\DefaultIpcProvider.cs" />
+    <Compile Remove="Services\IpcSubscriberHelper.cs" />
+    <Compile Remove="Services\WrathComboIpcClient.cs" />
+    <Compile Remove="Services\Combat\CombatBackendKind.cs" />
+    <Compile Remove="Services\Combat\CombatBackendCapability.cs" />
+    <Compile Remove="Services\Combat\CombatBackendInstallation.cs" />
+    <Compile Remove="Services\Combat\CombatBackendStatus.cs" />
+    <Compile Remove="Services\Combat\CombatBackendInvocationKind.cs" />
+    <Compile Remove="iFate.Core\**\*.cs" />
+    <Compile Remove="iFate.Runtime\**\*.cs" />
+    <Compile Remove="iFate.Runtime.DevStubs\**\*.cs" />
+    <Compile Remove="_upstream_questionable\**\*.cs" />
+  </ItemGroup>
+  <Target Name="DeployDalamudDevPlugin" AfterTargets="Build" DependsOnTargets="DefaultDalamudPackagerDebug;DefaultDalamudPackagerRelease" Condition="'$(RunDalamudPackager)' == 'true' and '$(DalamudDevPluginDir)' != '' and Exists('$(DalamudDevPluginRoot)')">
     <MakeDir Directories="$(DalamudDevPluginDir)" />
-
     <ItemGroup>
       <DalamudDevPluginPayload Include="$(OutputPath)$(AssemblyName).dll" Condition="Exists('$(OutputPath)$(AssemblyName).dll')" />
       <DalamudDevPluginPayload Include="$(OutputPath)$(AssemblyName).deps.json" Condition="Exists('$(OutputPath)$(AssemblyName).deps.json')" />
       <DalamudDevPluginPayload Include="$(OutputPath)$(InternalName).json" Condition="Exists('$(OutputPath)$(InternalName).json')" />
     </ItemGroup>
-
     <ItemGroup>
       <Compile Include="Services\INavMovementIpc.cs" />
       <Compile Include="Services\NavMovementIpcAdapter.cs" />
       <Compile Include="Services\NavigationRecovery.cs" />
     </ItemGroup>
-
-    <Copy SourceFiles="@(DalamudDevPluginPayload)"
-          DestinationFolder="$(DalamudDevPluginDir)"
-          SkipUnchangedFiles="false"
-          Condition="'@(DalamudDevPluginPayload)' != ''" />
+    <Copy SourceFiles="@(DalamudDevPluginPayload)" DestinationFolder="$(DalamudDevPluginDir)" SkipUnchangedFiles="false" Condition="'@(DalamudDevPluginPayload)' != ''" />
   </Target>
-
   <!--
     Dev convenience: always copy only the built plugin DLL into the Dalamud dev plugin directory
     when `$(DalamudDevPluginDir)` is defined. This ensures the dev install is updated on every build.
@@ -158,22 +184,17 @@
   <Target Name="CopyDllToDalamudDev" AfterTargets="Build" Condition="'$(DalamudDevPluginDir)' != ''">
     <Message Text="Copying iFate dev payload to $(DalamudDevPluginDir)" Importance="High" />
     <MakeDir Directories="$(DalamudDevPluginDir)" Condition="!Exists('$(DalamudDevPluginDir)')" />
-
     <ItemGroup>
       <DevPayload Include="$(OutputPath)$(AssemblyName).dll" Condition="Exists('$(OutputPath)$(AssemblyName).dll')" />
       <DevPayload Include="$(OutputPath)$(AssemblyName).deps.json" Condition="Exists('$(OutputPath)$(AssemblyName).deps.json')" />
       <DevPayload Include="$(OutputPath)$(InternalName).json" Condition="Exists('$(OutputPath)$(InternalName).json')" />
       <DevPayload Include="@(ReferenceCopyLocalPaths)" />
     </ItemGroup>
-
-    <Copy SourceFiles="@(DevPayload)"
-          DestinationFolder="$(DalamudDevPluginDir)"
-          SkipUnchangedFiles="false"
-          Condition="'@(DevPayload)' != ''" />
+    <Copy SourceFiles="@(DevPayload)" DestinationFolder="$(DalamudDevPluginDir)" SkipUnchangedFiles="false" Condition="'@(DevPayload)' != ''" />
   </Target>
-
   <!-- Exclude decompiled inspection artifacts from the build -->
   <ItemGroup>
+    <Compile Remove="_upstream_questionable\**\*.cs" />
     <Compile Remove="gbr_decompiled\**\*.cs" />
     <Compile Remove="third_party_sources\**\*.cs" />
     <Compile Remove="Installer\**\*.cs" />

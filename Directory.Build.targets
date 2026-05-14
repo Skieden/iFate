@@ -1,0 +1,19 @@
+<Project>
+  <PropertyGroup>
+    <GenerateAssemblyInfo Condition="'$(MSBuildProjectName)' != 'iFate'">false</GenerateAssemblyInfo>
+    <GenerateTargetFrameworkAttribute Condition="'$(MSBuildProjectName)' != 'iFate'">false</GenerateTargetFrameworkAttribute>
+  </PropertyGroup>
+
+  <Target Name="RemoveGeneratedAssemblyAttributes" BeforeTargets="CoreCompile" AfterTargets="GenerateTargetFrameworkAttribute;GenerateAssemblyInfo;GenerateTargetFrameworkMonikerAttribute">
+    <Message Importance="Low" Text="Removing generated AssemblyAttributes.cs from Compile items" />
+    <ItemGroup>
+      <Compile Remove="$(IntermediateOutputPath)**\*.AssemblyAttributes.cs" />
+      <Compile Remove="$(BaseIntermediateOutputPath)**\*.AssemblyAttributes.cs" />
+      <Compile Remove="$(MSBuildProjectDirectory)\obj\**\*.AssemblyAttributes.cs" />
+    </ItemGroup>
+    <Message Importance="Low" Text="Deleting any generated AssemblyAttributes.cs files from intermediate folders" />
+    <Delete Files="$(IntermediateOutputPath)**\*.AssemblyAttributes.cs" ContinueOnError="true" />
+    <Delete Files="$(BaseIntermediateOutputPath)**\*.AssemblyAttributes.cs" ContinueOnError="true" />
+    <Delete Files="$(MSBuildProjectDirectory)\obj\**\*.AssemblyAttributes.cs" ContinueOnError="true" />
+  </Target>
+</Project>

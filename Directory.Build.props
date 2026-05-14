@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+  </PropertyGroup>
+
+  <!-- Shared local Dalamud settings. SDK projects resolve the final path after Dalamud.NET.Sdk props. -->
+  <PropertyGroup>
+    <DalamudHookVersion Condition="'$(DalamudHookVersion)' == ''">15.0.0.7</DalamudHookVersion>
+    <DalamudHooksRoot Condition="$([MSBuild]::IsOSPlatform('Windows')) and '$(DalamudHooksRoot)' == '' and '$(APPDATA)' != ''">$(APPDATA)\XIVLauncher\addon\Hooks</DalamudHooksRoot>
+    <UseDevStubs Condition="'$(UseDevStubs)'==''">false</UseDevStubs>
+  </PropertyGroup>
+</Project>

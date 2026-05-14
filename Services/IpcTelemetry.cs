@@ -8,14 +8,23 @@ namespace iFate.Services
 {
     internal static class IpcTelemetry
     {
+        private static readonly object appendLock = new();
+        private static readonly JsonSerializerOptions SerializerOptions = new()
+        {
+            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+        };
         private static string? overrideBaseDirectory;
         private static iFate.Configuration? configuration;
+        private static string? cachedTelemetryPath;
+        private static string? cachedTelemetryBaseDirectory;
 
         public static void ConfigureBaseDirectory(string? baseDirectory)
         {
             overrideBaseDirectory = string.IsNullOrWhiteSpace(baseDirectory)
                 ? null
                 : baseDirectory;
+            cachedTelemetryPath = null;
+            cachedTelemetryBaseDirectory = null;
         }
 
         public static void Configure(Configuration? config)
@@ -37,8 +46,7 @@ namespace iFate.Services
                     Result = result,
                     Success = success
                 };
-                var jopts = new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
-                var line = JsonSerializer.Serialize(entry, jopts);
+                var line = JsonSerializer.Serialize(entry, SerializerOptions);
                 try
                 {
                     if (configuration is not null && (configuration.EncryptOnDiskTelemetry || configuration.EncryptCombatTelemetry))
@@ -48,14 +56,20 @@ namespace iFate.Services
                             var enc = TelemetryEncryption.EncryptLine(line);
                             if (!string.IsNullOrWhiteSpace(enc))
                             {
-                                File.AppendAllText(telemetryPath, enc + Environment.NewLine);
+                                lock (appendLock)
+                                {
+                                    File.AppendAllText(telemetryPath, enc + Environment.NewLine);
+                                }
                                 return;
                             }
                         }
                         catch { }
                     }
 
-                    File.AppendAllText(telemetryPath, line + Environment.NewLine);
+                    lock (appendLock)
+                    {
+                        File.AppendAllText(telemetryPath, line + Environment.NewLine);
+                    }
                 }
                 catch { }
             }
@@ -63,32 +77,74 @@ namespace iFate.Services
         }
 
         private static bool IsSyntheticIpcName(string name)
-            => string.IsNullOrWhiteSpace(name)
-               || name.Contains("<")
-               || name.Contains(">")
-               || name.Contains("b__")
-               || name.IndexOf("anonymous", StringComparison.OrdinalIgnoreCase) >= 0
-               || name.Any(c => !(char.IsLetterOrDigit(c) || c == '_' || c == '.'));
+        {
+            if (string.IsNullOrWhiteSpace(name)
+                || name.Contains("<")
+                || name.Contains(">")
+                || name.Contains("b__")
+                || name.IndexOf("anonymous", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+
+            foreach (var c in name)
+            {
+                if (!(char.IsLetterOrDigit(c) || c == '_' || c == '.'))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         private static string GetTelemetryPath()
         {
             try
             {
                 var dir = overrideBaseDirectory ?? AppContext.BaseDirectory ?? Environment.CurrentDirectory;
+                if (cachedTelemetryPath is not null
+                    && cachedTelemetryBaseDirectory is not null
+                    && string.Equals(cachedTelemetryBaseDirectory, dir, StringComparison.Ordinal))
+                {
+                    return cachedTelemetryPath;
+                }
+
                 Directory.CreateDirectory(dir);
-                return CombatTelemetryStore.GetTelemetryPath(dir);
+                cachedTelemetryBaseDirectory = dir;
+                cachedTelemetryPath = CombatTelemetryStore.GetTelemetryPath(dir);
+                return cachedTelemetryPath;
             }
             catch
             {
                 try
                 {
                     var fallback = overrideBaseDirectory ?? Environment.CurrentDirectory;
+                    if (cachedTelemetryPath is not null
+                        && cachedTelemetryBaseDirectory is not null
+                        && string.Equals(cachedTelemetryBaseDirectory, fallback, StringComparison.Ordinal))
+                    {
+                        return cachedTelemetryPath;
+                    }
+
                     Directory.CreateDirectory(fallback);
-                    return CombatTelemetryStore.GetTelemetryPath(fallback);
+                    cachedTelemetryBaseDirectory = fallback;
+                    cachedTelemetryPath = CombatTelemetryStore.GetTelemetryPath(fallback);
+                    return cachedTelemetryPath;
                 }
                 catch
                 {
-                    return CombatTelemetryStore.GetTelemetryPath(Environment.CurrentDirectory);
+                    var current = Environment.CurrentDirectory;
+                    if (cachedTelemetryPath is not null
+                        && cachedTelemetryBaseDirectory is not null
+                        && string.Equals(cachedTelemetryBaseDirectory, current, StringComparison.Ordinal))
+                    {
+                        return cachedTelemetryPath;
+                    }
+
+                    cachedTelemetryBaseDirectory = current;
+                    cachedTelemetryPath = CombatTelemetryStore.GetTelemetryPath(current);
+                    return cachedTelemetryPath;
                 }
             }
         }

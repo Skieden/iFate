@@ -273,7 +273,7 @@ internal sealed class WrathComboIpcClient
                         var methods = this.wrapperType.GetMethods(BindingFlags.Public | BindingFlags.Static);
                         // Resolve IDalamudPluginInterface by name to avoid forcing the Dalamud
                         // assembly to be loaded (which may not be present in test/runtime).
-                        var idalamudType = Type.GetType("Dalamud.Plugin.IDalamudPluginInterface, Dalamud, Version=15.0.0.5", throwOnError: false);
+                        var idalamudType = Type.GetType("Dalamud.Plugin.IDalamudPluginInterface, Dalamud", throwOnError: false);
                         if (idalamudType is not null)
                         {
                             this.initWithPluginInterfaceMethod = methods.FirstOrDefault(method => method.Name == "Init"
