@@ -33,7 +33,7 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(APPDATA)' != ''">
     <DalamudDevPluginRoot>$(APPDATA)\XIVLauncher</DalamudDevPluginRoot>
-    <DalamudDevPluginDir>$(DalamudDevPluginRoot)\addon\Hooks\dev\$(InternalName)\</DalamudDevPluginDir>
+    <DalamudDevPluginDir>$(DalamudDevPluginRoot)\devPlugins\$(InternalName)\</DalamudDevPluginDir>
   </PropertyGroup>
   <PropertyGroup>
     <DalamudLibPath Condition="'$(DALAMUD_HOME)' != '' and Exists('$(DALAMUD_HOME)\Dalamud.dll')">$(DALAMUD_HOME)\</DalamudLibPath>

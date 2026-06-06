@@ -148,23 +148,14 @@ public sealed partial class MainWindow
             return false;
         }
 
-        // User-requested mode: keep combat backend on Wrath Combo and avoid
-        // drifting back to other engines during live automation.
-        var engine = CombatEngineKind.WrathCombo;
-        if (this.configuration.CombatEngine != CombatEngineKind.WrathCombo)
-        {
-            var previousEngine = this.configuration.CombatEngine;
-            this.configuration.CombatEngine = CombatEngineKind.WrathCombo;
-            this.configuration.EnableBossModCombatEngine = false;
-            this.configuration.Save();
-            this.pluginLog?.Information(
-                "TryActivateConfiguredCombatEngine: forcing combat backend to {Engine} (was {PreviousEngine})",
-                CombatEngineKind.WrathCombo,
-                previousEngine);
-        }
+        var engine = this.configuration.CombatEngine;
 
         // Record chosen engine and attempt activation; log result for diagnostics.
-        this.pluginLog?.Information("TryActivateConfiguredCombatEngine: attempting engine {Engine} for {FateName}", engine, interaction.FateName);
+        this.pluginLog?.Information(
+            "TryActivateConfiguredCombatEngine: attempting engine {Engine} for {FateName} ({FateKey})",
+            engine,
+            interaction.FateName,
+            interaction.FateKey);
         var activationPlan = this.combatCoordinator.BuildConfiguredActivationExecutionPlan(
             engine,
             interaction.SuppressBossModForCurrentEncounter,
@@ -182,7 +173,11 @@ public sealed partial class MainWindow
 
         if (!result)
         {
-            this.pluginLog?.Information("TryActivateConfiguredCombatEngine: engine {Engine} failed to activate for {FateName}", engine, interaction.FateName);
+            this.pluginLog?.Information(
+                "TryActivateConfiguredCombatEngine: engine {Engine} failed to activate for {FateName} ({FateKey})",
+                engine,
+                interaction.FateName,
+                interaction.FateKey);
             if ((DateTime.UtcNow - this.lastCombatBackendCompatibilityLogUtc).TotalSeconds >= 2d)
             {
                 this.lastCombatBackendCompatibilityLogUtc = DateTime.UtcNow;

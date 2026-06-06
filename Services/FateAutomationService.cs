@@ -296,9 +296,39 @@ internal sealed class FateAutomationService
 
         if (liveFate is not null)
         {
-            _ = this.TryPrimeFateBattleTargetAndAttack(interaction, liveFate, localPlayer.Position);
+            if (!this.ShouldDeferCombatTargetingForNpcInteraction(interaction, preferNpcInteraction))
+            {
+                _ = this.TryPrimeFateBattleTargetAndAttack(interaction, liveFate, localPlayer.Position);
+            }
+
             _ = this.mainWindow.TryActivateConfiguredCombatEngine(interaction, liveFate, preferNpcInteraction);
         }
+    }
+
+    private bool ShouldDeferCombatTargetingForNpcInteraction(FateInteractionState interaction, bool preferNpcInteraction)
+    {
+        if (!preferNpcInteraction || !this.configuration.AutoInteractFateTargets)
+        {
+            return false;
+        }
+
+        if (interaction.WorldInteractionAttempts > 0 || interaction.UiActionCount > 0)
+        {
+            return false;
+        }
+
+        if (interaction.NpcFateActionMoveActive)
+        {
+            return true;
+        }
+
+        if (interaction.LastNpcFateActionTargetUtc != DateTime.MinValue
+            && (DateTime.UtcNow - interaction.LastNpcFateActionTargetUtc).TotalSeconds < MainWindow.NpcFateActionTargetLostGraceSeconds)
+        {
+            return true;
+        }
+
+        return this.configuration.NpcFateActionEngine == NpcFateActionEngineKind.LocateWalkInteract;
     }
 
     private bool TryPrimeFateBattleTargetAndAttack(FateInteractionState interaction, IFate liveFate, Vector3 playerPosition)

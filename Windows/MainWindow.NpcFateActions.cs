@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Game.ClientState.Fates;
+using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.Types;
 using iFate.Services;
 
@@ -127,6 +128,12 @@ public sealed partial class MainWindow
         var isBattleNpcLike = candidate is IBattleChara;
         var isEventLike = !isBattleNpcLike && candidate.ObjectKind.ToString().Contains("Event", StringComparison.OrdinalIgnoreCase);
         if (!isEventLike && !isBattleNpcLike)
+        {
+            return false;
+        }
+
+        if (candidate is IBattleChara battleChara
+            && battleChara.StatusFlags.HasFlag(StatusFlags.Hostile))
         {
             return false;
         }
