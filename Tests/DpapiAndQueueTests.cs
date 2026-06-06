@@ -71,5 +71,100 @@ namespace iFate.Tests
             var decrypted = args[1] as string;
             Assert.Equal(json, decrypted);
         }
+
+        [Fact]
+        public System.Threading.Tasks.Task FlushFailure_Requeues_WhenDalamudRuntimeAvailable()
+        {
+            var pluginLogInterface = TryResolveDalamudType("Dalamud.Plugin.Services.IPluginLog");
+            return pluginLogInterface is null
+                ? System.Threading.Tasks.Task.CompletedTask
+                : this.FlushFailureRequeuesWithRuntimeAsync(pluginLogInterface);
+        }
+
+        private async System.Threading.Tasks.Task FlushFailureRequeuesWithRuntimeAsync(Type pluginLogInterface)
+        {
+            var svcType = typeof(SightingsTelemetryService);
+            var payloadType = svcType.GetNestedType("SightingPayload", BindingFlags.Public);
+            Assert.NotNull(payloadType);
+
+            var config = new Configuration
+            {
+                EnableSightingsTelemetry = true,
+                SightingsTelemetryEndpoint = string.Empty,
+            };
+            using var journal = new ActivityJournal(this.tempDir, pluginLog: null);
+            var pluginLog = DispatchProxy.Create(pluginLogInterface, typeof(NullPluginLogProxy));
+
+            var ctor = svcType.GetConstructors().First(c => c.GetParameters().Length == 3);
+            var service = ctor.Invoke(new object?[] { config, pluginLog, journal });
+            try
+            {
+                var payload = Activator.CreateInstance(payloadType!);
+                Assert.NotNull(payload);
+                payloadType!.GetProperty("ClientId")!.SetValue(payload, "test-client");
+                payloadType.GetProperty("TimestampUtc")!.SetValue(payload, DateTime.UtcNow);
+                payloadType.GetProperty("FateName")!.SetValue(payload, "Failure Injection Fate");
+                payloadType.GetProperty("FateKey")!.SetValue(payload, "test:key");
+
+                svcType.GetMethod("EnqueueSighting", BindingFlags.Public | BindingFlags.Instance)!
+                    .Invoke(service, new[] { payload });
+                var getQueueLength = svcType.GetMethod("GetQueueLength", BindingFlags.Public | BindingFlags.Instance)!;
+                Assert.Equal(1, (int)getQueueLength.Invoke(service, null)!);
+
+                var flushTask = (System.Threading.Tasks.Task)svcType
+                    .GetMethod("TriggerFlushAsync", BindingFlags.Public | BindingFlags.Instance)!
+                    .Invoke(service, null)!;
+                await flushTask;
+
+                Assert.Equal(1, (int)getQueueLength.Invoke(service, null)!);
+            }
+            finally
+            {
+                (service as IDisposable)?.Dispose();
+            }
+        }
+
+        private static Type? TryResolveDalamudType(string typeName)
+        {
+            var existingType = Type.GetType($"{typeName}, Dalamud", throwOnError: false);
+            if (existingType is not null)
+            {
+                return existingType;
+            }
+
+            var dalamudHome = Environment.GetEnvironmentVariable("DALAMUD_HOME");
+            if (string.IsNullOrWhiteSpace(dalamudHome))
+            {
+                return null;
+            }
+
+            var dalamudPath = Path.Combine(dalamudHome, "Dalamud.dll");
+            if (!File.Exists(dalamudPath))
+            {
+                return null;
+            }
+
+            var assembly = Assembly.LoadFrom(dalamudPath);
+            return assembly.GetType(typeName, throwOnError: false);
+        }
+
+        private class NullPluginLogProxy : DispatchProxy
+        {
+            protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+            {
+                if (targetMethod?.ReturnType == typeof(void))
+                {
+                    return null;
+                }
+
+                if (targetMethod?.ReturnType.IsValueType == true)
+                {
+                    return Activator.CreateInstance(targetMethod.ReturnType);
+                }
+
+                return null;
+            }
+        }
+
     }
 }

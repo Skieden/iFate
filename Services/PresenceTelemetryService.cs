@@ -61,6 +61,7 @@ public readonly record struct PresenceTelemetryStatus(
 public sealed class PresenceTelemetryService : IDisposable
 {
     private const int PollIntervalSeconds = 5;
+    private static readonly TimeSpan ShutdownWait = TimeSpan.FromMilliseconds(750);
 
     private readonly Configuration configuration;
     private readonly IPluginLog pluginLog;
@@ -153,20 +154,25 @@ public sealed class PresenceTelemetryService : IDisposable
         {
             try
             {
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                using var timeout = new CancellationTokenSource(ShutdownWait);
                 this.SendOfflineAsync(endpoint, this.configuration.PresenceTelemetryInstallationId, "plugin disposed", timeout.Token).GetAwaiter().GetResult();
             }
-            catch
+            catch (Exception ex)
             {
+                this.pluginLog.Warning(ex, "Presence telemetry shutdown could not mark the collector entry offline within {TimeoutMs}ms.", ShutdownWait.TotalMilliseconds);
             }
         }
 
         try
         {
-            this.worker.Wait(TimeSpan.FromSeconds(2));
+            if (!this.worker.Wait(ShutdownWait))
+            {
+                this.pluginLog.Warning("Presence telemetry worker did not stop within {TimeoutMs}ms; continuing plugin unload.", ShutdownWait.TotalMilliseconds);
+            }
         }
-        catch
+        catch (Exception ex)
         {
+            this.pluginLog.Warning(ex, "Presence telemetry worker shutdown wait failed.");
         }
 
         this.httpClient.Dispose();

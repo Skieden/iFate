@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
 using System.Net.Http.Json;
@@ -15,6 +14,7 @@ namespace iFate.Services;
 public sealed class SightingsTelemetryService : IDisposable
 {
     private const int FlushThreshold = 8;
+    private static readonly TimeSpan ShutdownWait = TimeSpan.FromSeconds(1);
 
     private static readonly TimeSpan FlushInterval = TimeSpan.FromSeconds(5);
 
@@ -27,11 +27,12 @@ public sealed class SightingsTelemetryService : IDisposable
     private readonly IPluginLog pluginLog;
     private readonly ActivityJournal activityJournal;
     private readonly HttpClient httpClient = new() { Timeout = TimeSpan.FromSeconds(8) };
-    private readonly ConcurrentQueue<QueuedItem> queue = new();
+    private readonly SightingsQueueProcessor<SightingPayload> queueProcessor;
     private readonly CancellationTokenSource queueCts = new();
     private readonly Task flushWorker;
-    private int queuedCount;
-    private int flushLock;
+    private DateTime lastFlushAttemptUtc = DateTime.MinValue;
+    private DateTime lastFlushSuccessUtc = DateTime.MinValue;
+    private string? lastFlushError;
     private bool disposed;
     private readonly string queueDirectory;
 
@@ -50,6 +51,13 @@ public sealed class SightingsTelemetryService : IDisposable
         catch
         {
         }
+
+        this.queueProcessor = new SightingsQueueProcessor<SightingPayload>(
+            FlushThreshold,
+            this.PublishSightingAsync,
+            this.TryPersistQueuedPayload,
+            TryDeleteFile,
+            ex => this.pluginLog.Warning(ex, "Sightings telemetry batch item failed: {Message}", ex.Message));
 
         this.LoadQueueFromDisk();
         this.flushWorker = Task.Run(() => this.RunFlushLoopAsync(this.queueCts.Token));
@@ -145,27 +153,40 @@ public sealed class SightingsTelemetryService : IDisposable
             return;
         }
 
-        if (!this.TryPersistQueuedPayload(payload, out var filePath, out var persistError)
+        if (!this.queueProcessor.Enqueue(payload, out var persistError)
             && persistError is not null)
         {
             this.pluginLog.Warning(persistError, "Failed to persist sighting to disk; will keep in-memory only: {Message}", persistError.Message);
         }
 
-        this.queue.Enqueue(new QueuedItem(payload, filePath));
-        Interlocked.Increment(ref this.queuedCount);
-
         // If queue exceeds threshold, trigger a background flush.
-        if (Interlocked.CompareExchange(ref this.queuedCount, 0, 0) >= FlushThreshold)
+        if (this.queueProcessor.QueueLength >= FlushThreshold)
         {
             _ = Task.Run(() => this.FlushBatchAsync(this.queueCts.Token));
         }
     }
 
     public int GetQueueLength()
-        => Interlocked.CompareExchange(ref this.queuedCount, 0, 0);
+        => this.queueProcessor.QueueLength;
 
     public int GetFlushThreshold()
         => FlushThreshold;
+
+    public SightingsFlushStatus GetFlushStatus()
+    {
+        var metrics = this.queueProcessor.GetMetrics();
+        return new(
+            this.GetQueueLength(),
+            this.GetFlushThreshold(),
+            this.queueProcessor.FlushInProgress,
+            this.lastFlushAttemptUtc,
+            this.lastFlushSuccessUtc,
+            this.lastFlushError,
+            metrics.TotalEnqueued,
+            metrics.TotalPublishFailures,
+            metrics.TotalRequeues,
+            metrics.TotalPersistFailures);
+    }
 
     public Task TriggerFlushAsync()
         => Task.Run(() => this.FlushBatchAsync(CancellationToken.None));
@@ -190,8 +211,7 @@ public sealed class SightingsTelemetryService : IDisposable
                         continue;
                     }
 
-                    this.queue.Enqueue(new QueuedItem(payload, file));
-                    Interlocked.Increment(ref this.queuedCount);
+                    this.queueProcessor.EnqueueRecovered(payload, file);
                 }
                 catch (Exception ex)
                 {
@@ -236,121 +256,44 @@ public sealed class SightingsTelemetryService : IDisposable
         }
         finally
         {
-            try
-            {
-                await this.FlushBatchAsync(CancellationToken.None).ConfigureAwait(false);
-            }
-            catch
-            {
-            }
+            // Queued sightings are persisted before enqueue. Do not perform an unbounded final HTTP flush during plugin unload.
         }
     }
 
     private async Task FlushBatchAsync(CancellationToken cancellationToken)
     {
-        if (Interlocked.CompareExchange(ref this.flushLock, 1, 0) != 0)
-        {
-            return;
-        }
-
         try
         {
+            this.lastFlushAttemptUtc = DateTime.UtcNow;
             if (!this.configuration.EnableSightingsTelemetry)
             {
                 return;
             }
 
-            var batch = new List<QueuedItem>();
-            for (var i = 0; i < FlushThreshold; i++)
-            {
-                if (this.queue.TryDequeue(out var item))
-                {
-                    batch.Add(item);
-                    Interlocked.Decrement(ref this.queuedCount);
-                }
-                else
-                {
-                    break;
-                }
-            }
+            await this.queueProcessor.FlushBatchAsync(cancellationToken).ConfigureAwait(false);
 
-            if (batch.Count == 0)
-            {
-                return;
-            }
-
-            foreach (var queued in batch)
-            {
-                try
-                {
-                    var published = await this.PublishSightingAsync(queued.Payload, cancellationToken).ConfigureAwait(false);
-                    if (!published)
-                    {
-                        this.RequeueFailedItem(queued);
-                        continue;
-                    }
-
-                    // On success, remove persisted file if present
-                    if (!string.IsNullOrWhiteSpace(queued.FilePath))
-                    {
-                        TryDeleteFile(queued.FilePath);
-                    }
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    // Re-enqueue if cancellation occurred to avoid losing the item
-                    this.RequeueFailedItem(queued);
-
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    this.pluginLog.Warning(ex, "Sightings telemetry batch item failed: {Message}", ex.Message);
-
-                    this.RequeueFailedItem(queued);
-                }
-            }
-        }
-        finally
-        {
-            Interlocked.Exchange(ref this.flushLock, 0);
-        }
-    }
-
-    private void RequeueFailedItem(QueuedItem queued)
-    {
-        if (!string.IsNullOrWhiteSpace(queued.FilePath))
-        {
-            this.queue.Enqueue(queued);
-            Interlocked.Increment(ref this.queuedCount);
-            return;
-        }
-
-        var requeued = this.TryPersistQueuedPayload(queued.Payload, out var persistedPath, out _)
-            ? new QueuedItem(queued.Payload, persistedPath)
-            : queued;
-
-        this.queue.Enqueue(requeued);
-        Interlocked.Increment(ref this.queuedCount);
-    }
-
-    private bool TryPersistQueuedPayload(SightingPayload payload, out string? filePath, out Exception? error)
-    {
-        filePath = null;
-        error = null;
-
-        try
-        {
-            Directory.CreateDirectory(this.queueDirectory);
-            filePath = Path.Combine(this.queueDirectory, $"{DateTime.UtcNow:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.json");
-            WriteQueueFile(filePath, JsonSerializer.Serialize(payload, QueueJsonOptions));
-            return true;
+            this.lastFlushSuccessUtc = DateTime.UtcNow;
+            this.lastFlushError = null;
         }
         catch (Exception ex)
         {
-            filePath = null;
-            error = ex;
-            return false;
+            this.lastFlushError = ex.Message;
+            throw;
+        }
+    }
+
+    private (bool Persisted, string? FilePath, Exception? Error) TryPersistQueuedPayload(SightingPayload payload)
+    {
+        try
+        {
+            Directory.CreateDirectory(this.queueDirectory);
+            var filePath = Path.Combine(this.queueDirectory, $"{DateTime.UtcNow:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.json");
+            WriteQueueFile(filePath, JsonSerializer.Serialize(payload, QueueJsonOptions));
+            return (true, filePath, null);
+        }
+        catch (Exception ex)
+        {
+            return (false, null, ex);
         }
     }
 
@@ -416,11 +359,20 @@ public sealed class SightingsTelemetryService : IDisposable
             this.queueCts.Cancel();
             try
             {
-                this.flushWorker?.Wait(TimeSpan.FromSeconds(5));
+                if (!this.flushWorker.Wait(ShutdownWait))
+                {
+                    this.pluginLog.Warning("Sightings telemetry worker did not stop within {TimeoutMs}ms; queued payloads remain persisted for the next load.", ShutdownWait.TotalMilliseconds);
+                }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                this.pluginLog.Warning(ex, "Sightings telemetry worker shutdown wait failed.");
+            }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            this.pluginLog.Warning(ex, "Sightings telemetry shutdown failed.");
+        }
 
         this.httpClient.Dispose();
         this.queueCts.Dispose();
@@ -466,19 +418,6 @@ public sealed class SightingsTelemetryService : IDisposable
         }
     }
 
-    private sealed class QueuedItem
-    {
-        public SightingPayload Payload { get; }
-
-        public string? FilePath { get; }
-
-        public QueuedItem(SightingPayload payload, string? filePath)
-        {
-            this.Payload = payload;
-            this.FilePath = filePath;
-        }
-    }
-
     public sealed class SightingPayload
     {
         public string ClientId { get; init; } = string.Empty;
@@ -497,4 +436,16 @@ public sealed class SightingsTelemetryService : IDisposable
         public float ProgressPercent { get; init; }
         public long TimeRemainingSeconds { get; init; }
     }
+
+    public readonly record struct SightingsFlushStatus(
+        int QueueLength,
+        int FlushThreshold,
+        bool FlushInProgress,
+        DateTime LastFlushAttemptUtc,
+        DateTime LastFlushSuccessUtc,
+        string? LastFlushError,
+        long TotalEnqueued,
+        long TotalPublishFailures,
+        long TotalRequeues,
+        long TotalPersistFailures);
 }
