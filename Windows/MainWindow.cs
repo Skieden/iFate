@@ -1718,39 +1718,6 @@ public sealed partial class MainWindow : Window, IDisposable
         return !string.IsNullOrWhiteSpace(texturePath);
     }
 
-    private void LoadBundledMapFallbacks()
-    {
-        try
-        {
-            var exeDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? string.Empty;
-            if (string.IsNullOrEmpty(exeDir)) return;
-            var fallbackDir = Path.Combine(exeDir, "Content", "MapFallbacks");
-            if (!Directory.Exists(fallbackDir)) return;
-
-            foreach (var file in Directory.EnumerateFiles(fallbackDir))
-            {
-                try
-                {
-                    var name = Path.GetFileNameWithoutExtension(file);
-                    if (string.IsNullOrWhiteSpace(name)) continue;
-                    var parts = name.Split('_');
-                    if (parts.Length < 2) continue;
-                    // assume final token is mapId
-                    if (!uint.TryParse(parts[^1], out var mapId)) continue;
-
-                    var texture = this.textureProvider.GetFromGame(file);
-                    var entry = new MapPreviewTextureCacheEntry(file, texture);
-                    this.mapPreviewTextureCache[mapId] = entry;
-                }
-                catch { }
-            }
-        }
-        catch (Exception ex)
-        {
-            try { this.pluginLog?.Warning("LoadBundledMapFallbacks failed: {0}", ex.Message); } catch { }
-        }
-    }
-
     private string contentSearchQuery = string.Empty;
 
     private void DrawContentCatalogSummary()
@@ -2481,89 +2448,6 @@ public sealed partial class MainWindow : Window, IDisposable
         catch (Exception ex)
         {
             this.pluginLog?.Warning(ex, "Failed inventory sync for {ProgressKey}", entry.ProgressKey);
-        }
-    }
-
-    private void PopulateProgressKeyItemMappingsFromDataManager()
-    {
-        if (this.configuration is null || this.dataManager is null) return;
-        try
-        {
-            if (this.configuration.ProgressKeyToItemId is null)
-            {
-                this.configuration.ProgressKeyToItemId = new Dictionary<string, uint>();
-            }
-
-            var seededAtmaMappings = false;
-            foreach (var atmaEntry in ArrAtmaCatalog.Entries)
-            {
-                if (!this.configuration.ProgressKeyToItemId.TryGetValue(atmaEntry.ProgressKey, out var existingItemId)
-                    || existingItemId != atmaEntry.ItemId)
-                {
-                    this.configuration.ProgressKeyToItemId[atmaEntry.ProgressKey] = atmaEntry.ItemId;
-                    seededAtmaMappings = true;
-                    this.pluginLog?.Information("Mapped ARR Atma progress {ProgressKey} -> item {ItemId} ({Name})", atmaEntry.ProgressKey, atmaEntry.ItemId, atmaEntry.Name);
-                }
-            }
-
-            if (seededAtmaMappings)
-            {
-                this.configuration.Save();
-            }
-
-            var atmaEntries = FateContentCatalog.ForCampaign(ArrAtmaCatalog.CampaignKey)
-                .Where(entry => !ArrAtmaCatalog.TryGetItemId(entry.ProgressKey, out _))
-                .ToArray();
-            if (atmaEntries.Length == 0) return;
-
-            var itemSheet = this.dataManager.GetExcelSheet<Item>();
-            if (itemSheet is null) return;
-
-            foreach (var entry in atmaEntries)
-            {
-                try
-                {
-                    var targetNorm = NormalizeForMatching(entry.Title ?? string.Empty);
-                    if (string.IsNullOrEmpty(targetNorm)) continue;
-
-                    Item best = default;
-                    bool bestFound = false;
-                    double bestScore = 0.0;
-                    // iterate items and compute similarity to the atma title
-                    foreach (var row in itemSheet)
-                    {
-                        var name = row.Name.ToString();
-                        if (string.IsNullOrWhiteSpace(name)) continue;
-                        var score = NormalizedSimilarity(targetNorm, name);
-                        if (score > bestScore)
-                        {
-                            bestScore = score;
-                            best = row;
-                            bestFound = true;
-                        }
-                    }
-
-                    // Accept reasonably high similarity matches
-                    if (bestFound && bestScore >= 0.7)
-                    {
-                        this.configuration.ProgressKeyToItemId[entry.ProgressKey] = (uint)best.RowId;
-                        this.pluginLog?.Information("Auto-mapped progress {ProgressKey} -> item {ItemId} ({Title}) (score={Score:0.00})", entry.ProgressKey, best.RowId, best.Name.ToString(), bestScore);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    this.pluginLog?.Warning(ex, "Failed to auto-map item for {ProgressKey}", entry.ProgressKey);
-                }
-            }
-
-            if (this.configuration.ProgressKeyToItemId.Count > 0)
-            {
-                this.configuration.Save();
-            }
-        }
-        catch (Exception ex)
-        {
-            this.pluginLog?.Warning(ex, "PopulateProgressKeyItemMappingsFromDataManager failed");
         }
     }
 
