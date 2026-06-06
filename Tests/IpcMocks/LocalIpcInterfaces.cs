@@ -6,6 +6,7 @@ namespace iFate.Tests.IpcMocks
         bool HasFunction { get; }
         bool HasAction { get; }
         TResult InvokeFunc();
+        void InvokeAction();
     }
 
     public interface ICallGateSubscriber<T1, TResult>
@@ -13,6 +14,7 @@ namespace iFate.Tests.IpcMocks
         bool HasFunction { get; }
         bool HasAction { get; }
         TResult InvokeFunc(T1 a1);
+        void InvokeAction(T1 a1);
     }
 
     public interface ICallGateSubscriber<T1, T2, TResult>
@@ -20,6 +22,7 @@ namespace iFate.Tests.IpcMocks
         bool HasFunction { get; }
         bool HasAction { get; }
         TResult InvokeFunc(T1 a1, T2 a2);
+        void InvokeAction(T1 a1, T2 a2);
     }
 
     public interface ICallGateSubscriber<T1, T2, T3, TResult>
@@ -27,6 +30,7 @@ namespace iFate.Tests.IpcMocks
         bool HasFunction { get; }
         bool HasAction { get; }
         TResult InvokeFunc(T1 a1, T2 a2, T3 a3);
+        void InvokeAction(T1 a1, T2 a2, T3 a3);
     }
 
     public interface ICallGateSubscriber<T1, T2, T3, T4, TResult>
@@ -34,5 +38,6 @@ namespace iFate.Tests.IpcMocks
         bool HasFunction { get; }
         bool HasAction { get; }
         TResult InvokeFunc(T1 a1, T2 a2, T3 a3, T4 a4);
+        void InvokeAction(T1 a1, T2 a2, T3 a3, T4 a4);
     }
 }

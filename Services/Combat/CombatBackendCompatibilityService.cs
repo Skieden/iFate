@@ -87,15 +87,11 @@ internal sealed class CombatBackendCompatibilityService
         }
 
         var wrathAvailable = this.wrathComboIpc.IsAvailable();
-        var wrathJobReadyKnown = this.wrathComboIpc.TryIsCurrentJobAutoRotationReady(out var wrathJobReady);
+        _ = this.wrathComboIpc.TryIsCurrentJobAutoRotationReady(out _);
         var wrathNotes = new List<string>();
         if (!wrathAvailable && wrathInstallation is not null)
         {
             wrathNotes.Add("Lease or autorotation IPC channels were not ready during the latest probe.");
-        }
-        else if (wrathAvailable && wrathJobReadyKnown && !wrathJobReady)
-        {
-            wrathNotes.Add("The installed plugin reported that the current job is not ready for autorotation.");
         }
 
         var rotationInstallation = PickLatestInstallation(installations, "RotationSolver");
@@ -142,11 +138,7 @@ internal sealed class CombatBackendCompatibilityService
                 wrathAvailable,
                 wrathCapabilities,
                 wrathInstallation,
-                wrathAvailable
-                    ? wrathJobReadyKnown
-                        ? wrathJobReady ? "IPC ready; current job ready" : "IPC ready; current job not ready"
-                        : "IPC ready"
-                    : BuildExternalSummary(false, wrathInstallation),
+                wrathAvailable ? "IPC ready" : BuildExternalSummary(false, wrathInstallation),
                 wrathNotes),
             new CombatBackendStatus(
                 CombatBackendKind.RotationSolverReborn,

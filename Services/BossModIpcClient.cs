@@ -17,11 +17,11 @@ internal sealed class BossModIpcClient
             || this.SupportsActiveModuleQueries();
 
     public bool SupportsPresetControl()
-        => IpcSubscriberHelper.GetSubscriber<string, object>(this.pluginInterface, "BossMod.Presets.SetActive") is { HasFunction: true }
+        => IpcSubscriberHelper.GetSubscriber<string, object>(this.pluginInterface, "BossMod.Presets.SetActive") is { HasAction: true }
             || IpcSubscriberHelper.GetSubscriber<string>(this.pluginInterface, "BossMod.Presets.GetActive") is { HasFunction: true };
 
     public bool SupportsAiPresetControl()
-        => IpcSubscriberHelper.GetSubscriber<string, object>(this.pluginInterface, "BossMod.AI.SetPreset") is { HasFunction: true }
+        => IpcSubscriberHelper.GetSubscriber<string, object>(this.pluginInterface, "BossMod.AI.SetPreset") is { HasAction: true }
             || IpcSubscriberHelper.GetSubscriber<string>(this.pluginInterface, "BossMod.AI.GetPreset") is { HasFunction: true };
 
     public bool SupportsActiveModuleQueries()

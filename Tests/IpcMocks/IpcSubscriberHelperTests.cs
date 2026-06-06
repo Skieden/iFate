@@ -20,5 +20,44 @@ namespace iFate.Tests.IpcMocks
             var sub = new FakeFuncSubscriber<int, int>(x => x, hasFunction: false);
             Assert.False(IpcSubscriberHelper.TryInvokeObject<int>(sub, out int _, 1));
         }
+
+        [Fact]
+        public void IsInvocable_WithHasAction_ReturnsTrue()
+        {
+            var sub = new FakeActionSubscriber<string>(_ => { });
+            Assert.True(IpcSubscriberHelper.IsInvocable(sub));
+        }
+
+        [Fact]
+        public void IsInvocable_WithHasFunction_ReturnsTrue()
+        {
+            var sub = new FakeFuncSubscriber<int, int>(x => x);
+            Assert.True(IpcSubscriberHelper.IsInvocable(sub));
+        }
+
+        [Fact]
+        public void IsInvocable_NeitherFlag_ReturnsFalse()
+        {
+            var sub = new FakeActionSubscriber<string>(_ => { }, hasAction: false);
+            Assert.False(IpcSubscriberHelper.IsInvocable(sub));
+        }
+
+        [Fact]
+        public void IsInvocable_Null_ReturnsFalse()
+        {
+            Assert.False(IpcSubscriberHelper.IsInvocable(null));
+        }
+
+        [Fact]
+        public void TryInvokeActionObject_WithHasAction_InvokesAction()
+        {
+            var called = false;
+            var sub = new FakeActionSubscriber<string>(s => { called = true; });
+
+            var ok = IpcSubscriberHelper.TryInvokeActionObject(sub, "hello");
+
+            Assert.True(ok);
+            Assert.True(called);
+        }
     }
 }

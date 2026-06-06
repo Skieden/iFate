@@ -86,8 +86,10 @@ internal sealed class RotationSolverIpcClient
                     && method.GetParameters() is var parameters
                     && parameters.Length == 1
                     && parameters[0].ParameterType == typeof(string));
-            this.initialized = true;
-            return this.stateCommandType is not null && this.getIpcSubscriberMethod is not null;
+
+            var ok = this.stateCommandType is not null && this.getIpcSubscriberMethod is not null;
+            this.initialized = ok;
+            return ok;
         }
     }
 
@@ -160,7 +162,7 @@ internal sealed class RotationSolverIpcClient
 
         try
         {
-            var closedMethod = this.getIpcSubscriberMethod.MakeGenericMethod(argumentType, typeof(object));
+            var closedMethod = this.getIpcSubscriberMethod.MakeGenericMethod(argumentType, typeof(Action));
             return closedMethod.Invoke(this.pluginInterface, [channel]);
         }
         catch
@@ -170,32 +172,7 @@ internal sealed class RotationSolverIpcClient
     }
 
     private static bool IsSubscriberAvailable(object subscriber)
-    {
-        var subscriberType = subscriber.GetType();
-
-        var hasAnyAvailabilityFlag = false;
-        var hasAction = subscriberType.GetProperty("HasAction");
-        if (hasAction?.PropertyType == typeof(bool))
-        {
-            hasAnyAvailabilityFlag = true;
-            if ((bool)(hasAction.GetValue(subscriber) ?? false))
-            {
-                return true;
-            }
-        }
-
-        var hasFunction = subscriberType.GetProperty("HasFunction");
-        if (hasFunction?.PropertyType == typeof(bool))
-        {
-            hasAnyAvailabilityFlag = true;
-            if ((bool)(hasFunction.GetValue(subscriber) ?? false))
-            {
-                return true;
-            }
-        }
-
-        return !hasAnyAvailabilityFlag;
-    }
+        => IpcSubscriberHelper.IsInvocable(subscriber);
 
     private static string? ResolveBasicPath()
     {

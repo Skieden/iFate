@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
 
@@ -34,24 +35,33 @@ public sealed class DefaultIpcProvider : IIpcProvider
 
     public object? GetSubscriber(string label, params Type[] genericArgs)
     {
-        // Attempt to forward request to the typed helpers based on genericArgs length.
         try
         {
-            switch (genericArgs?.Length)
+            if (string.IsNullOrWhiteSpace(label) || genericArgs is null || genericArgs.Length == 0)
             {
-                case 1:
-                    return IpcSubscriberHelper.GetSubscriber<object>(this.pluginInterface, label);
-                case 2:
-                    return IpcSubscriberHelper.GetSubscriber<object, object>(this.pluginInterface, label);
-                case 3:
-                    return IpcSubscriberHelper.GetSubscriber<object, object, object>(this.pluginInterface, label);
-                case 4:
-                    return IpcSubscriberHelper.GetSubscriber<object, object, object, object>(this.pluginInterface, label);
-                case 5:
-                    return IpcSubscriberHelper.GetSubscriber<object, object, object, object, object>(this.pluginInterface, label);
-                default:
-                    return null;
+                return null;
             }
+
+            // Resolve IDalamudPluginInterface.GetIpcSubscriber<...>(string) for the exact generic arity,
+            // then bind the actual requested generic signature types.
+            var getIpc = typeof(IDalamudPluginInterface)
+                .GetMethods()
+                .Where(m => m.Name == "GetIpcSubscriber" && m.IsGenericMethodDefinition)
+                .FirstOrDefault(m =>
+                {
+                    var parameters = m.GetParameters();
+                    return parameters.Length == 1
+                        && parameters[0].ParameterType == typeof(string)
+                        && m.GetGenericArguments().Length == genericArgs.Length;
+                });
+
+            if (getIpc is null)
+            {
+                return null;
+            }
+
+            var closed = getIpc.MakeGenericMethod(genericArgs);
+            return closed.Invoke(this.pluginInterface, new object[] { label });
         }
         catch
         {

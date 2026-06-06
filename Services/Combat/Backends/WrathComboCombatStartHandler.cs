@@ -22,6 +22,7 @@ internal sealed class WrathComboCombatStartHandler
     private readonly Func<(bool Granted, Guid Lease)> registerForLease;
     private readonly Func<Guid, string, bool, bool> setConfigBool;
     private readonly Func<Guid, bool, bool> setAutoRotationState;
+    private readonly Func<(bool Known, bool Enabled)> getAutoRotationState;
     private readonly Func<Guid, bool> setCurrentJobReady;
     private readonly Func<Guid, bool> releaseControl;
 
@@ -34,6 +35,11 @@ internal sealed class WrathComboCombatStartHandler
             },
             setConfigBool: wrathComboIpc.TrySetConfigBool,
             setAutoRotationState: wrathComboIpc.TrySetAutoRotationState,
+            getAutoRotationState: () =>
+            {
+                var known = wrathComboIpc.TryGetAutoRotationState(out var enabled);
+                return (known, enabled);
+            },
             setCurrentJobReady: wrathComboIpc.TrySetCurrentJobAutoRotationReady,
             releaseControl: wrathComboIpc.TryReleaseControl)
     {
@@ -43,12 +49,14 @@ internal sealed class WrathComboCombatStartHandler
         Func<(bool Granted, Guid Lease)> registerForLease,
         Func<Guid, string, bool, bool> setConfigBool,
         Func<Guid, bool, bool> setAutoRotationState,
+        Func<(bool Known, bool Enabled)> getAutoRotationState,
         Func<Guid, bool> setCurrentJobReady,
         Func<Guid, bool> releaseControl)
     {
         this.registerForLease = registerForLease;
         this.setConfigBool = setConfigBool;
         this.setAutoRotationState = setAutoRotationState;
+        this.getAutoRotationState = getAutoRotationState;
         this.setCurrentJobReady = setCurrentJobReady;
         this.releaseControl = releaseControl;
     }
@@ -67,21 +75,44 @@ internal sealed class WrathComboCombatStartHandler
                 CurrentJobReady: false);
         }
 
-        var profileReady = this.setConfigBool(lease, "FATEPriority", true)
-            && this.setConfigBool(lease, "BypassFATE", false)
-            && this.setConfigBool(lease, "IncludeNPCs", includeNpcs)
-            && this.setConfigBool(lease, "OnlyAttackInCombat", onlyAttackInCombat);
+        // Wrath API option names and availability can vary by release; optional baseline settings stay best effort,
+        // but the required handoff flags must apply before iFate keeps the lease.
+        var requiredConfigReady = true;
+        requiredConfigReady &= this.setConfigBool(lease, "FATEPriority", true);
+        requiredConfigReady &= this.setConfigBool(lease, "BypassFATE", false);
+        requiredConfigReady &= this.setConfigBool(lease, "IncludeNPCs", includeNpcs);
+        requiredConfigReady &= this.setConfigBool(lease, "OnlyAttackInCombat", onlyAttackInCombat);
         this.ApplyOptionalBaseline(lease);
         var autoRotationReady = this.setAutoRotationState(lease, true);
+        if (!autoRotationReady)
+        {
+            var (known, enabled) = this.getAutoRotationState();
+            if (known && enabled)
+            {
+                autoRotationReady = true;
+            }
+        }
         var currentJobReady = this.setCurrentJobReady(lease);
-        if (!profileReady || !autoRotationReady || !currentJobReady)
+        if (!requiredConfigReady)
+        {
+            _ = this.releaseControl(lease);
+            return new WrathComboCombatStartResult(
+                Started: false,
+                Lease: null,
+                FailureMessage: "Wrath Combo required combat handoff configuration could not be applied.",
+                ProfileReady: false,
+                AutoRotationReady: autoRotationReady,
+                CurrentJobReady: currentJobReady);
+        }
+
+        if (!autoRotationReady)
         {
             _ = this.releaseControl(lease);
             return new WrathComboCombatStartResult(
                 Started: false,
                 Lease: null,
                 FailureMessage: string.Empty,
-                ProfileReady: profileReady,
+                ProfileReady: true,
                 AutoRotationReady: autoRotationReady,
                 CurrentJobReady: currentJobReady);
         }
@@ -90,7 +121,7 @@ internal sealed class WrathComboCombatStartHandler
             Started: true,
             Lease: lease,
             FailureMessage: string.Empty,
-            ProfileReady: profileReady,
+            ProfileReady: true,
             AutoRotationReady: autoRotationReady,
             CurrentJobReady: currentJobReady);
     }

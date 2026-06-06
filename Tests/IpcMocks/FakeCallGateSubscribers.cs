@@ -19,6 +19,11 @@ namespace iFate.Tests.IpcMocks
             if (!this.HasFunction) throw new InvalidOperationException("No function");
             return this.func();
         }
+
+        public void InvokeAction()
+        {
+            throw new InvalidOperationException("No action");
+        }
     }
 
     internal sealed class FakeFuncSubscriber<T1, TResult> : ICallGateSubscriber<T1, TResult>
@@ -37,6 +42,11 @@ namespace iFate.Tests.IpcMocks
         {
             if (!this.HasFunction) throw new InvalidOperationException("No function");
             return this.func(a1);
+        }
+
+        public void InvokeAction(T1 a1)
+        {
+            throw new InvalidOperationException("No action");
         }
     }
 
@@ -57,6 +67,11 @@ namespace iFate.Tests.IpcMocks
             if (!this.HasFunction) throw new InvalidOperationException("No function");
             return this.func(a1, a2);
         }
+
+        public void InvokeAction(T1 a1, T2 a2)
+        {
+            throw new InvalidOperationException("No action");
+        }
     }
 
     internal sealed class FakeFuncSubscriber<T1, T2, T3, TResult> : ICallGateSubscriber<T1, T2, T3, TResult>
@@ -75,6 +90,65 @@ namespace iFate.Tests.IpcMocks
         {
             if (!this.HasFunction) throw new InvalidOperationException("No function");
             return this.func(a1, a2, a3);
+        }
+
+        public void InvokeAction(T1 a1, T2 a2, T3 a3)
+        {
+            throw new InvalidOperationException("No action");
+        }
+    }
+
+    internal sealed class FakeActionSubscriber<T1> : ICallGateSubscriber<T1, object>
+    {
+        public bool HasFunction { get; set; }
+        public bool HasAction { get; set; }
+        private readonly Action<T1> action;
+
+        public FakeActionSubscriber(Action<T1> action, bool hasAction = true)
+        {
+            this.action = action ?? throw new ArgumentNullException(nameof(action));
+            this.HasAction = hasAction;
+            this.HasFunction = false;
+        }
+
+        public object InvokeFunc(T1 a1)
+        {
+            if (!this.HasAction) throw new InvalidOperationException("No action");
+            this.action(a1);
+            return null!;
+        }
+
+        public void InvokeAction(T1 a1)
+        {
+            if (!this.HasAction) throw new InvalidOperationException("No action");
+            this.action(a1);
+        }
+    }
+
+    internal sealed class FakeActionSubscriber<T1, T2> : ICallGateSubscriber<T1, T2, object>
+    {
+        public bool HasFunction { get; set; }
+        public bool HasAction { get; set; }
+        private readonly Action<T1, T2> action;
+
+        public FakeActionSubscriber(Action<T1, T2> action, bool hasAction = true)
+        {
+            this.action = action ?? throw new ArgumentNullException(nameof(action));
+            this.HasAction = hasAction;
+            this.HasFunction = false;
+        }
+
+        public object InvokeFunc(T1 a1, T2 a2)
+        {
+            if (!this.HasAction) throw new InvalidOperationException("No action");
+            this.action(a1, a2);
+            return null!;
+        }
+
+        public void InvokeAction(T1 a1, T2 a2)
+        {
+            if (!this.HasAction) throw new InvalidOperationException("No action");
+            this.action(a1, a2);
         }
     }
 
@@ -96,6 +170,12 @@ namespace iFate.Tests.IpcMocks
             if (!this.HasAction) throw new InvalidOperationException("No action");
             this.action(a1, a2, a3, a4);
             return null!;
+        }
+
+        public void InvokeAction(T1 a1, T2 a2, T3 a3, T4 a4)
+        {
+            if (!this.HasAction) throw new InvalidOperationException("No action");
+            this.action(a1, a2, a3, a4);
         }
     }
 }

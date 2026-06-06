@@ -416,11 +416,63 @@ public sealed class WrathComboIpcClient
             return false;
         }
 
+        if (result is bool boolResult)
+        {
+            return boolResult;
+        }
+
+        if (result is byte b)
+        {
+            return b == 0;
+        }
+
+        if (result is sbyte sb)
+        {
+            return sb == 0;
+        }
+
+        if (result is short s)
+        {
+            return s == 0;
+        }
+
+        if (result is ushort us)
+        {
+            return us == 0;
+        }
+
+        if (result is int i)
+        {
+            return i == 0;
+        }
+
+        if (result is uint ui)
+        {
+            return ui == 0;
+        }
+
+        if (result is long l)
+        {
+            return l == 0;
+        }
+
+        if (result is ulong ul)
+        {
+            return ul == 0;
+        }
+
         var label = result.ToString();
         return !string.IsNullOrWhiteSpace(label)
             && (label.StartsWith("Okay", StringComparison.OrdinalIgnoreCase)
+                || label.StartsWith("Ok", StringComparison.OrdinalIgnoreCase)
+                || label.StartsWith("Success", StringComparison.OrdinalIgnoreCase)
+                || label.StartsWith("Succeeded", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(label, "True", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(label, "None", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(label, "NoError", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(label, "IGNORED", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(label, "Duplicate", StringComparison.OrdinalIgnoreCase));
+                || string.Equals(label, "Duplicate", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(label, "Already", StringComparison.OrdinalIgnoreCase));
     }
 
     private bool TryInvoke(MethodInfo? method, out object? result, params object?[] arguments)

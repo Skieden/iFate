@@ -156,7 +156,7 @@ public static class IpcSubscriberHelper
 
     public static bool TryInvokeAction(ICallGateSubscriber<object>? subscriber)
     {
-        if (subscriber is { HasFunction: true })
+        if (subscriber is { HasAction: true })
         {
             try
             {
@@ -170,7 +170,7 @@ public static class IpcSubscriberHelper
 
     public static bool TryInvokeAction<T1>(ICallGateSubscriber<T1, object>? subscriber, T1 arg1)
     {
-        if (subscriber is { HasFunction: true })
+        if (subscriber is { HasAction: true })
         {
             try
             {
@@ -184,7 +184,7 @@ public static class IpcSubscriberHelper
 
     public static bool TryInvokeAction<T1, T2>(ICallGateSubscriber<T1, T2, object>? subscriber, T1 arg1, T2 arg2)
     {
-        if (subscriber is { HasFunction: true })
+        if (subscriber is { HasAction: true })
         {
             try
             {

@@ -2,6 +2,7 @@ using System;
 using System.Reflection;
 using System.Reflection.Emit;
 using iFate.Services;
+using iFate.Services.Combat.Backends;
 using Xunit;
 
 namespace iFate.Tests.IpcMocks
@@ -159,6 +160,36 @@ namespace iFate.Tests.IpcMocks
             // Invoke TrySetConfigBool(Guid,string,bool)
             var setConfigOk = clientInstance.TrySetConfigBool(lease, "Option1", true);
             Assert.True(setConfigOk);
+        }
+
+        [Fact]
+        public void CombatStartHandler_AppliesAllConfigOptions_WithoutShortCircuit()
+        {
+            var calls = new System.Collections.Generic.List<string>();
+            var lease = Guid.NewGuid();
+
+            var handler = new WrathComboCombatStartHandler(
+                registerForLease: () => (true, lease),
+                setConfigBool: (_, name, _) =>
+                {
+                    calls.Add(name);
+                    // Simulate one config option failing
+                    return name != "BypassFATE";
+                },
+                setAutoRotationState: (_, _) => true,
+                getAutoRotationState: () => (true, true),
+                setCurrentJobReady: _ => true,
+                releaseControl: _ => true);
+
+            var result = handler.TryStart(includeNpcs: true, onlyAttackInCombat: false);
+
+            // All four required config options must be called even though "BypassFATE" fails
+            Assert.Contains("FATEPriority", calls);
+            Assert.Contains("BypassFATE", calls);
+            Assert.Contains("IncludeNPCs", calls);
+            Assert.Contains("OnlyAttackInCombat", calls);
+            Assert.True(calls.Count >= 4);
+            Assert.False(result.Started);
         }
     }
 }

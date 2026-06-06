@@ -12,6 +12,7 @@ public sealed class WrathComboCombatStartHandlerTests
             registerForLease: () => (false, Guid.Empty),
             setConfigBool: (_, _, _) => true,
             setAutoRotationState: (_, _) => true,
+            getAutoRotationState: () => (true, true),
             setCurrentJobReady: _ => true,
             releaseControl: _ => true);
 
@@ -31,6 +32,7 @@ public sealed class WrathComboCombatStartHandlerTests
             registerForLease: () => (true, lease),
             setConfigBool: (_, key, _) => key != "IncludeNPCs",
             setAutoRotationState: (_, _) => true,
+            getAutoRotationState: () => (true, true),
             setCurrentJobReady: _ => true,
             releaseControl: _ =>
             {
@@ -56,6 +58,7 @@ public sealed class WrathComboCombatStartHandlerTests
             registerForLease: () => (true, lease),
             setConfigBool: (_, _, _) => true,
             setAutoRotationState: (_, _) => true,
+            getAutoRotationState: () => (true, true),
             setCurrentJobReady: _ => true,
             releaseControl: _ => true);
 

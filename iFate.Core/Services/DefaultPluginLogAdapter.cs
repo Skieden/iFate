@@ -16,7 +16,7 @@ public sealed class DefaultPluginLogAdapter : IPluginLogProxy
         if (inner is not null)
         {
             var t = inner.GetType();
-            this.infoMethod = t.GetMethod("Information", BindingFlags.Public | BindingFlags.Instance);
+            this.infoMethod = t.GetMethod("Information", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(string), typeof(object[]) }, null);
             this.warnMethod1 = t.GetMethod("Warning", BindingFlags.Public | BindingFlags.Instance, null, new Type[] { typeof(string), typeof(object[]) }, null);
             this.warnMethod2 = t.GetMethod("Warning", BindingFlags.Public | BindingFlags.Instance, null, new Type[] { typeof(Exception), typeof(string), typeof(object[]) }, null);
         }

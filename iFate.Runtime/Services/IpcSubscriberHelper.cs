@@ -1,6 +1,7 @@
 using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
 using System;
+using System.Reflection;
 
 namespace iFate.Services;
 
@@ -156,7 +157,7 @@ public static class IpcSubscriberHelper
 
     public static bool TryInvokeAction(ICallGateSubscriber<object>? subscriber)
     {
-        if (subscriber is { HasFunction: true })
+        if (subscriber is { HasAction: true })
         {
             try
             {
@@ -170,7 +171,7 @@ public static class IpcSubscriberHelper
 
     public static bool TryInvokeAction<T1>(ICallGateSubscriber<T1, object>? subscriber, T1 arg1)
     {
-        if (subscriber is { HasFunction: true })
+        if (subscriber is { HasAction: true })
         {
             try
             {
@@ -184,7 +185,7 @@ public static class IpcSubscriberHelper
 
     public static bool TryInvokeAction<T1, T2>(ICallGateSubscriber<T1, T2, object>? subscriber, T1 arg1, T2 arg2)
     {
-        if (subscriber is { HasFunction: true })
+        if (subscriber is { HasAction: true })
         {
             try
             {
@@ -194,6 +195,44 @@ public static class IpcSubscriberHelper
             catch { }
         }
         return false;
+    }
+
+    /// <summary>
+    /// Reflection-based availability check that works on any subscriber object regardless of concrete type.
+    /// Returns true if the subscriber has either HasAction=true or HasFunction=true.
+    /// Falls back to true when the subscriber type exposes neither property (older Dalamud builds).
+    /// </summary>
+    public static bool IsInvocable(object? subscriber)
+    {
+        if (subscriber is null)
+        {
+            return false;
+        }
+
+        var subscriberType = subscriber.GetType();
+        var hasAnyFlag = false;
+
+        var hasActionProp = subscriberType.GetProperty("HasAction");
+        if (hasActionProp?.PropertyType == typeof(bool))
+        {
+            hasAnyFlag = true;
+            if ((bool)(hasActionProp.GetValue(subscriber) ?? false))
+            {
+                return true;
+            }
+        }
+
+        var hasFunctionProp = subscriberType.GetProperty("HasFunction");
+        if (hasFunctionProp?.PropertyType == typeof(bool))
+        {
+            hasAnyFlag = true;
+            if ((bool)(hasFunctionProp.GetValue(subscriber) ?? false))
+            {
+                return true;
+            }
+        }
+
+        return !hasAnyFlag;
     }
 
     public static bool TryInvoke<T1, TResult>(ICallGateSubscriber<T1, TResult>? subscriber, out TResult result, T1 arg1)
@@ -272,22 +311,81 @@ public static class IpcSubscriberHelper
                 if (!hasFunction) return false;
             }
 
-            // Find InvokeFunc method with matching parameter count
+            // Find InvokeFunc method with matching parameter count and argument types.
             var methods = type.GetMethods();
-            foreach (var m in methods)
+            MethodInfo? matchedMethod = null;
+            foreach (var candidate in methods)
             {
-                if (!m.Name.Equals("InvokeFunc", StringComparison.Ordinal)) continue;
-                var ps = m.GetParameters();
-                if (ps.Length != args.Length) continue;
-                var ret = m.Invoke(subscriber, args);
-                if (ret is TResult t) { result = t; return true; }
-                // try convert
-                if (ret != null)
+                if (!candidate.Name.Equals("InvokeFunc", StringComparison.Ordinal))
                 {
-                    result = (TResult)Convert.ChangeType(ret, typeof(TResult));
-                    return true;
+                    continue;
                 }
+
+                var parameters = candidate.GetParameters();
+                if (parameters.Length != args.Length)
+                {
+                    continue;
+                }
+
+                var matches = true;
+                for (var i = 0; i < parameters.Length; i++)
+                {
+                    var arg = args[i];
+                    var parameterType = parameters[i].ParameterType;
+                    if (arg is null)
+                    {
+                        if (parameterType.IsValueType && Nullable.GetUnderlyingType(parameterType) is null)
+                        {
+                            matches = false;
+                            break;
+                        }
+
+                        continue;
+                    }
+
+                    if (!parameterType.IsInstanceOfType(arg))
+                    {
+                        matches = false;
+                        break;
+                    }
+                }
+
+                if (!matches)
+                {
+                    continue;
+                }
+
+                matchedMethod = candidate;
+                break;
             }
+
+            if (matchedMethod is null)
+            {
+                return false;
+            }
+
+            var ret = matchedMethod.Invoke(subscriber, args);
+            if (ret is TResult typed)
+            {
+                result = typed;
+                return true;
+            }
+
+            if (ret is null)
+            {
+                return true;
+            }
+
+            var targetType = typeof(TResult);
+            var underlyingType = Nullable.GetUnderlyingType(targetType) ?? targetType;
+            if (underlyingType.IsAssignableFrom(ret.GetType()))
+            {
+                result = (TResult)ret;
+                return true;
+            }
+
+            result = (TResult)Convert.ChangeType(ret, underlyingType);
+            return true;
         }
         catch { }
 
@@ -301,30 +399,114 @@ public static class IpcSubscriberHelper
         {
             var type = subscriber.GetType();
             var hasActionProp = type.GetProperty("HasAction");
+            var hasAction = false;
             if (hasActionProp != null)
             {
-                var hasAction = hasActionProp.GetValue(subscriber) as bool? ?? false;
-                if (!hasAction) return false;
+                hasAction = hasActionProp.GetValue(subscriber) as bool? ?? false;
             }
 
-            var m = type.GetMethod("InvokeAction");
-            if (m is null)
+            var methods = type.GetMethods();
+            MethodInfo? actionMethod = null;
+            if (hasAction)
             {
-                // try matching InvokeFunc that returns object
-                var methods = type.GetMethods();
-                foreach (var mm in methods)
+                foreach (var candidate in methods)
                 {
-                    if (!mm.Name.Equals("InvokeFunc", StringComparison.Ordinal)) continue;
-                    var ps = mm.GetParameters();
-                    if (ps.Length != args.Length) continue;
-                    mm.Invoke(subscriber, args);
-                    return true;
+                    if (!candidate.Name.Equals("InvokeAction", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    var parameters = candidate.GetParameters();
+                    if (parameters.Length != args.Length)
+                    {
+                        continue;
+                    }
+
+                    var matches = true;
+                    for (var i = 0; i < parameters.Length; i++)
+                    {
+                        var arg = args[i];
+                        if (arg is null)
+                        {
+                            var parameterType = parameters[i].ParameterType;
+                            if (parameterType.IsValueType && Nullable.GetUnderlyingType(parameterType) is null)
+                            {
+                                matches = false;
+                                break;
+                            }
+
+                            continue;
+                        }
+
+                        if (!parameters[i].ParameterType.IsInstanceOfType(arg))
+                        {
+                            matches = false;
+                            break;
+                        }
+                    }
+
+                    if (matches)
+                    {
+                        actionMethod = candidate;
+                        break;
+                    }
                 }
-                return false;
             }
 
-            m.Invoke(subscriber, args);
-            return true;
+            if (actionMethod is not null)
+            {
+                actionMethod.Invoke(subscriber, args);
+                return true;
+            }
+
+            // Fallback: many IPC callgates are function-only even for command-style verbs.
+            // In that case, treat successful InvokeFunc call as success.
+            foreach (var mm in methods)
+            {
+                if (!mm.Name.Equals("InvokeFunc", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var ps = mm.GetParameters();
+                if (ps.Length != args.Length)
+                {
+                    continue;
+                }
+
+                var matches = true;
+                for (var i = 0; i < ps.Length; i++)
+                {
+                    var arg = args[i];
+                    var parameterType = ps[i].ParameterType;
+                    if (arg is null)
+                    {
+                        if (parameterType.IsValueType && Nullable.GetUnderlyingType(parameterType) is null)
+                        {
+                            matches = false;
+                            break;
+                        }
+
+                        continue;
+                    }
+
+                    if (!parameterType.IsInstanceOfType(arg))
+                    {
+                        matches = false;
+                        break;
+                    }
+                }
+
+                if (!matches)
+                {
+                    continue;
+                }
+
+                mm.Invoke(subscriber, args);
+                return true;
+            }
+
+            return false;
         }
         catch { }
         return false;
