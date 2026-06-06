@@ -119,6 +119,7 @@ public sealed partial class MainWindow : Window, IDisposable
     private DateTime lastBulkApplyUtc = DateTime.MinValue;
     private string? lastPendingCompletionWaitFingerprint;
     private DateTime lastPendingCompletionWaitUtc = DateTime.MinValue;
+    private DateTime lastApplyDisabledLogUtc = DateTime.MinValue;
 
     // Manual mapping UI state
     private string manualMappingFilter = string.Empty;
@@ -3125,6 +3126,12 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         using var scope = this.ProfileRuntimeFunction(6d, reportWarning: false);
 
+        if (this.configuration.DisableApplyFeature)
+        {
+            this.LogApplyDisabledOnce(ActivityJournalOrigin.Automated);
+            return;
+        }
+
         var pending = this.configuration.FateCompletions.Where(c => !c.Applied).ToList();
         if (pending.Count == 0) return;
 
@@ -3632,8 +3639,7 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         if (this.configuration.DisableApplyFeature)
         {
-            this.RecordManualActivity("Completions", "ApplyAllPendingCompletions blocked", "Apply feature is disabled by configuration; skipping.");
-            this.pluginLog?.Information("ApplyAllPendingCompletions was blocked because DisableApplyFeature==true.");
+            this.LogApplyDisabledOnce(origin);
             return;
         }
         try
@@ -3814,6 +3820,23 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             this.pluginLog?.Warning(ex, "ApplyAllPendingCompletions threw");
         }
+    }
+
+    private void LogApplyDisabledOnce(ActivityJournalOrigin origin)
+    {
+        var now = DateTime.UtcNow;
+        if ((now - this.lastApplyDisabledLogUtc).TotalSeconds < 30d)
+        {
+            return;
+        }
+
+        this.lastApplyDisabledLogUtc = now;
+        this.RecordActivity(
+            origin,
+            "Completions",
+            "Apply blocked",
+            "Apply feature is disabled by configuration; pending completions will remain queued.");
+        this.pluginLog?.Information("Completion apply skipped because DisableApplyFeature==true.");
     }
 
     private void RecordPendingCompletionMappingWait(ActivityJournalOrigin origin, IReadOnlyList<FateCompletionRecord> pending, bool trackCampaign)
