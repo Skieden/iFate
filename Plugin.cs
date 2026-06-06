@@ -27,6 +27,11 @@ public sealed class Plugin : IDalamudPlugin, IAsyncDisposable
     private readonly CombatLearningStore combatLearningStore;
     private readonly CombatTelemetryStore combatTelemetryStore;
     private readonly MainWindow mainWindow;
+    private FateAutomationService fateAutomation;
+    private MovementAutomationService movementAutomation;
+    private RoutePlannerService routePlanner;
+    private SightingsService sightings;
+    private NativeCombatService nativeCombat;
     private readonly PresenceTelemetryService? presenceTelemetry;
     private readonly SightingsTelemetryService? sightingsTelemetry;
     private readonly SelfAuditService selfAuditService;
@@ -70,15 +75,57 @@ public sealed class Plugin : IDalamudPlugin, IAsyncDisposable
             encryptOnDiskTelemetry: this.Configuration.EncryptOnDiskTelemetry);
         if (this.Configuration.EncryptOnDiskTelemetry || this.Configuration.EncryptActivityJournal)
         {
-            try { this.activityJournal.MigrateToEncrypted(this.Configuration.EncryptActivityJournal, this.Configuration.EncryptOnDiskTelemetry); } catch { }
+            try
+            {
+                this.activityJournal.MigrateToEncrypted(this.Configuration.EncryptActivityJournal, this.Configuration.EncryptOnDiskTelemetry);
+            }
+            catch (Exception ex)
+            {
+                this.ReportStartupMigrationFailure(pluginLog, "Activity journal encryption migration", ex);
+            }
         }
         if (this.Configuration.EncryptOnDiskTelemetry || this.Configuration.EncryptCombatTelemetry)
         {
-            try { this.combatTelemetryStore.MigrateToEncrypted(encryptCombatTelemetry: this.Configuration.EncryptCombatTelemetry, encryptOnDiskTelemetry: this.Configuration.EncryptOnDiskTelemetry); } catch { }
+            try
+            {
+                this.combatTelemetryStore.MigrateToEncrypted(encryptCombatTelemetry: this.Configuration.EncryptCombatTelemetry, encryptOnDiskTelemetry: this.Configuration.EncryptOnDiskTelemetry);
+            }
+            catch (Exception ex)
+            {
+                this.ReportStartupMigrationFailure(pluginLog, "Combat telemetry encryption migration", ex);
+            }
         }
         var reportingPluginLog = new ReportingPluginLog(pluginLog, this.diagnostics, this.activityJournal, "iFate");
 
-        this.mainWindow = new MainWindow(
+        var services = new ServiceContainer();
+        services.Register<IDalamudPluginInterface>(pluginInterface);
+        services.Register<ICommandManager>(commandManager);
+        services.Register<IFramework>(framework);
+        services.Register<IPluginLog>(reportingPluginLog);
+        services.Register<IFateTable>(fateTable);
+        services.Register<IClientState>(clientState);
+        services.Register<IPlayerState>(playerState);
+        services.Register<IObjectTable>(objectTable);
+        services.Register<IPartyList>(partyList);
+        services.Register<IDataManager>(dataManager);
+        services.Register<IAetheryteList>(aetheryteList);
+        services.Register<IChatGui>(chatGui);
+        services.Register<IGameGui>(gameGui);
+        services.Register<INamePlateGui>(namePlateGui);
+        services.Register<ITargetManager>(targetManager);
+        services.Register<IUnlockState>(unlockState);
+        services.Register<ICondition>(condition);
+        services.Register<IGameInventory>(gameInventory);
+        services.Register<ITextureProvider>(textureProvider);
+
+        services.Register<Configuration>(this.Configuration);
+        services.Register<CombatTelemetryStore>(this.combatTelemetryStore);
+        services.Register<CombatLearningStore>(this.combatLearningStore);
+        services.Register<RuntimeDiagnostics>(this.diagnostics);
+        services.Register<ActivityJournal>(this.activityJournal);
+        services.Register<FateInteractionContext>(this.FateContext);
+
+        this.mainWindow = new MainWindow(new MainWindowDependencies(
             this.Configuration,
             this.combatLearningStore,
             this.combatTelemetryStore,
@@ -102,7 +149,30 @@ public sealed class Plugin : IDalamudPlugin, IAsyncDisposable
             reportingPluginLog,
             textureProvider,
             this.diagnostics,
-            this.activityJournal);
+            this.activityJournal));
+        services.Register<MainWindow>(this.mainWindow);
+        
+        this.fateAutomation = new FateAutomationService(services);
+        services.Register<FateAutomationService>(this.fateAutomation);
+
+        this.movementAutomation = new MovementAutomationService(services);
+        services.Register<MovementAutomationService>(this.movementAutomation);
+
+        this.routePlanner = new RoutePlannerService(services);
+        services.Register<RoutePlannerService>(this.routePlanner);
+
+        this.sightings = new SightingsService(services);
+        services.Register<SightingsService>(this.sightings);
+
+        this.nativeCombat = new NativeCombatService(services);
+        services.Register<NativeCombatService>(this.nativeCombat);
+        this.mainWindow.BindAutomationServices(new MainWindowAutomationServices(
+            this.fateAutomation,
+            this.movementAutomation,
+            this.routePlanner,
+            this.sightings,
+            this.nativeCombat));
+
         // Only create the presence telemetry service when the user has opted in
         // or an endpoint is explicitly configured. This avoids spawning background
         // workers when telemetry is disabled by default.
@@ -148,6 +218,25 @@ public sealed class Plugin : IDalamudPlugin, IAsyncDisposable
     public string Name => "iFate";
 
     public Configuration Configuration { get; }
+    
+    internal FateInteractionContext FateContext { get; } = new FateInteractionContext();
+
+    private void ReportStartupMigrationFailure(IPluginLog pluginLog, string operation, Exception exception)
+    {
+        pluginLog.Warning(exception, "{Operation} failed during startup: {Message}", operation, exception.Message);
+        try
+        {
+            this.activityJournal.Record(
+                ActivityJournalOrigin.System,
+                "Startup",
+                $"{operation} failed",
+                exception.Message);
+        }
+        catch (Exception journalException)
+        {
+            pluginLog.Warning(journalException, "Failed to record startup migration failure for {Operation}.", operation);
+        }
+    }
 
     public void Dispose()
     {

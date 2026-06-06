@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using static iFate.Windows.FateDisplayHelpers;
 
 namespace iFate.Windows;
 
@@ -170,7 +171,8 @@ public sealed partial class MainWindow
                     timeRemainingSeconds,
                     fate.Progress,
                     fate.Position,
-                    false));
+                    false,
+                    fate.Level));
             }
         }
 
@@ -265,7 +267,7 @@ public sealed partial class MainWindow
         using (this.ProfileRuntimeScope("RebuildFateCache.UpdateSummaries", 4d, reportWarning: false))
         {
             this.MarkNearest(this.cachedAllFates);
-            this.UpdateSightingsInbox(this.cachedAllFates);
+            this.Sightings.UpdateSightingsInbox(this.cachedAllFates);
             this.UpdateZoneSnapshots(this.cachedAllFates);
         }
 

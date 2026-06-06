@@ -43,7 +43,7 @@ public sealed partial class MainWindow
         double MaxMilliseconds,
         DateTime LastSeenUtc);
 
-    private readonly struct RuntimeFunctionScope : IDisposable
+    internal readonly struct RuntimeFunctionScope : IDisposable
     {
         private readonly MainWindow? owner;
         private readonly string scopeName;
@@ -74,10 +74,10 @@ public sealed partial class MainWindow
         }
     }
 
-    private RuntimeFunctionScope ProfileRuntimeFunction(double warningThresholdMs = RuntimeFunctionDefaultThresholdMs, string? details = null, bool reportWarning = true, [CallerMemberName] string memberName = "")
+    internal RuntimeFunctionScope ProfileRuntimeFunction(double warningThresholdMs = RuntimeFunctionDefaultThresholdMs, string? details = null, bool reportWarning = true, [CallerMemberName] string memberName = "")
         => new(this, memberName, warningThresholdMs, details, reportWarning);
 
-    private RuntimeFunctionScope ProfileRuntimeScope(string scopeName, double warningThresholdMs = RuntimeFunctionDefaultThresholdMs, string? details = null, bool reportWarning = true)
+    internal RuntimeFunctionScope ProfileRuntimeScope(string scopeName, double warningThresholdMs = RuntimeFunctionDefaultThresholdMs, string? details = null, bool reportWarning = true)
         => new(this, scopeName, warningThresholdMs, details, reportWarning);
 
     private void RecordRuntimeFunctionSample(string scopeName, double elapsedMs, double warningThresholdMs, string? details, bool reportWarning)

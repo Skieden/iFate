@@ -4,7 +4,7 @@ namespace iFate.Windows;
 
 public sealed partial class MainWindow
 {
-    private void AppendCombatBackendTelemetry(
+    internal void AppendCombatBackendTelemetry(
         FateInteractionState interaction,
         string backendKey,
         string stage,
@@ -33,7 +33,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private void AppendCombatBackendStopTelemetry(
+    internal void AppendCombatBackendStopTelemetry(
         FateInteractionState interaction,
         string backendKey,
         DateTime activatedUtc,

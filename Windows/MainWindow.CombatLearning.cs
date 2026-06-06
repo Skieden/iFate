@@ -11,7 +11,7 @@ namespace iFate.Windows;
 public sealed partial class MainWindow
 {
     private const float CombatLearningObservationRadius = 28f;
-    private const int CombatLearningSwarmHostileThreshold = 4;
+    internal const int CombatLearningSwarmHostileThreshold = 4;
     private const int CombatLearningMinimumSamplesForAdaptation = 4;
     private const int CombatLearningAttemptHistoryLimit = 24;
     private const int CombatLearningMobProfileLimit = 8;
@@ -21,7 +21,7 @@ public sealed partial class MainWindow
     private const double CombatLearningPullWindowReadyRatio = 0.6d;
     private const float CombatLearningFateBoundsPadding = 3f;
 
-    private void ObserveActiveFateCombatLearning(FateInteractionState interaction, IFate? liveFate, Vector3 playerPosition)
+    internal void ObserveActiveFateCombatLearning(FateInteractionState interaction, IFate? liveFate, Vector3 playerPosition)
     {
         if (!this.configuration.EnableAdaptiveCombatLearning || liveFate is null)
         {
@@ -109,7 +109,7 @@ public sealed partial class MainWindow
             learning.TerritoryTypeRowId = territoryTypeRowId;
         }
 
-        var currentJobId = this.objectTable.LocalPlayer?.ClassJob.RowId ?? 0;
+        var currentJobId = this.TryGetCurrentJobId();
         var adaptiveAttempts = learning.History
             .Where(this.HasAdaptiveCombatLearningObservation)
             .OrderByDescending(entry => entry.TimestampUtc)
@@ -214,7 +214,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private void RefreshCombatLearningDecision(FateInteractionState interaction)
+    internal void RefreshCombatLearningDecision(FateInteractionState interaction)
     {
         var decision = this.BuildCombatLearningDecision(interaction.FateKey, interaction.FateName, interaction.TerritoryTypeRowId);
         interaction.LearnedCombatLabel = decision.Label;
@@ -265,7 +265,7 @@ public sealed partial class MainWindow
     private void RecordSuccessfulCombatLearning(FateInteractionState interaction, FateCompletionRecord completion, double durationSeconds)
         => this.FinalizeCombatLearningAttempt(interaction, completed: true, completion.CompletedUtc, durationSeconds);
 
-    private void FinalizeCombatLearningAttempt(FateInteractionState interaction, bool completed, DateTime timestampUtc, double durationSeconds = -1d)
+    internal void FinalizeCombatLearningAttempt(FateInteractionState interaction, bool completed, DateTime timestampUtc, double durationSeconds = -1d)
     {
         if (!this.configuration.EnableAdaptiveCombatLearning
             || interaction.CombatLearningAttemptRecorded
@@ -283,7 +283,7 @@ public sealed partial class MainWindow
             TimestampUtc = timestampUtc,
             ModuleId = interaction.ActiveModuleId,
             DurationSeconds = observedDurationSeconds,
-            JobId = this.objectTable.LocalPlayer?.ClassJob.RowId ?? 0,
+            JobId = this.TryGetCurrentJobId(),
             Completed = completed,
             HasAdaptiveObservation = true,
             AggroOnApproach = interaction.LearningSawAggroOnApproach,
@@ -500,6 +500,19 @@ public sealed partial class MainWindow
     private static bool IsSuccessfulLearningAttemptLog(FateAttemptLog attempt)
         => attempt.DurationSeconds > 0d && (attempt.Completed || !attempt.HasAdaptiveObservation);
 
+    private uint TryGetCurrentJobId()
+    {
+        try
+        {
+            return this.objectTable.LocalPlayer?.ClassJob.RowId ?? 0;
+        }
+        catch (InvalidOperationException)
+        {
+            // During plugin unload/reload, disposal can run off the main thread.
+            return 0;
+        }
+    }
+
     private bool HasLikelyPullWindow(IReadOnlyList<IBattleChara> nearbyTargets)
     {
         if (nearbyTargets.Count == 0)
@@ -527,11 +540,11 @@ public sealed partial class MainWindow
             .FirstOrDefault();
     }
 
-    private void ReleaseActiveFateInteractionReference(FateInteractionState interaction)
+    internal void ReleaseActiveFateInteractionReference(FateInteractionState interaction)
     {
-        if (ReferenceEquals(this.activeFateInteraction, interaction))
+        if (ReferenceEquals(this.fateContext.ActiveInteraction, interaction))
         {
-            this.activeFateInteraction = null;
+            this.fateContext.Clear();
         }
     }
 
@@ -563,7 +576,7 @@ public sealed partial class MainWindow
         return learning;
     }
 
-    private IReadOnlyList<IBattleChara> GetNearbyFateBattleTargets(IFate liveFate, Vector3 playerPosition)
+    internal IReadOnlyList<IBattleChara> GetNearbyFateBattleTargets(IFate liveFate, Vector3 playerPosition)
         => this.objectTable
             .OfType<IBattleChara>()
             .Where(candidate => candidate.Address != IntPtr.Zero

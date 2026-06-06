@@ -12,6 +12,7 @@ public sealed partial class MainWindow
 {
     private const double WrathComboCombatRetrySeconds = 2d;
     private const double WrathComboCombatReleaseDelaySeconds = 10d;
+    private DateTime lastWrathComboGlobalAttemptUtc = DateTime.MinValue;
 
     private string BuildWrathComboCombatEngineSummary()
     {
@@ -81,6 +82,12 @@ public sealed partial class MainWindow
 
     private bool TryActivateWrathComboCombat(FateInteractionState interaction, IFate? liveFate, bool preferNpcInteraction, bool allowOverride = false)
     {
+        var now = DateTime.UtcNow;
+        if ((now - this.lastWrathComboGlobalAttemptUtc).TotalSeconds < WrathComboCombatRetrySeconds)
+        {
+            return false;
+        }
+
         if (!this.TryBeginBackendActivation(
             interaction,
             engineName: "Wrath Combo",
@@ -97,6 +104,7 @@ public sealed partial class MainWindow
         {
             return false;
         }
+        this.lastWrathComboGlobalAttemptUtc = now;
 
         return this.TryStartBackendActivation(
             isBackendAvailable: this.wrathComboIpc.IsAvailable,
@@ -113,7 +121,7 @@ public sealed partial class MainWindow
         var startResult = this.wrathComboCombatStart.TryStart(this.configuration.WrathComboIncludeNpcs, onlyAttackInCombat);
         if (!startResult.Started)
         {
-            var compatStatuses = this.combatBackendCompatibility.GetBackendStatuses(this.GetCurrentNativeCombatProfile() is not null, this.GetCurrentNativeCombatProfile()?.Label);
+            var compatStatuses = this.combatBackendCompatibility.GetBackendStatuses(this.NativeCombat.GetCurrentNativeCombatProfile() is not null, this.NativeCombat.GetCurrentNativeCombatProfile()?.Label);
             var wrathStatus = compatStatuses.FirstOrDefault(status => status.Kind == CombatBackendKind.WrathCombo);
             var compatibilityDetail = wrathStatus is null
                 ? string.Empty
@@ -215,7 +223,7 @@ public sealed partial class MainWindow
         this.pluginLog?.Information(this.BuildWrathComboCombatDetail(interaction));
     }
 
-    private void StopWrathComboCombatSession(FateInteractionState interaction, string? statusMessage, bool clearInteraction)
+    internal void StopWrathComboCombatSession(FateInteractionState interaction, string? statusMessage, bool clearInteraction)
     {
         if (!interaction.WrathComboCombatActive)
         {

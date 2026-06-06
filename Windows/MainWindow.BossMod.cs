@@ -346,7 +346,7 @@ public sealed partial class MainWindow
         this.pluginLog?.Information(this.BuildBossModCombatDetail(interaction));
     }
 
-    private void StopBossModCombatSession(FateInteractionState interaction, string? statusMessage, bool clearInteraction)
+    internal void StopBossModCombatSession(FateInteractionState interaction, string? statusMessage, bool clearInteraction)
     {
         if (!interaction.BossModCombatActive)
         {

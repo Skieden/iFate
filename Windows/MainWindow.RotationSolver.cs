@@ -198,7 +198,7 @@ public sealed partial class MainWindow
         this.pluginLog?.Information(this.BuildRotationSolverCombatDetail(interaction));
     }
 
-    private void StopRotationSolverCombatSession(FateInteractionState interaction, string? statusMessage, bool clearInteraction)
+    internal void StopRotationSolverCombatSession(FateInteractionState interaction, string? statusMessage, bool clearInteraction)
     {
         if (!interaction.RotationSolverCombatActive)
         {

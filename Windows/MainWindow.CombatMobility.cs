@@ -2,6 +2,7 @@ using System.Numerics;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Fates;
 using Dalamud.Game.ClientState.Objects.Types;
+using iFate.Services;
 
 namespace iFate.Windows;
 
@@ -17,7 +18,7 @@ public sealed partial class MainWindow
     private const float CombatMobilityFateBoundsPadding = 1.5f;
     private const float CombatMobilityOutOfBoundsPenalty = 150f;
 
-    private void ProcessSharedCombatMobility(FateInteractionState interaction, IFate? liveFate, CombatEngineKind engine, float? desiredRangeOverride = null, CombatRadarSnapshot? radar = null)
+    internal void ProcessSharedCombatMobility(FateInteractionState interaction, IFate? liveFate, CombatEngineKind engine, float? desiredRangeOverride = null, CombatRadarSnapshot? radar = null)
     {
         if (!this.configuration.EnableCombatMobility || liveFate is null)
         {
@@ -60,9 +61,9 @@ public sealed partial class MainWindow
             ?? nearbyTargets[0];
         var focusTargetName = focusTarget.Name.ToString();
 
-        if ((DateTime.UtcNow - interaction.LastCombatMobilityRetargetUtc).TotalSeconds >= NativeCombatRetargetCooldownSeconds)
+        if ((DateTime.UtcNow - interaction.LastCombatMobilityRetargetUtc).TotalSeconds >= NativeCombatService.NativeCombatRetargetCooldownSeconds)
         {
-            _ = this.TrySetNativeCombatTarget(focusTarget);
+            _ = this.NativeCombat.TrySetNativeCombatTarget(focusTarget);
             interaction.LastCombatMobilityRetargetUtc = DateTime.UtcNow;
         }
 
@@ -117,7 +118,7 @@ public sealed partial class MainWindow
                 ? this.ResolveCombatHazardAvoidancePoint(liveFate, interaction.Destination, localPlayer.Position, focusAnchorPosition, activeHazard, effectiveDesiredRange)
                 : shouldUseSpacing
                     ? this.ResolveSharedCombatAvoidancePoint(liveFate, interaction.Destination, localPlayer.Position, focusAnchorPosition, nearbyTargets, effectiveDesiredRange)
-                    : this.ResolveNativeCombatApproachPoint(localPlayer.Position, focusAnchorPosition, effectiveDesiredRange);
+                    : this.NativeCombat.ResolveNativeCombatApproachPoint(localPlayer.Position, focusAnchorPosition, effectiveDesiredRange);
         }
 
         var alreadyPositioned = usingNewSystem
@@ -126,7 +127,7 @@ public sealed partial class MainWindow
                 ? !this.IsPlayerInsideCombatHazard(localPlayer.Position, activeHazard)
                 : shouldUseSpacing
                     ? this.IsSharedCombatAvoidanceSatisfied(localPlayer.Position, focusAnchorPosition, nearbyTargets, effectiveDesiredRange)
-                : this.IsTargetWithinNativeCombatRange(localPlayer.Position, focusAnchorPosition, effectiveDesiredRange);
+                : this.NativeCombat.IsTargetWithinNativeCombatRange(localPlayer.Position, focusAnchorPosition, effectiveDesiredRange);
         var directive = survival.ShouldEmergencyRetreat
             ? shouldDodgeHazard
                 ? $"Emergency retreat at {survival.HpRatio * 100f:F0}% HP while dodging {activeHazard.ActionLabel} from {activeHazard.SourceName}"
@@ -177,7 +178,7 @@ public sealed partial class MainWindow
         }
 
         interaction.LastCombatMobilityMoveAttemptUtc = DateTime.UtcNow;
-        if (!this.movementIpc.PathfindAndMoveTo(targetPoint, flying: false))
+        if (!this.MovementAutomation.movementIpc.PathfindAndMoveTo(targetPoint, flying: false))
         {
             interaction.CombatMobilityMoveActive = false;
             interaction.CombatMobilityDestination = Vector3.Zero;
@@ -217,9 +218,9 @@ public sealed partial class MainWindow
         this.LogSharedCombatMobilityStatus(interaction, statusMessage, warning: false);
     }
 
-    private void ResetSharedCombatMobility(FateInteractionState interaction, bool stopMovement)
+    internal void ResetSharedCombatMobility(FateInteractionState interaction, bool stopMovement)
     {
-        if (stopMovement && (interaction.CombatMobilityMoveActive || this.movementIpc.IsPathRunning() || this.movementIpc.IsSimpleMovePathfindInProgress()))
+        if (stopMovement && (interaction.CombatMobilityMoveActive || this.MovementAutomation.movementIpc.IsPathRunning() || this.MovementAutomation.movementIpc.IsSimpleMovePathfindInProgress()))
         {
             this.EnsureStopMovement("MainWindow.CombatMobility (ResetShared)");
         }
@@ -243,7 +244,7 @@ public sealed partial class MainWindow
             return currentTarget;
         }
 
-        return this.BuildNativeCombatTargetCandidates(interaction, liveFate, playerPosition, radar)
+        return this.NativeCombat.BuildNativeCombatTargetCandidates(interaction, liveFate, playerPosition, radar)
             .OrderByDescending(entry => entry.Score)
             .Select(entry => entry.Target)
             .FirstOrDefault();
@@ -253,27 +254,27 @@ public sealed partial class MainWindow
     {
         if (desiredRangeOverride is { } explicitRange)
         {
-            return Math.Clamp(explicitRange, NativeCombatMeleeRange, CombatMobilityMaximumDesiredRange);
+            return Math.Clamp(explicitRange, NativeCombatService.NativeCombatMeleeRange, CombatMobilityMaximumDesiredRange);
         }
 
-        var profile = this.GetCurrentNativeCombatProfile();
+        var profile = this.NativeCombat.GetCurrentNativeCombatProfile();
         if (profile is not null)
         {
-            return Math.Clamp(profile.PreferredRange, NativeCombatMeleeRange, CombatMobilityMaximumDesiredRange);
+            return Math.Clamp(profile.PreferredRange, NativeCombatService.NativeCombatMeleeRange, CombatMobilityMaximumDesiredRange);
         }
 
         var jobId = this.objectTable.LocalPlayer?.ClassJob.RowId ?? 0;
         return jobId switch
         {
             5u or 23u or 31u or 38u or 6u or 24u or 28u or 33u or 40u or 7u or 25u or 26u or 27u or 35u or 36u or 42u => CombatMobilityMaximumDesiredRange,
-            _ => NativeCombatMeleeRange,
+            _ => NativeCombatService.NativeCombatMeleeRange,
         };
     }
 
-    private bool IsCombatMovementPathActive()
-        => this.movementIpc.IsPathRunning() || this.movementIpc.IsSimpleMovePathfindInProgress();
+    internal bool IsCombatMovementPathActive()
+        => this.MovementAutomation.movementIpc.IsPathRunning() || this.MovementAutomation.movementIpc.IsSimpleMovePathfindInProgress();
 
-    private bool HasCombatMovementDestinationChanged(Vector3 previousDestination, Vector3 nextDestination, float refreshDistance)
+    internal bool HasCombatMovementDestinationChanged(Vector3 previousDestination, Vector3 nextDestination, float refreshDistance)
         => Vector3.DistanceSquared(previousDestination, nextDestination) > refreshDistance * refreshDistance;
 
     private bool ShouldUseSharedCombatAvoidance(Vector3 playerPosition, Vector3 focusTargetPosition, IReadOnlyList<IBattleChara> nearbyTargets, float desiredRange)
@@ -347,8 +348,8 @@ public sealed partial class MainWindow
     }
 
     private Vector3 ResolveCombatMobilityFloorPoint(Vector3 point)
-        => this.movementIpc.PointOnFloor(point, allowUnlandable: false, verticalSearch: NativeCombatApproachVerticalRadius)
-            ?? this.movementIpc.NearestPoint(point, NativeCombatApproachHorizontalRadius, NativeCombatApproachVerticalRadius)
+        => this.MovementAutomation.movementIpc.PointOnFloor(point, allowUnlandable: false, verticalSearch: NativeCombatService.NativeCombatApproachVerticalRadius)
+            ?? this.MovementAutomation.movementIpc.NearestPoint(point, NativeCombatService.NativeCombatApproachHorizontalRadius, NativeCombatService.NativeCombatApproachVerticalRadius)
             ?? point;
 
     private IEnumerable<Vector3> ExpandCombatMobilityCandidatesToFateBounds(IFate liveFate, Vector3 destination, IEnumerable<Vector3> rawCandidates)
@@ -374,7 +375,7 @@ public sealed partial class MainWindow
             return point;
         }
 
-        var safetyRadius = Math.Max(FateInteractionDestinationTolerance, liveFate.Radius + FateAutomationSafetyRadiusPadding);
+        var safetyRadius = Math.Max(FateConstants.InteractionDestinationTolerance, liveFate.Radius + FateAutomationSafetyRadiusPadding);
         var interiorRadius = MathF.Max(1f, safetyRadius - CombatMobilityFateBoundsPadding);
         var centerCandidate = ProjectPointInsideCircle(point, liveFate.Position, interiorRadius);
         var destinationCandidate = ProjectPointInsideCircle(point, destination, interiorRadius);

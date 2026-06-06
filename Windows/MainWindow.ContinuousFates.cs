@@ -27,15 +27,15 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (this.activeRoute is not null
-            || this.activeRouteTeleport is not null
-            || this.activeArrival is not null
+        if (this.MovementAutomation.activeRoute is not null
+            || this.MovementAutomation.activeRouteTeleport is not null
+            || this.MovementAutomation.activeArrival is not null
             || this.activeFateInteraction is not null)
         {
             return;
         }
 
-        if (this.objectTable.LocalPlayer is null || !this.movementIpc.IsVnavmeshReady())
+        if (this.objectTable.LocalPlayer is null || !this.MovementAutomation.movementIpc.IsVnavmeshReady())
         {
             return;
         }
@@ -196,12 +196,12 @@ public sealed partial class MainWindow
 
         if (previousValue || hadContinuousFateAutomation)
         {
-            this.RecordManualActivity("Continuous farming", "Disabled continuous farming", this.activeRoute is null && this.activeArrival is null && this.activeFateInteraction is null
+            this.RecordManualActivity("Continuous farming", "Disabled continuous farming", this.MovementAutomation.activeRoute is null && this.MovementAutomation.activeArrival is null && this.activeFateInteraction is null
                 ? "Current automation chain cleared."
                 : "Current route will finish, but continuous follow-up selection is disabled.");
         }
 
-        if (this.activeRoute is null && this.activeArrival is null && this.activeFateInteraction is null && this.activeRouteTeleport is null)
+        if (this.MovementAutomation.activeRoute is null && this.MovementAutomation.activeArrival is null && this.activeFateInteraction is null && this.MovementAutomation.activeRouteTeleport is null)
         {
             this.SetRouteActionStatus("Continuous FATE automation disabled.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
         }
@@ -209,7 +209,7 @@ public sealed partial class MainWindow
         this.UpdateAutomationStageSnapshot();
     }
 
-    private bool DisableContinuousFateAutomation()
+    internal bool DisableContinuousFateAutomation()
     {
         var hadContinuousFateAutomation = this.HasContinuousFateAutomationArmed()
             || this.continuousFateSkipUntilUtc.Count > 0;
@@ -237,8 +237,8 @@ public sealed partial class MainWindow
         this.RecordManualActivity("Continuous farming", "Turned off continuous farming (UI)");
 
         // Execute deep structural cleanup
-        this.movementIpc.StopPath();
-        this.movementIpc.CancelAllPathfinds();
+        this.MovementAutomation.movementIpc.StopPath();
+        this.MovementAutomation.movementIpc.CancelAllPathfinds();
 
         // If we are currently interacting or in combat, force stop via unified handler
         this.StopEverythingFromUi("Turned off continuous farming (UI)");
@@ -246,14 +246,14 @@ public sealed partial class MainWindow
     }
 
     private bool IsAutomationTargetArmed(string fateKey)
-        => string.Equals(this.activeRoute?.FateKey, fateKey, StringComparison.Ordinal)
-            || string.Equals(this.activeArrival?.FateKey, fateKey, StringComparison.Ordinal)
+        => string.Equals(this.MovementAutomation.activeRoute?.FateKey, fateKey, StringComparison.Ordinal)
+            || string.Equals(this.MovementAutomation.activeArrival?.FateKey, fateKey, StringComparison.Ordinal)
             || string.Equals(this.activeFateInteraction?.FateKey, fateKey, StringComparison.Ordinal);
 
     private bool HasAnyActiveAutomationSession()
-        => this.activeRoute is not null
-            || this.activeRouteTeleport is not null
-            || this.activeArrival is not null
+        => this.MovementAutomation.activeRoute is not null
+            || this.MovementAutomation.activeRouteTeleport is not null
+            || this.MovementAutomation.activeArrival is not null
             || this.activeFateInteraction is not null
             || this.pendingPostFateMount is not null
             || this.pendingFateChainContinuation is not null;

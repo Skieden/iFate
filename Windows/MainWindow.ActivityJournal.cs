@@ -7,7 +7,7 @@ public sealed partial class MainWindow
 {
     private ActivityJournalContext? currentActivityContext;
 
-    private void RecordManualActivity(string area, string action, string? detail = null, string? fateKey = null, string? fateName = null)
+    internal void RecordManualActivity(string area, string action, string? detail = null, string? fateKey = null, string? fateName = null)
         => this.RecordActivity(ActivityJournalOrigin.Manual, area, action, detail, fateKey, fateName);
 
     private void RecordAutomatedActivity(string area, string action, string? detail = null, string? fateKey = null, string? fateName = null)
@@ -16,7 +16,7 @@ public sealed partial class MainWindow
     private void RecordSystemActivity(string area, string action, string? detail = null, string? fateKey = null, string? fateName = null)
         => this.RecordActivity(ActivityJournalOrigin.System, area, action, detail, fateKey, fateName);
 
-    private void RecordActivity(ActivityJournalOrigin origin, string area, string action, string? detail = null, string? fateKey = null, string? fateName = null)
+    internal void RecordActivity(ActivityJournalOrigin origin, string area, string action, string? detail = null, string? fateKey = null, string? fateName = null)
     {
         this.activityJournal.Record(
             origin,
@@ -27,7 +27,7 @@ public sealed partial class MainWindow
             string.IsNullOrWhiteSpace(fateName) ? this.currentActivityContext?.FateName : fateName);
     }
 
-    private IDisposable PushActivityContext(ActivityJournalOrigin origin, string area, string? fateKey = null, string? fateName = null)
+    internal IDisposable PushActivityContext(ActivityJournalOrigin origin, string area, string? fateKey = null, string? fateName = null)
     {
         var previous = this.currentActivityContext;
         this.currentActivityContext = new ActivityJournalContext(
@@ -45,9 +45,9 @@ public sealed partial class MainWindow
             return this.currentActivityContext.Origin;
         }
 
-        return this.activeRoute is not null
-            || this.activeRouteTeleport is not null
-            || this.activeArrival is not null
+        return this.MovementAutomation.activeRoute is not null
+            || this.MovementAutomation.activeRouteTeleport is not null
+            || this.MovementAutomation.activeArrival is not null
             || this.activeFateInteraction is not null
             || this.pendingFateChainContinuation is not null
             || this.configuration.EnableContinuousFateAutomation
@@ -63,19 +63,19 @@ public sealed partial class MainWindow
     private void RecordRouteStatusActivity(string message)
     {
         var fateKey = this.currentActivityContext?.FateKey
-            ?? this.activeRoute?.FateKey
-            ?? this.activeArrival?.FateKey
+            ?? this.MovementAutomation.activeRoute?.FateKey
+            ?? this.MovementAutomation.activeArrival?.FateKey
             ?? this.activeFateInteraction?.FateKey
             ?? this.pendingFateChainContinuation?.FateKey;
         var fateName = this.currentActivityContext?.FateName
-            ?? this.activeRoute?.FateName
-            ?? this.activeArrival?.FateName
+            ?? this.MovementAutomation.activeRoute?.FateName
+            ?? this.MovementAutomation.activeArrival?.FateName
             ?? this.activeFateInteraction?.FateName
             ?? this.pendingFateChainContinuation?.FateName;
         this.RecordActivity(this.GetCurrentActivityOrigin(), this.GetCurrentActivityArea("Route"), message, fateKey: fateKey, fateName: fateName);
     }
 
-    private void SelectTrackedFate(FateViewModel fate, ActivityJournalOrigin origin = ActivityJournalOrigin.Manual, string area = "Tracking", string action = "Tracked live FATE", bool copyPin = true)
+    internal void SelectTrackedFate(FateViewModel fate, ActivityJournalOrigin origin = ActivityJournalOrigin.Manual, string area = "Tracking", string action = "Tracked live FATE", bool copyPin = true)
     {
         this.selectedFateKey = fate.Key;
         this.RecordActivity(origin, area, action, $"{fate.Name} in {fate.ZoneName}; distance={fate.Distance:0.0}, urgency={fate.UrgencyLabel}, type={fate.FateTypeLabel}.", fate.Key, fate.Name);

@@ -2,7 +2,7 @@ namespace iFate.Windows;
 
 public sealed partial class MainWindow
 {
-    private bool TryLogCombatStatus(DateTime lastStatusUtc, double throttleSeconds, string message, bool warning)
+    internal bool TryLogCombatStatus(DateTime lastStatusUtc, double throttleSeconds, string message, bool warning)
     {
         var logger = this.pluginLog;
         return this.combatStatusLog.TryLog(

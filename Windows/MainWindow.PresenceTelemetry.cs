@@ -10,7 +10,7 @@ public sealed partial class MainWindow
     private PresenceTelemetrySnapshot? latestPresenceTelemetrySnapshot;
     private string presenceTelemetryEndpointDraft = string.Empty;
     private string presenceTelemetrySharedSecretDraft = string.Empty;
-    private SightingsTelemetryService? sightingsTelemetryService;
+    internal SightingsTelemetryService? sightingsTelemetryService;
     private string sightingsTelemetryEndpointDraft = string.Empty;
     private string sightingsTelemetrySharedSecretDraft = string.Empty;
 
@@ -40,14 +40,14 @@ public sealed partial class MainWindow
         var worldName = localPlayer.CurrentWorld.ValueNullable?.Name.ToString() ?? $"World {this.playerState.CurrentWorld.RowId}";
         var selectedFate = this.GetSelectedFate();
         var activeFateKey = this.activeFateInteraction?.FateKey
-            ?? this.activeArrival?.FateKey
-            ?? this.activeRoute?.FateKey
+            ?? this.MovementAutomation.activeArrival?.FateKey
+            ?? this.MovementAutomation.activeRoute?.FateKey
             ?? this.pendingFateChainContinuation?.FateKey
             ?? selectedFate?.Key
             ?? string.Empty;
         var activeFateName = this.activeFateInteraction?.FateName
-            ?? this.activeArrival?.FateName
-            ?? this.activeRoute?.FateName
+            ?? this.MovementAutomation.activeArrival?.FateName
+            ?? this.MovementAutomation.activeRoute?.FateName
             ?? this.pendingFateChainContinuation?.FateName
             ?? selectedFate?.Name
             ?? string.Empty;
@@ -55,7 +55,7 @@ public sealed partial class MainWindow
         var mapId = 0u;
         float? mapX = null;
         float? mapY = null;
-        if (this.TryBuildMapLink(territoryTypeRowId, localPlayer.Position, out var resolvedMapId, out var mapCoordinates, out _))
+        if (this.Sightings.TryBuildMapLink(territoryTypeRowId, localPlayer.Position, out var resolvedMapId, out var mapCoordinates, out _))
         {
             mapId = resolvedMapId;
             mapX = MathF.Round(mapCoordinates.X, 1);

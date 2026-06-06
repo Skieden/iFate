@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Game.ClientState.Fates;
+using iFate.Services;
 
 namespace iFate.Windows;
 
@@ -7,12 +8,12 @@ public sealed partial class MainWindow
 {
     private const double AutomationSafetyLockoutSeconds = 8d;
     private const double AutomationMissingLiveFateLockoutSeconds = 4d;
-    private const double RouteMissingLiveFateGraceSeconds = 5d;
+    internal const double RouteMissingLiveFateGraceSeconds = 5d;
     private const float FateAutomationSafetyRadiusPadding = 20f;
 
     private AutomationSafetyLockoutState? automationSafetyLockout;
 
-    private bool IsAutomationSafetyLockoutActive()
+    internal bool IsAutomationSafetyLockoutActive()
     {
         if (this.automationSafetyLockout is not { } lockout)
         {
@@ -28,20 +29,20 @@ public sealed partial class MainWindow
         return false;
     }
 
-    private void ClearAutomationSafetyLockout()
+    internal void ClearAutomationSafetyLockout()
     {
         this.automationSafetyLockout = null;
     }
 
-    private bool ValidateAutomationRouteAndArrivalContext()
+    internal bool ValidateAutomationRouteAndArrivalContext()
     {
         var now = DateTime.UtcNow;
 
-        if (this.activeRoute is { } route
-            && this.activeRouteTeleport is null
+        if (this.MovementAutomation.activeRoute is { } route
+            && this.MovementAutomation.activeRouteTeleport is null
             && this.clientState.TerritoryType == route.TerritoryTypeRowId)
         {
-            if (route.Kind != RouteAutomationKind.Fate)
+            if (route.Kind != MovementAutomationService.RouteAutomationKind.Fate)
             {
                 // Non-FATE routes use fixed objective anchors and do not require live fate state.
             }
@@ -50,7 +51,7 @@ public sealed partial class MainWindow
                 var liveRouteFate = this.GetLiveFateByKey(route.FateKey);
                 if (liveRouteFate is not null)
                 {
-                    this.activeRoute = route with
+                    this.MovementAutomation.activeRoute = route with
                     {
                         FateName = liveRouteFate.Name.ToString(),
                         TerritoryTypeRowId = liveRouteFate.TerritoryType.RowId,
@@ -67,12 +68,12 @@ public sealed partial class MainWindow
             }
         }
 
-        if (this.activeArrival is { } arrival)
+        if (this.MovementAutomation.activeArrival is { } arrival)
         {
             var liveArrivalFate = this.GetLiveFateByKey(arrival.FateKey);
             if (liveArrivalFate is not null)
             {
-                this.activeArrival = arrival with
+                this.MovementAutomation.activeArrival = arrival with
                 {
                     FateName = liveArrivalFate.Name.ToString(),
                     TerritoryTypeRowId = liveArrivalFate.TerritoryType.RowId,
@@ -91,7 +92,7 @@ public sealed partial class MainWindow
         return true;
     }
 
-    private bool EnsureActiveFateInteractionContext(FateInteractionState interaction, Vector3 playerPosition, IFate? liveFate)
+    internal bool EnsureActiveFateInteractionContext(FateInteractionState interaction, Vector3 playerPosition, IFate? liveFate)
     {
         if (liveFate is not null)
         {
@@ -119,20 +120,20 @@ public sealed partial class MainWindow
             interaction.FateName);
     }
 
-    private bool IsPlayerWithinActiveFateBounds(Vector3 playerPosition, IFate liveFate, Vector3 destination)
+    internal bool IsPlayerWithinActiveFateBounds(Vector3 playerPosition, IFate liveFate, Vector3 destination)
     {
-        var safetyRadius = Math.Max(FateInteractionDestinationTolerance, liveFate.Radius + FateAutomationSafetyRadiusPadding);
+        var safetyRadius = Math.Max(FateConstants.InteractionDestinationTolerance, liveFate.Radius + FateAutomationSafetyRadiusPadding);
         var distanceToCenter = Vector2.Distance(playerPosition.ToVector2(), liveFate.Position.ToVector2());
         var distanceToDestination = Vector2.Distance(playerPosition.ToVector2(), destination.ToVector2());
         return Math.Min(distanceToCenter, distanceToDestination) <= safetyRadius;
     }
 
-    private bool EnterAutomationSafetyLockout(string detail, string fateName)
+    internal bool EnterAutomationSafetyLockout(string detail, string fateName)
     {
         var now = DateTime.UtcNow;
         var fateKey = this.activeFateInteraction?.FateKey
-            ?? this.activeArrival?.FateKey
-            ?? this.activeRoute?.FateKey;
+            ?? this.MovementAutomation.activeArrival?.FateKey
+            ?? this.MovementAutomation.activeRoute?.FateKey;
         this.StopMovementInternal(clearRoute: true);
         this.DeferContinuousFateAutomation(fateKey, fateName, ContinuousFateAttemptCooldown, "safety lockout");
         this.automationSafetyLockout = new AutomationSafetyLockoutState(detail, fateName, now, now.AddSeconds(AutomationSafetyLockoutSeconds));

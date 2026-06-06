@@ -1,6 +1,7 @@
 using System.Numerics;
 using Dalamud.Game.ClientState.Fates;
 using Dalamud.Game.ClientState.Objects.Types;
+using iFate.Services;
 
 namespace iFate.Windows;
 
@@ -11,7 +12,7 @@ public sealed partial class MainWindow
     private const float CombatRadarObservableTrustRadius = 36f;
     private const float CombatRadarTankAnchorBlendWeight = 0.6f;
 
-    private readonly record struct CombatRadarContact(
+    internal readonly record struct CombatRadarContact(
         IBattleChara Target,
         float DistanceToPlayer,
         float DistanceToFateCenter,
@@ -21,21 +22,21 @@ public sealed partial class MainWindow
         bool IsTargetingPlayer,
         bool IsCasting);
 
-    private sealed record CombatRadarCluster(
+    internal sealed record CombatRadarCluster(
         IReadOnlyList<CombatRadarContact> Contacts,
         Vector3 CenterPosition,
         float AverageDistanceToPlayer,
         float DistanceToFateCenter,
         float Score);
 
-    private readonly record struct CombatRadarFocusSelection(
+    internal readonly record struct CombatRadarFocusSelection(
         IBattleChara Target,
         float Score,
         int ClusterSize,
         Vector3 ClusterCenterPosition,
         float DistanceToPlayer);
 
-    private sealed record CombatRadarSnapshot(
+    internal sealed record CombatRadarSnapshot(
         IReadOnlyList<CombatRadarContact> Contacts,
         IReadOnlyList<CombatRadarCluster> Clusters,
         CombatRadarCluster? PrimaryCluster,
@@ -55,7 +56,7 @@ public sealed partial class MainWindow
                 && this.IsFateBattleNpcObject(candidate, liveFate))
             .ToList();
 
-    private CombatRadarSnapshot BuildCombatRadarSnapshot(FateInteractionState interaction, IFate liveFate, Vector3 playerPosition)
+    internal CombatRadarSnapshot BuildCombatRadarSnapshot(FateInteractionState interaction, IFate liveFate, Vector3 playerPosition)
     {
         var targets = this.GetCombatRadarTargets(liveFate, playerPosition);
         if (targets.Count == 0)
@@ -161,7 +162,7 @@ public sealed partial class MainWindow
         {
             score += MathF.Min(20f, contacts.Max(contact => contact.Target.MaxHp) / 30000f);
         }
-        else if (contacts.Count >= this.ResolveNativeCombatAreaThreshold(interaction))
+        else if (contacts.Count >= this.NativeCombat.ResolveNativeCombatAreaThreshold(interaction))
         {
             score += 6f;
         }
@@ -195,7 +196,7 @@ public sealed partial class MainWindow
                 bestContact.Value.DistanceToPlayer);
     }
 
-    private float ScoreCombatRadarContact(FateInteractionState interaction, CombatRadarContact contact, int clusterSize, float clusterScore)
+    internal float ScoreCombatRadarContact(FateInteractionState interaction, CombatRadarContact contact, int clusterSize, float clusterScore)
     {
         var target = contact.Target;
         var localPlayerId = this.objectTable.LocalPlayer?.GameObjectId ?? 0;
@@ -205,7 +206,7 @@ public sealed partial class MainWindow
         score += contact.IsCurrentTarget ? 20f : 0f;
         score += contact.IsTrackedTarget ? 16f : 0f;
         score += contact.HealthRatio < 0.98f ? 12f : 0f;
-        score += clusterSize >= this.ResolveNativeCombatAreaThreshold(interaction) ? 6f : 0f;
+        score += clusterSize >= this.NativeCombat.ResolveNativeCombatAreaThreshold(interaction) ? 6f : 0f;
         score += contact.IsCasting ? 6f : 0f;
         score += contact.IsTargetingPlayer ? 16f : 0f;
         score += target.IsCasting && localPlayerId != 0 && target.CastTargetObjectId == localPlayerId ? 8f : 0f;
@@ -251,10 +252,10 @@ public sealed partial class MainWindow
             && inView;
     }
 
-    private CombatRadarCluster? FindCombatRadarCluster(CombatRadarSnapshot radar, IBattleChara target)
+    internal CombatRadarCluster? FindCombatRadarCluster(CombatRadarSnapshot radar, IBattleChara target)
         => radar.Clusters.FirstOrDefault(cluster => cluster.Contacts.Any(contact => contact.Target.Address == target.Address));
 
-    private Vector3 ResolveCombatRadarApproachAnchor(FateInteractionState interaction, CombatRadarSnapshot radar, float desiredRange)
+    internal Vector3 ResolveCombatRadarApproachAnchor(FateInteractionState interaction, CombatRadarSnapshot radar, float desiredRange)
     {
         if (radar.Focus is not { } focus)
         {
@@ -271,7 +272,7 @@ public sealed partial class MainWindow
             return this.ResolveCombatRadarTankRoundupAnchor(primaryCluster);
         }
 
-        if (desiredRange <= NativeCombatMeleeRange + 1f)
+        if (desiredRange <= NativeCombatService.NativeCombatMeleeRange + 1f)
         {
             return focus.Target.Position;
         }
@@ -282,7 +283,7 @@ public sealed partial class MainWindow
     private Vector3 ResolveCombatRadarTankRoundupAnchor(CombatRadarCluster primaryCluster)
     {
         var unclaimedContacts = primaryCluster.Contacts
-            .Where(contact => !contact.IsTargetingPlayer && contact.DistanceToPlayer > NativeCombatMeleeRange + 1f)
+            .Where(contact => !contact.IsTargetingPlayer && contact.DistanceToPlayer > NativeCombatService.NativeCombatMeleeRange + 1f)
             .ToArray();
         if (unclaimedContacts.Length == 0)
         {
@@ -315,7 +316,7 @@ public sealed partial class MainWindow
             : $"{contactCount} contact(s) in {clusterCount} pack(s); driving a {selectedFocus.ClusterSize}-mob pack around {selectedFocus.Target.Name} at {selectedFocus.DistanceToPlayer:0.#}y";
     }
 
-    private bool ShouldUseTankCombatRoundup(FateInteractionState interaction, int clusterSize)
+    internal bool ShouldUseTankCombatRoundup(FateInteractionState interaction, int clusterSize)
     {
         if (clusterSize < 2 || !IsTankJob(this.objectTable.LocalPlayer?.ClassJob.RowId ?? 0))
         {

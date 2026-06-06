@@ -330,7 +330,7 @@ public sealed partial class MainWindow
     private float ScoreCombatHazardCandidate(Vector3 candidate, Vector3 playerPosition, Vector3 focusTargetPosition, float desiredRange, CombatHazardSnapshot hazard, IFate liveFate, Vector3 destination)
     {
         var overlapPenalty = MathF.Max(0f, this.GetCombatHazardOverlap(candidate, hazard)) * 100f;
-        var desiredCombatDistance = Math.Clamp(desiredRange, NativeCombatMeleeRange, CombatMobilityMaximumDesiredRange);
+        var desiredCombatDistance = Math.Clamp(desiredRange, NativeCombatService.NativeCombatMeleeRange, CombatMobilityMaximumDesiredRange);
         var focusPenalty = MathF.Abs(Vector2.Distance(ToWorldVector2(candidate), ToWorldVector2(focusTargetPosition)) - desiredCombatDistance);
         var movePenalty = Vector2.Distance(ToWorldVector2(candidate), ToWorldVector2(playerPosition)) * 0.1f;
         var boundsPenalty = this.GetCombatMobilityOutOfBoundsPenalty(candidate, liveFate, destination);
@@ -344,7 +344,7 @@ public sealed partial class MainWindow
                 ? $"Making a little space around {targetName}"
                 : $"Closing in on {targetName}";
 
-    private string BuildSharedCombatMobilityDetailSuffix(FateInteractionState interaction)
+    internal string BuildSharedCombatMobilityDetailSuffix(FateInteractionState interaction)
     {
         var hasDirective = !string.IsNullOrWhiteSpace(interaction.CombatMobilityDirective);
         var hasRadarSummary = !string.IsNullOrWhiteSpace(interaction.CombatRadarSummary);

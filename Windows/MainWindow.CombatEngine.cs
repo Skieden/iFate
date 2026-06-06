@@ -10,8 +10,9 @@ namespace iFate.Windows;
 public sealed partial class MainWindow
 {
     private const double CombatDialogOpenBypassSeconds = 2d;
+    private DateTime lastCombatBackendCompatibilityLogUtc = DateTime.MinValue;
 
-    private bool ShouldRetainFateInteractionState()
+    internal bool ShouldRetainFateInteractionState()
         => this.configuration.AutoAcceptFateDialogs
             || this.configuration.AutoInteractFateTargets
             || this.configuration.AutoLevelSyncAtFates
@@ -121,7 +122,7 @@ public sealed partial class MainWindow
     private string GetCombatEngineDisplayName(CombatEngineKind engine)
         => this.combatCoordinator.GetEngineDisplayName(engine);
 
-    private bool TryActivateConfiguredCombatEngine(FateInteractionState interaction, IFate? liveFate, bool preferNpcInteraction, bool force = false)
+    internal bool TryActivateConfiguredCombatEngine(FateInteractionState interaction, IFate? liveFate, bool preferNpcInteraction, bool force = false)
     {
         if (liveFate is null)
         {
@@ -147,8 +148,22 @@ public sealed partial class MainWindow
             return false;
         }
 
+        // User-requested mode: keep combat backend on Wrath Combo and avoid
+        // drifting back to other engines during live automation.
+        var engine = CombatEngineKind.WrathCombo;
+        if (this.configuration.CombatEngine != CombatEngineKind.WrathCombo)
+        {
+            var previousEngine = this.configuration.CombatEngine;
+            this.configuration.CombatEngine = CombatEngineKind.WrathCombo;
+            this.configuration.EnableBossModCombatEngine = false;
+            this.configuration.Save();
+            this.pluginLog?.Information(
+                "TryActivateConfiguredCombatEngine: forcing combat backend to {Engine} (was {PreviousEngine})",
+                CombatEngineKind.WrathCombo,
+                previousEngine);
+        }
+
         // Record chosen engine and attempt activation; log result for diagnostics.
-        var engine = this.configuration.CombatEngine;
         this.pluginLog?.Information("TryActivateConfiguredCombatEngine: attempting engine {Engine} for {FateName}", engine, interaction.FateName);
         var activationPlan = this.combatCoordinator.BuildConfiguredActivationExecutionPlan(
             engine,
@@ -168,7 +183,11 @@ public sealed partial class MainWindow
         if (!result)
         {
             this.pluginLog?.Information("TryActivateConfiguredCombatEngine: engine {Engine} failed to activate for {FateName}", engine, interaction.FateName);
-            this.LogCombatBackendCompatibilitySnapshot(engine, interaction.FateName);
+            if ((DateTime.UtcNow - this.lastCombatBackendCompatibilityLogUtc).TotalSeconds >= 2d)
+            {
+                this.lastCombatBackendCompatibilityLogUtc = DateTime.UtcNow;
+                this.LogCombatBackendCompatibilitySnapshot(engine, interaction.FateName);
+            }
         }
 
         return result;
@@ -209,7 +228,7 @@ public sealed partial class MainWindow
                 interaction.FateName));
     }
 
-    private bool TryStartBackendActivation(
+    internal bool TryStartBackendActivation(
         Func<bool> isBackendAvailable,
         Action<string, bool> logStatus,
         string unavailableMessage,
@@ -246,7 +265,7 @@ public sealed partial class MainWindow
         return this.GetNearbyFateBattleTargets(liveFate, playerPosition).Count > 0;
     }
 
-    private void ProcessActiveCombatSession(FateInteractionState interaction, IFate? liveFate)
+    internal void ProcessActiveCombatSession(FateInteractionState interaction, IFate? liveFate)
     {
         this.combatCoordinator.RouteActiveBackend(
             this.BuildCombatSessionSnapshot(interaction),
@@ -256,7 +275,7 @@ public sealed partial class MainWindow
             onInternal: () => this.ProcessNativeCombatSession(interaction, liveFate));
     }
 
-    private void StopAnyCombatSession(FateInteractionState interaction, string? statusMessage, bool clearInteraction)
+    internal void StopAnyCombatSession(FateInteractionState interaction, string? statusMessage, bool clearInteraction)
     {
         this.combatCoordinator.RouteActiveBackend(
             this.BuildCombatSessionSnapshot(interaction),
@@ -311,7 +330,7 @@ public sealed partial class MainWindow
                 AutoLevelSyncAtFates: this.configuration.AutoLevelSyncAtFates,
                 LevelSyncCompleted: interaction.LevelSyncCompleted,
                 LevelSyncAttempts: interaction.LevelSyncAttempts,
-                LevelSyncMaxAttempts: FateLevelSyncMaxAttempts,
+                LevelSyncMaxAttempts: FateConstants.LevelSyncMaxAttempts,
                 PreferNpcInteraction: preferNpcInteraction,
                 AutoInteractFateTargets: this.configuration.AutoInteractFateTargets,
                 WorldInteractionAttempts: interaction.WorldInteractionAttempts,
@@ -319,7 +338,7 @@ public sealed partial class MainWindow
             this.combatBackendPolicy);
     }
 
-    private bool TryBeginBackendActivation(
+    internal bool TryBeginBackendActivation(
         FateInteractionState interaction,
         string engineName,
         bool hasLiveFate,

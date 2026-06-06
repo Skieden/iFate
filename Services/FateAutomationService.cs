@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
@@ -7,53 +10,94 @@ using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Fates;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
+using FFXIVClientStructs.FFXIV.Client.Game.Fate;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using iFate.Services;
+using iFate.Services.Persistence;
+using iFate.Windows;
+using static iFate.Windows.MainWindow;
 
-namespace iFate.Windows;
+namespace iFate.Services;
 
-public sealed partial class MainWindow
+internal sealed class FateAutomationService
 {
-    private static readonly Regex FateInteractionWhitespace = new("\\s+", RegexOptions.Compiled);
-    private static readonly Regex FateInteractionKeywordRegex = new("[A-Za-z0-9']+", RegexOptions.Compiled);
-    private static readonly string[] FatePromptPositiveTokens =
-    [
-        "fate", "join", "participate", "accept", "begin", "start", "ready", "commence", "aid", "assist", "help", "protect", "defend", "challenge", "undertake", "proceed", "sync",
-        "soup", "barometz"
-    ];
-    private static readonly string[] FatePromptNegativeTokens =
-    [
-        "abandon", "cancel", "decline", "delete", "discard", "exchange", "leave", "purchase", "quit", "repair", "replace", "return to", "sell", "stop", "teleport", "ticket", "withdraw"
-    ];
-    private static readonly string[] FateChoicePositiveTokens =
-    [
-        "accept", "aid", "assist", "begin", "challenge", "commence", "continue", "defend", "help", "join", "participate", "prepare", "proceed", "ready", "start", "undertake", "yes"
-    ];
-    private static readonly string[] FateChoiceNegativeTokens =
-    [
-        "abandon", "back", "cancel", "decline", "exit", "later", "leave", "never mind", "no", "not now", "nothing", "quit", "stop", "withdraw"
-    ];
-    private const float FateInteractionReachDistance = 6f;
-    private const float FateInteractionDestinationTolerance = 18f;
-    private const double FateInteractionActionCooldownSeconds = 0.75d;
-    private const double FateInteractionCompletionSeconds = 1.5d;
-    private const double FateInteractionIdleTimeoutSeconds = 6d;
-    private const double FateInteractionSessionTimeoutSeconds = 450d;
-    private const double FateInteractionMissingLiveFateGraceSeconds = 2d;
-    private const double FateInteractionStaleDialogClearSeconds = 8d;
-    private const double FateLevelSyncRetrySeconds = 2d;
-    private const int FateLevelSyncMaxAttempts = 3;
-    private const double FateInteractionLiveDebugIntervalSeconds = 2.5d;
-    private const double FateInteractionMissingDebugIntervalSeconds = 8d;
+    private readonly Windows.MainWindow mainWindow;
+    internal readonly FateInteractionContext fateContext;
+    private readonly IObjectTable objectTable;
+    private readonly IClientState clientState;
+    private readonly ICondition condition;
+    private readonly IPluginLog pluginLog;
+    private readonly IPlayerState playerState;
+    private readonly ITargetManager targetManager;
+    private readonly Configuration configuration;
+    private readonly CombatLearningStore combatLearningStore;
+    private readonly CombatTelemetryStore combatTelemetryStore;
+    private readonly ActivityJournal activityJournal;
 
-    private FateInteractionState? activeFateInteraction;
-
-    private void ProcessFateInteractionAutomation()
+    public FateAutomationService(ServiceContainer services)
     {
-        using var scope = this.ProfileRuntimeFunction(10d, reportWarning: false);
+        this.mainWindow = services.GetRequiredService<Windows.MainWindow>();
+        this.fateContext = services.GetRequiredService<FateInteractionContext>();
+        this.objectTable = services.GetRequiredService<IObjectTable>();
+        this.clientState = services.GetRequiredService<IClientState>();
+        this.condition = services.GetRequiredService<ICondition>();
+        this.pluginLog = services.GetRequiredService<IPluginLog>();
+        this.playerState = services.GetRequiredService<IPlayerState>();
+        this.targetManager = services.GetRequiredService<ITargetManager>();
+        this.configuration = services.GetRequiredService<Configuration>();
+        this.combatLearningStore = services.GetRequiredService<CombatLearningStore>();
+        this.combatTelemetryStore = services.GetRequiredService<CombatTelemetryStore>();
+        this.activityJournal = services.GetRequiredService<ActivityJournal>();
+    }
+    private static readonly Regex FateInteractionWhitespace = FateConstants.InteractionWhitespace;
+    private static readonly Regex FateInteractionKeywordRegex = FateConstants.InteractionKeywordRegex;
+    private static readonly string[] FatePromptPositiveTokens = FateConstants.PromptPositiveTokens;
+    private static readonly string[] FatePromptNegativeTokens = FateConstants.PromptNegativeTokens;
+    private static readonly string[] FateChoicePositiveTokens = FateConstants.ChoicePositiveTokens;
+    private static readonly string[] FateChoiceNegativeTokens = FateConstants.ChoiceNegativeTokens;
+    private const float FateInteractionReachDistance = FateConstants.InteractionReachDistance;
+    private const float FateInteractionDestinationTolerance = FateConstants.InteractionDestinationTolerance;
+    private const double FateInteractionActionCooldownSeconds = FateConstants.InteractionActionCooldownSeconds;
+    private const double FateInteractionCompletionSeconds = FateConstants.InteractionCompletionSeconds;
+    private const double FateInteractionIdleTimeoutSeconds = FateConstants.InteractionIdleTimeoutSeconds;
+    private const double FateInteractionSessionTimeoutSeconds = FateConstants.InteractionSessionTimeoutSeconds;
+    private const double FateInteractionMissingLiveFateGraceSeconds = FateConstants.InteractionMissingLiveFateGraceSeconds;
+    private const double FateInteractionStaleDialogClearSeconds = FateConstants.InteractionStaleDialogClearSeconds;
+    private const double FateLevelSyncRetrySeconds = FateConstants.LevelSyncRetrySeconds;
+    private const int FateLevelSyncMaxAttempts = FateConstants.LevelSyncMaxAttempts;
+    private const double FateInteractionLiveDebugIntervalSeconds = FateConstants.InteractionLiveDebugIntervalSeconds;
+    private const double FateInteractionMissingDebugIntervalSeconds = FateConstants.InteractionMissingDebugIntervalSeconds;
+    private const double FateCombatEngageRetrySeconds = 1d;
+    private const float FateCombatEngageMaxDistance = 30f;
+    private const double FateCombatRetargetCooldownSeconds = 2d;
+    private const double FateCombatEngageMoveRetrySeconds = 1.25d;
+    private const float FateCombatEngageMoveRefreshDistance = 4f;
+    private const double FateCombatStuckWindowSeconds = 4d;
+    private const float FateCombatStuckDistanceThreshold = 1.5f;
+
+    private FateInteractionState? activeFateInteraction
+    {
+        get => this.fateContext.ActiveInteraction;
+        set
+        {
+            if (value is null)
+            {
+                this.fateContext.Clear();
+            }
+            else
+            {
+                this.fateContext.Arm(value);
+            }
+        }
+    }
+
+    internal void ProcessFateInteractionAutomation()
+    {
+        using var scope = this.mainWindow.ProfileRuntimeFunction(10d, reportWarning: false);
 
         var interaction = this.activeFateInteraction;
         if (interaction is null)
@@ -61,32 +105,32 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (!this.ShouldRetainFateInteractionState())
+        if (!this.mainWindow.ShouldRetainFateInteractionState())
         {
-            this.ClearActiveFateInteraction(interaction);
+            this.fateContext.Clear();
             return;
         }
 
         var localPlayer = this.objectTable.LocalPlayer;
         if (localPlayer is null || !this.clientState.IsLoggedIn || this.clientState.TerritoryType != interaction.TerritoryTypeRowId)
         {
-            this.ClearActiveFateInteraction(interaction);
+            this.fateContext.Clear();
             return;
         }
 
         var now = DateTime.UtcNow;
-        var liveFate = this.GetLiveFateByKey(interaction.FateKey);
-        if (!this.EnsureActiveFateInteractionContext(interaction, localPlayer.Position, liveFate))
+        var liveFate = this.mainWindow.GetLiveFateByKey(interaction.FateKey);
+        if (!this.mainWindow.EnsureActiveFateInteractionContext(interaction, localPlayer.Position, liveFate))
         {
             return;
         }
 
-        this.ObserveActiveFateCombatLearning(interaction, liveFate, localPlayer.Position);
-        this.RefreshCombatLearningDecision(interaction);
+        this.mainWindow.ObserveActiveFateCombatLearning(interaction, liveFate, localPlayer.Position);
+        this.mainWindow.RefreshCombatLearningDecision(interaction);
 
         if (interaction.BossModCombatActive || interaction.WrathComboCombatActive || interaction.RotationSolverCombatActive || interaction.NativeCombatActive)
         {
-            this.ProcessActiveCombatSession(interaction, liveFate);
+            this.mainWindow.ProcessActiveCombatSession(interaction, liveFate);
             return;
         }
 
@@ -97,19 +141,19 @@ public sealed partial class MainWindow
             if (!this.condition[ConditionFlag.InCombat] && !this.IsAnyFateDialogOpen() && missingLiveFateSeconds >= FateInteractionMissingLiveFateGraceSeconds)
             {
                 this.pluginLog?.Information("Cleared FATE interaction state for {FateName}; the FATE is no longer active.", interaction.FateName);
-                this.ClearActiveFateInteraction(interaction);
+                this.fateContext.Clear();
                 return;
             }
 
             if (missingLiveFateSeconds >= FateInteractionStaleDialogClearSeconds)
             {
                 this.pluginLog?.Information("Cleared FATE interaction state for {FateName}; live FATE state did not return after {Seconds:0.0}s.", interaction.FateName, missingLiveFateSeconds);
-                this.ClearActiveFateInteraction(interaction);
+                this.fateContext.Clear();
                 return;
             }
         }
 
-        var preferNpcInteraction = this.ShouldPreferNpcInteraction(
+        var preferNpcInteraction = this.mainWindow.ShouldPreferNpcInteraction(
             interaction.FateKey,
             interaction.FateName,
             interaction.TerritoryTypeRowId,
@@ -117,7 +161,7 @@ public sealed partial class MainWindow
 
         if (string.IsNullOrEmpty(interaction.ActiveModuleId))
         {
-            var resolution = this.ResolveFateModule(interaction.FateKey, interaction.FateName, interaction.TerritoryTypeRowId, interaction.Destination);
+            var resolution = this.mainWindow.ResolveFateModule(interaction.FateKey, interaction.FateName, interaction.TerritoryTypeRowId, interaction.Destination);
             interaction.ActiveModuleId = resolution.ModuleId;
             interaction.Behavior = resolution.Hints.Behavior;
         }
@@ -134,7 +178,7 @@ public sealed partial class MainWindow
         if (sessionAgeSeconds >= FateInteractionSessionTimeoutSeconds)
         {
             this.pluginLog?.Information("FATE interaction timed out for {FateName} after {Seconds:0.0}s", interaction.FateName, sessionAgeSeconds);
-            this.ClearActiveFateInteraction(interaction);
+            this.fateContext.Clear();
             return;
         }
 
@@ -142,20 +186,20 @@ public sealed partial class MainWindow
             && !this.IsAnyFateDialogOpen()
             && (now - interaction.LastActionUtc).TotalSeconds >= FateInteractionCompletionSeconds)
         {
-            if (this.TryActivateConfiguredCombatEngine(interaction, liveFate, preferNpcInteraction))
+            if (this.mainWindow.TryActivateConfiguredCombatEngine(interaction, liveFate, preferNpcInteraction))
             {
                 return;
             }
 
             if (this.ShouldKeepFateInteractionArmed(interaction, liveFate, preferNpcInteraction))
             {
-                this.SetRouteActionStatus($"Handled FATE interaction for {interaction.FateName}; waiting for level sync or combat handoff.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+                this.mainWindow.SetRouteActionStatus($"Handled FATE interaction for {interaction.FateName}; waiting for level sync or combat handoff.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
             }
             else
             {
                 var fateName = interaction.FateName;
-                this.ClearActiveFateInteraction(interaction);
-                this.SetRouteActionStatus($"Handled FATE interaction for {fateName}.", new Vector4(0.44f, 0.86f, 0.58f, 1f));
+                this.fateContext.Clear();
+                this.mainWindow.SetRouteActionStatus($"Handled FATE interaction for {fateName}.", new Vector4(0.44f, 0.86f, 0.58f, 1f));
                 return;
             }
         }
@@ -165,7 +209,7 @@ public sealed partial class MainWindow
             && !this.IsAnyFateDialogOpen()
             && (now - interaction.LastActionUtc).TotalSeconds >= FateInteractionIdleTimeoutSeconds)
         {
-            if (liveFate is not null && this.TryActivateConfiguredCombatEngine(interaction, liveFate, preferNpcInteraction))
+            if (liveFate is not null && this.mainWindow.TryActivateConfiguredCombatEngine(interaction, liveFate, preferNpcInteraction))
             {
                 return;
             }
@@ -173,8 +217,8 @@ public sealed partial class MainWindow
             if (!this.ShouldKeepFateInteractionArmed(interaction, liveFate, preferNpcInteraction))
             {
                 var fateName = interaction.FateName;
-                this.ClearActiveFateInteraction(interaction);
-                this.SetRouteActionStatus($"Arrived near {fateName}; no FATE prompt appeared.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+                this.fateContext.Clear();
+                this.mainWindow.SetRouteActionStatus($"Arrived near {fateName}; no FATE prompt appeared.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
                 return;
             }
         }
@@ -186,7 +230,7 @@ public sealed partial class MainWindow
             && (!this.configuration.AutoLevelSyncAtFates || interaction.LevelSyncCompleted)
             && (now - interaction.ArmedUtc).TotalSeconds >= FateInteractionIdleTimeoutSeconds)
         {
-            if (liveFate is not null && this.TryActivateConfiguredCombatEngine(interaction, liveFate, preferNpcInteraction))
+            if (liveFate is not null && this.mainWindow.TryActivateConfiguredCombatEngine(interaction, liveFate, preferNpcInteraction))
             {
                 return;
             }
@@ -194,8 +238,8 @@ public sealed partial class MainWindow
             if (!this.ShouldKeepFateInteractionArmed(interaction, liveFate, preferNpcInteraction))
             {
                 var fateName = interaction.FateName;
-                this.ClearActiveFateInteraction(interaction);
-                this.SetRouteActionStatus($"Arrived near {fateName}; no FATE prompt appeared.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+                this.fateContext.Clear();
+                this.mainWindow.SetRouteActionStatus($"Arrived near {fateName}; no FATE prompt appeared.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
                 return;
             }
         }
@@ -208,7 +252,7 @@ public sealed partial class MainWindow
         }
 
         if (liveFate is not null
-            && this.TryProcessNpcFateActionEngine(interaction, liveFate, localPlayer.Position, preferNpcInteraction))
+            && this.mainWindow.TryProcessNpcFateActionEngine(interaction, liveFate, localPlayer.Position, preferNpcInteraction))
         {
             return;
         }
@@ -228,20 +272,20 @@ public sealed partial class MainWindow
             && !this.configuration.AutoInteractFateTargets
             && (!this.configuration.AutoLevelSyncAtFates || interaction.LevelSyncCompleted))
         {
-            if (liveFate is not null && this.TryActivateConfiguredCombatEngine(interaction, liveFate, preferNpcInteraction))
+            if (liveFate is not null && this.mainWindow.TryActivateConfiguredCombatEngine(interaction, liveFate, preferNpcInteraction))
             {
                 return;
             }
 
             if (this.ShouldKeepFateInteractionArmed(interaction, liveFate, preferNpcInteraction))
             {
-                this.SetRouteActionStatus($"Arrived near {interaction.FateName}; waiting for combat handoff.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+                this.mainWindow.SetRouteActionStatus($"Arrived near {interaction.FateName}; waiting for combat handoff.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
                 return;
             }
 
             var fateName = interaction.FateName;
-            this.ClearActiveFateInteraction(interaction);
-            this.SetRouteActionStatus($"Handled arrival automation for {fateName}.", new Vector4(0.44f, 0.86f, 0.58f, 1f));
+            this.fateContext.Clear();
+            this.mainWindow.SetRouteActionStatus($"Handled arrival automation for {fateName}.", new Vector4(0.44f, 0.86f, 0.58f, 1f));
             return;
         }
 
@@ -252,8 +296,208 @@ public sealed partial class MainWindow
 
         if (liveFate is not null)
         {
-            _ = this.TryActivateConfiguredCombatEngine(interaction, liveFate, preferNpcInteraction);
+            _ = this.TryPrimeFateBattleTargetAndAttack(interaction, liveFate, localPlayer.Position);
+            _ = this.mainWindow.TryActivateConfiguredCombatEngine(interaction, liveFate, preferNpcInteraction);
         }
+    }
+
+    private bool TryPrimeFateBattleTargetAndAttack(FateInteractionState interaction, IFate liveFate, Vector3 playerPosition)
+    {
+        using var scope = this.mainWindow.ProfileRuntimeFunction(reportWarning: false);
+
+        var nearbyTargets = this.mainWindow.GetNearbyFateBattleTargets(liveFate, playerPosition);
+        var target = this.SelectBestEngageTarget(interaction, nearbyTargets, playerPosition);
+        if (target is null)
+        {
+            return false;
+        }
+
+        if (this.targetManager.Target?.Address != target.Address)
+        {
+            try
+            {
+                this.targetManager.Target = target;
+            }
+            catch
+            {
+                // Best effort only.
+            }
+        }
+
+        if (this.condition[ConditionFlag.InCombat] || this.condition[ConditionFlag.Casting])
+        {
+            return true;
+        }
+
+        if ((DateTime.UtcNow - interaction.LastCombatEngageAttemptUtc).TotalSeconds < FateCombatEngageRetrySeconds)
+        {
+            return true;
+        }
+
+        var distanceToTarget = Vector3.Distance(playerPosition, target.Position);
+        if (distanceToTarget > FateCombatEngageMaxDistance)
+        {
+            this.TryMoveToCombatEngageTarget(interaction, target, distanceToTarget);
+            this.ObserveCombatEngageStuckState(interaction, playerPosition, target.Position);
+            return true;
+        }
+
+        interaction.LastCombatEngageAttemptUtc = DateTime.UtcNow;
+        this.mainWindow.SetRouteActionStatus(
+            $"Target locked on {target.Name}; handing off to combat engine.",
+            new Vector4(0.44f, 0.86f, 0.58f, 1f));
+        this.ObserveCombatEngageStuckState(interaction, playerPosition, target.Position);
+        return true;
+    }
+
+    private void TryMoveToCombatEngageTarget(FateInteractionState interaction, IBattleChara target, float distanceToTarget)
+    {
+        if (this.condition[ConditionFlag.InCombat]
+            || this.condition[ConditionFlag.Casting]
+            || this.mainWindow.IsMountedOrMounting()
+            || this.mainWindow.IsInFlight()
+            || this.mainWindow.IsDiving())
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var destination = target.Position;
+        var destinationChanged = Vector3.DistanceSquared(interaction.LastCombatEngageMoveDestination, destination)
+            > FateCombatEngageMoveRefreshDistance * FateCombatEngageMoveRefreshDistance;
+
+        if (this.mainWindow.movementIpc.IsPathRunning() || this.mainWindow.movementIpc.IsSimpleMovePathfindInProgress())
+        {
+            if (destinationChanged)
+            {
+                this.mainWindow.EnsureStopMovement("MainWindow.FateInteractions.TryMoveToCombatEngageTarget (retarget)");
+                interaction.CombatEngageMoveActive = false;
+            }
+            else
+            {
+                interaction.CombatEngageMoveActive = true;
+                return;
+            }
+        }
+
+        if (!destinationChanged
+            && (now - interaction.LastCombatEngageMoveAttemptUtc).TotalSeconds < FateCombatEngageMoveRetrySeconds)
+        {
+            return;
+        }
+
+        interaction.LastCombatEngageMoveAttemptUtc = now;
+        if (!this.mainWindow.movementIpc.PathfindAndMoveTo(destination, flying: false))
+        {
+            interaction.CombatEngageMoveActive = false;
+            return;
+        }
+
+        interaction.CombatEngageMoveActive = true;
+        interaction.LastCombatEngageMoveDestination = destination;
+        this.mainWindow.SetRouteActionStatus(
+            $"Closing to engage {target.Name} ({distanceToTarget:0}y).",
+            new Vector4(0.84f, 0.76f, 0.50f, 1f));
+    }
+
+    private void ObserveCombatEngageStuckState(FateInteractionState interaction, Vector3 playerPosition, Vector3 targetPosition)
+    {
+        if (this.condition[ConditionFlag.InCombat]
+            || this.condition[ConditionFlag.Casting]
+            || this.mainWindow.IsMountedOrMounting()
+            || this.mainWindow.IsInFlight()
+            || this.mainWindow.IsDiving())
+        {
+            interaction.LastCombatEngagePlayerPosition = playerPosition;
+            interaction.LastCombatEngageProgressUtc = DateTime.UtcNow;
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        if (interaction.LastCombatEngageProgressUtc == DateTime.MinValue)
+        {
+            interaction.LastCombatEngagePlayerPosition = playerPosition;
+            interaction.LastCombatEngageProgressUtc = now;
+            return;
+        }
+
+        var movedDistance = Vector3.Distance(interaction.LastCombatEngagePlayerPosition, playerPosition);
+        if (movedDistance >= FateCombatStuckDistanceThreshold)
+        {
+            interaction.LastCombatEngagePlayerPosition = playerPosition;
+            interaction.LastCombatEngageProgressUtc = now;
+            return;
+        }
+
+        if ((now - interaction.LastCombatEngageProgressUtc).TotalSeconds < FateCombatStuckWindowSeconds)
+        {
+            return;
+        }
+
+        interaction.LastCombatEngageProgressUtc = now;
+        interaction.LastCombatEngageTargetAddress = IntPtr.Zero;
+        this.mainWindow.EnsureStopMovement("MainWindow.FateInteractions.ObserveCombatEngageStuckState");
+        this.mainWindow.SetRouteActionStatus(
+            $"Combat engage looked stuck at {interaction.FateName}; resetting target and movement.",
+            new Vector4(0.95f, 0.78f, 0.34f, 1f));
+        this.pluginLog?.Warning(
+            "Combat engage watchdog recovered a stuck state for {FateName}; player={PlayerPos}, target={TargetPos}",
+            interaction.FateName,
+            playerPosition,
+            targetPosition);
+    }
+
+    private IBattleChara? SelectBestEngageTarget(FateInteractionState interaction, IReadOnlyList<IBattleChara> nearbyTargets, Vector3 playerPosition)
+    {
+        if (nearbyTargets.Count == 0)
+        {
+            return null;
+        }
+
+        var now = DateTime.UtcNow;
+        var localPlayerId = this.objectTable.LocalPlayer?.GameObjectId ?? 0;
+        var stickyTarget = interaction.LastCombatEngageTargetAddress != IntPtr.Zero
+            ? nearbyTargets.FirstOrDefault(candidate => candidate.Address == interaction.LastCombatEngageTargetAddress)
+            : null;
+        if (stickyTarget is not null
+            && (now - interaction.LastCombatTargetSwitchUtc).TotalSeconds < FateCombatRetargetCooldownSeconds)
+        {
+            return stickyTarget;
+        }
+
+        var best = nearbyTargets
+            .Select(candidate =>
+            {
+                var distance = Vector3.Distance(playerPosition, candidate.Position);
+                var score = distance;
+                if (this.targetManager.Target?.Address == candidate.Address)
+                {
+                    score -= 4f;
+                }
+
+                if (stickyTarget is not null && stickyTarget.Address == candidate.Address)
+                {
+                    score -= 3f;
+                }
+
+                if (localPlayerId != 0 && (candidate.TargetObjectId == localPlayerId || candidate.CastTargetObjectId == localPlayerId))
+                {
+                    score -= 6f;
+                }
+
+                return new { Candidate = candidate, Score = score };
+            })
+            .OrderBy(entry => entry.Score)
+            .ThenByDescending(entry => entry.Candidate.MaxHp)
+            .First();
+
+        if (interaction.LastCombatEngageTargetAddress != best.Candidate.Address)
+        {
+            interaction.LastCombatTargetSwitchUtc = now;
+            interaction.LastCombatEngageTargetAddress = best.Candidate.Address;
+        }
+
+        return best.Candidate;
     }
 
     private bool ShouldKeepFateInteractionArmed(FateInteractionState interaction, IFate? liveFate, bool preferNpcInteraction)
@@ -294,23 +538,23 @@ public sealed partial class MainWindow
             && interaction.Behavior is FateBehaviorType.GenericCombat or FateBehaviorType.BossCombat or FateBehaviorType.DefenseObjective;
     }
 
-    private bool BeginFateInteractionAutomation(ActiveArrivalState arrival)
+    internal bool BeginFateInteractionAutomation(MovementAutomationService.ActiveArrivalState arrival)
     {
-        using var scope = this.ProfileRuntimeFunction(reportWarning: false);
+        using var scope = this.mainWindow.ProfileRuntimeFunction(reportWarning: false);
 
-        if (this.IsAutomationSafetyLockoutActive())
+        if (this.mainWindow.IsAutomationSafetyLockoutActive())
         {
             this.activeFateInteraction = null;
             return false;
         }
 
-        if (!this.ShouldRetainFateInteractionState())
+        if (!this.mainWindow.ShouldRetainFateInteractionState())
         {
             this.activeFateInteraction = null;
             return false;
         }
 
-        var liveFate = this.GetLiveFateByKey(arrival.FateKey);
+        var liveFate = this.mainWindow.GetLiveFateByKey(arrival.FateKey);
         if (liveFate is null)
         {
             this.activeFateInteraction = null;
@@ -327,10 +571,10 @@ public sealed partial class MainWindow
             ArmedUtc = DateTime.UtcNow,
             LastLiveFateUtc = DateTime.UtcNow,
             LastActionUtc = DateTime.MinValue,
-            Behavior = this.ResolveFateModule(arrival.FateKey, arrival.FateName, arrival.TerritoryTypeRowId, arrival.Destination).Hints.Behavior,
+            Behavior = this.mainWindow.ResolveFateModule(arrival.FateKey, arrival.FateName, arrival.TerritoryTypeRowId, arrival.Destination).Hints.Behavior,
         };
 
-        this.RefreshCombatLearningDecision(this.activeFateInteraction);
+        this.mainWindow.RefreshCombatLearningDecision(this.activeFateInteraction);
 
         this.pluginLog?.Information("Armed FATE interaction for {FateName} at {Utc}", this.activeFateInteraction.FateName, DateTime.UtcNow);
 
@@ -338,10 +582,10 @@ public sealed partial class MainWindow
         // blocking user-intended engine activation. This tries once and logs diagnostics.
         try
         {
-            var preferNpcInteraction = this.ShouldPreferNpcInteraction(arrival.FateKey, arrival.FateName, arrival.TerritoryTypeRowId, arrival.Destination);
+            var preferNpcInteraction = this.mainWindow.ShouldPreferNpcInteraction(arrival.FateKey, arrival.FateName, arrival.TerritoryTypeRowId, arrival.Destination);
             if (this.configuration.CombatEngine != CombatEngineKind.Manual && liveFate is not null)
             {
-                _ = this.TryActivateConfiguredCombatEngine(this.activeFateInteraction, liveFate, preferNpcInteraction, force: true);
+                _ = this.mainWindow.TryActivateConfiguredCombatEngine(this.activeFateInteraction, liveFate, preferNpcInteraction, force: true);
             }
         }
         catch
@@ -354,7 +598,7 @@ public sealed partial class MainWindow
 
     private bool TryLevelSyncForActiveFate(Vector3 playerPosition, int playerLevel, IFate? liveFate = null)
     {
-        using var scope = this.ProfileRuntimeFunction(reportWarning: false);
+        using var scope = this.mainWindow.ProfileRuntimeFunction(reportWarning: false);
 
         var interaction = this.activeFateInteraction;
         if (interaction is null)
@@ -362,7 +606,7 @@ public sealed partial class MainWindow
             return false;
         }
 
-        liveFate ??= this.GetLiveFateByKey(interaction.FateKey);
+        liveFate ??= this.mainWindow.GetLiveFateByKey(interaction.FateKey);
         if (liveFate is null)
         {
             return false;
@@ -391,7 +635,7 @@ public sealed partial class MainWindow
         }
 
         var distanceToCenter = Vector2.Distance(playerPosition.ToVector2(), liveFate.Position.ToVector2());
-        var activationDistance = Math.Max(FateArrivalDistance, liveFate.Radius + 2f);
+        var activationDistance = Math.Max(MovementAutomationService.FateArrivalDistance, liveFate.Radius + 2f);
         if (distanceToCenter > activationDistance)
         {
             return false;
@@ -405,7 +649,7 @@ public sealed partial class MainWindow
         interaction.LevelSyncAttempts++;
         interaction.LastLevelSyncAttemptUtc = DateTime.UtcNow;
 
-        if (this.TryExecuteGameCommand("/levelsync on"))
+        if (this.mainWindow.TryExecuteGameCommand("/levelsync on"))
         {
             this.pluginLog?.Information(
                 "Issued /levelsync on for {FateName}; playerLevel={PlayerLevel}, maxLevel={MaxLevel}, attempt={Attempt}",
@@ -424,13 +668,13 @@ public sealed partial class MainWindow
                 interaction.LevelSyncAttempts);
         }
 
-        this.SetRouteActionStatus($"Waiting for level sync for {interaction.FateName}.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+        this.mainWindow.SetRouteActionStatus($"Waiting for level sync for {interaction.FateName}.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
         return true; // We performed an action (or tried to), yield until next frame to check status
     }
 
-    private bool TryHandleFateYesNoPrompt(Vector3 playerPosition)
+    internal bool TryHandleFateYesNoPrompt(Vector3 playerPosition)
     {
-        using var scope = this.ProfileRuntimeFunction(reportWarning: false);
+        using var scope = this.mainWindow.ProfileRuntimeFunction(reportWarning: false);
 
         var interaction = this.activeFateInteraction;
         if (interaction is null
@@ -457,9 +701,9 @@ public sealed partial class MainWindow
         return true;
     }
 
-    private bool TryHandleFateSelectStringPrompt(Vector3 playerPosition)
+    internal bool TryHandleFateSelectStringPrompt(Vector3 playerPosition)
     {
-        using var scope = this.ProfileRuntimeFunction(reportWarning: false);
+        using var scope = this.mainWindow.ProfileRuntimeFunction(reportWarning: false);
 
         var interaction = this.activeFateInteraction;
         if (interaction is null
@@ -488,9 +732,9 @@ public sealed partial class MainWindow
         return true;
     }
 
-    private bool TryHandleFateSelectIconStringPrompt(Vector3 playerPosition)
+    internal bool TryHandleFateSelectIconStringPrompt(Vector3 playerPosition)
     {
-        using var scope = this.ProfileRuntimeFunction(reportWarning: false);
+        using var scope = this.mainWindow.ProfileRuntimeFunction(reportWarning: false);
 
         var interaction = this.activeFateInteraction;
         if (interaction is null
@@ -519,9 +763,9 @@ public sealed partial class MainWindow
         return true;
     }
 
-    private bool TryHandleFateTalkPrompt(Vector3 playerPosition)
+    internal bool TryHandleFateTalkPrompt(Vector3 playerPosition)
     {
-        using var scope = this.ProfileRuntimeFunction(reportWarning: false);
+        using var scope = this.mainWindow.ProfileRuntimeFunction(reportWarning: false);
 
         var interaction = this.activeFateInteraction;
         if (interaction is null
@@ -541,9 +785,9 @@ public sealed partial class MainWindow
         return true;
     }
 
-    private bool TryInteractWithNearbyFateTarget(Vector3 playerPosition, IFate liveFate, bool preferNpcInteraction)
+    internal bool TryInteractWithNearbyFateTarget(Vector3 playerPosition, IFate liveFate, bool preferNpcInteraction)
     {
-        using var scope = this.ProfileRuntimeFunction(reportWarning: false);
+        using var scope = this.mainWindow.ProfileRuntimeFunction(reportWarning: false);
 
         var interaction = this.activeFateInteraction;
         if (interaction is null || !preferNpcInteraction)
@@ -561,7 +805,7 @@ public sealed partial class MainWindow
             return false;
         }
 
-        if (!this.IsPlayerWithinActiveFateBounds(playerPosition, liveFate, interaction.Destination))
+        if (!this.mainWindow.IsPlayerWithinActiveFateBounds(playerPosition, liveFate, interaction.Destination))
         {
             return false;
         }
@@ -577,7 +821,7 @@ public sealed partial class MainWindow
             return false;
         }
 
-        return this.TryOpenObjectInteraction(candidate, interaction);
+        return this.mainWindow.TryOpenObjectInteraction(candidate, interaction);
     }
 
     private IGameObject? GetPreferredFateInteractionTarget(Vector3 playerPosition, Vector3 destination)
@@ -588,18 +832,11 @@ public sealed partial class MainWindow
             return currentTarget;
         }
 
-        var candidates = this.objectTable
+        return this.objectTable
             .Where(candidate => this.IsValidFateInteractionTarget(candidate, playerPosition, destination))
             .OrderBy(candidate => Vector3.Distance(playerPosition, candidate!.Position) + (0.35f * Vector3.Distance(destination, candidate.Position)))
-            .Take(2)
-            .ToList();
-
-        if (candidates.Count != 1)
-        {
-            return null;
-        }
-
-        return candidates[0];
+            .ThenBy(candidate => candidate!.Name.ToString(), StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault();
     }
 
     private bool IsValidFateInteractionTarget(IGameObject? candidate, Vector3 playerPosition, Vector3 destination)
@@ -628,7 +865,7 @@ public sealed partial class MainWindow
         return true;
     }
 
-    private unsafe bool TryOpenObjectInteraction(IGameObject candidate, FateInteractionState interaction)
+    internal unsafe bool TryOpenObjectInteraction(IGameObject candidate, FateInteractionState interaction)
     {
         var targetSystem = TargetSystem.Instance();
         if (targetSystem == null)
@@ -641,17 +878,41 @@ public sealed partial class MainWindow
         interaction.NpcFateActionTargetName = candidate.Name.ToString();
         interaction.NpcFateActionTargetPosition = candidate.Position;
 
-        this.ResetNpcFateActionState(interaction, stopMovement: true, clearTarget: false);
+        this.mainWindow.ResetNpcFateActionState(interaction, stopMovement: true, clearTarget: false);
+        this.TrySetInteractionTarget(candidate);
 
         targetSystem->OpenObjectInteraction((GameObject*)candidate.Address);
         interaction.WorldInteractionAttempts++;
         interaction.LastActionUtc = DateTime.UtcNow;
         this.pluginLog?.Information("Opened interaction with {TargetName} for {FateName}", candidate.Name, interaction.FateName);
-        this.SetRouteActionStatus($"Interacting with {candidate.Name} for {interaction.FateName}.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+        this.mainWindow.SetRouteActionStatus($"Interacting with {candidate.Name} for {interaction.FateName}.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
         return true;
     }
 
-    private void ClearTrackedFateInteractionTarget(IntPtr trackedAddress)
+    internal bool TrySetInteractionTarget(IGameObject candidate)
+    {
+        if (candidate.Address == IntPtr.Zero)
+        {
+            return false;
+        }
+
+        if (this.targetManager.Target?.Address == candidate.Address)
+        {
+            return true;
+        }
+
+        try
+        {
+            this.targetManager.Target = candidate;
+            return this.targetManager.Target?.Address == candidate.Address;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    internal void ClearTrackedFateInteractionTarget(IntPtr trackedAddress)
     {
         if (trackedAddress == IntPtr.Zero)
         {
@@ -673,7 +934,7 @@ public sealed partial class MainWindow
         this.targetManager.Target = null;
     }
 
-    private bool IsAnyFateDialogOpen()
+    internal bool IsAnyFateDialogOpen()
     {
         if (this.TryGetReadyAddon("SelectYesno", out var addr) && AddonInterop.IsAddonFullyLoadedAndReady(addr)) return true;
         if (this.TryGetReadyAddon("SelectString", out addr) && AddonInterop.IsAddonFullyLoadedAndReady(addr)) return true;
@@ -696,7 +957,7 @@ public sealed partial class MainWindow
         interaction.UiActionCount++;
         interaction.LastActionUtc = DateTime.UtcNow;
         this.pluginLog?.Information(status);
-        this.SetRouteActionStatus(status, new Vector4(0.44f, 0.86f, 0.58f, 1f));
+        this.mainWindow.SetRouteActionStatus(status, new Vector4(0.44f, 0.86f, 0.58f, 1f));
     }
 
     private static bool CanIssueFateInteractionUiAction(FateInteractionState interaction)
@@ -873,7 +1134,7 @@ public sealed partial class MainWindow
 
     private bool TryGetReadyAddon(string addonName, out IntPtr addonAddress)
     {
-        var addonPtr = this.gameGui.GetAddonByName(addonName, 1);
+        var addonPtr = this.mainWindow.gameGui.GetAddonByName(addonName, 1);
         addonAddress = addonPtr.Address;
         if (addonAddress == IntPtr.Zero)
         {
@@ -904,199 +1165,6 @@ public sealed partial class MainWindow
 
     private static void ClickTalkAddon(IntPtr addonAddress)
         => AddonInterop.ClickTalkAddon(addonAddress);
-
-    private sealed class FateInteractionState
-    {
-        public required string FateKey { get; init; }
-
-        public required string FateName { get; init; }
-
-        public required uint TerritoryTypeRowId { get; init; }
-
-        public required Vector3 Destination { get; init; }
-
-        public required string[] Keywords { get; init; }
-
-        public required DateTime ArmedUtc { get; init; }
-
-        public FateBehaviorType Behavior { get; set; }
-
-        public string ActiveModuleId { get; set; } = string.Empty;
-
-        public DateTime LastActionUtc { get; set; }
-
-        public DateTime LastDebugLogUtc { get; set; }
-
-        public DateTime LastLiveFateUtc { get; set; }
-
-        public bool? LastDebugLive { get; set; }
-
-        public bool? LastDebugPreferNpc { get; set; }
-
-        public bool? LastDebugSynced { get; set; }
-
-        public bool? LastDebugInCombat { get; set; }
-
-        public DateTime LastLevelSyncAttemptUtc { get; set; }
-
-        public int LevelSyncAttempts { get; set; }
-
-        public bool LevelSyncCompleted { get; set; }
-
-        public int WorldInteractionAttempts { get; set; }
-
-        public int UiActionCount { get; set; }
-
-        public DateTime DialogOpenSinceUtc { get; set; }
-
-        public DateTime LastNpcFateActionTargetUtc { get; set; }
-
-        public DateTime LastNpcFateActionMoveAttemptUtc { get; set; }
-
-        public DateTime LastNpcFateActionStatusUtc { get; set; }
-
-        public bool NpcFateActionMoveActive { get; set; }
-
-        public IntPtr NpcFateActionTargetAddress { get; set; }
-
-        public string NpcFateActionTargetName { get; set; } = string.Empty;
-
-        public Vector3 NpcFateActionTargetPosition { get; set; }
-
-        public bool BossModCombatActive { get; set; }
-
-        public bool SuppressBossModForCurrentEncounter { get; set; }
-
-        public DateTime LastBossModHandoffAttemptUtc { get; set; }
-
-        public DateTime LastBossModStatusUtc { get; set; }
-
-        public DateTime LastBossModLiveFateUtc { get; set; }
-
-        public DateTime BossModActivatedUtc { get; set; }
-
-        public bool BossModOriginalPresetKnown { get; set; }
-
-        public string BossModOriginalPresetName { get; set; } = string.Empty;
-
-        public bool BossModOriginalAiPresetKnown { get; set; }
-
-        public string BossModOriginalAiPresetName { get; set; } = string.Empty;
-
-        public string BossModDesiredPresetName { get; set; } = string.Empty;
-
-        public string BossModDesiredAiPresetName { get; set; } = string.Empty;
-
-        public bool WrathComboCombatActive { get; set; }
-
-        public DateTime LastWrathComboHandoffAttemptUtc { get; set; }
-
-        public DateTime LastWrathComboStatusUtc { get; set; }
-
-        public DateTime LastWrathComboLiveFateUtc { get; set; }
-
-        public DateTime WrathComboActivatedUtc { get; set; }
-
-        public Guid? WrathComboLease { get; set; }
-
-        public bool RotationSolverCombatActive { get; set; }
-
-        public DateTime LastRotationSolverHandoffAttemptUtc { get; set; }
-
-        public DateTime LastRotationSolverStatusUtc { get; set; }
-
-        public DateTime LastRotationSolverLiveFateUtc { get; set; }
-
-        public DateTime RotationSolverActivatedUtc { get; set; }
-
-        public DateTime LastCombatMobilityMoveAttemptUtc { get; set; }
-
-        public DateTime LastCombatMobilityStatusUtc { get; set; }
-
-        public DateTime LastCombatMobilityRetargetUtc { get; set; }
-
-        public bool CombatMobilityMoveActive { get; set; }
-
-        public IntPtr CombatMobilityTargetAddress { get; set; }
-
-        public string CombatMobilityTargetName { get; set; } = string.Empty;
-
-        public Vector3 CombatMobilityDestination { get; set; }
-
-        public string CombatMobilityDirective { get; set; } = string.Empty;
-
-        public string CombatRadarSummary { get; set; } = string.Empty;
-
-        public DateTime LastCombatSurvivalActionAttemptUtc { get; set; }
-
-        public bool NativeCombatActive { get; set; }
-
-        public DateTime LastNativeCombatHandoffAttemptUtc { get; set; }
-
-        public DateTime LastNativeCombatStatusUtc { get; set; }
-
-        public DateTime LastNativeCombatLiveFateUtc { get; set; }
-
-        public DateTime NativeCombatActivatedUtc { get; set; }
-
-        public DateTime LastNativeCombatRetargetUtc { get; set; }
-
-        public DateTime LastNativeCombatActionAttemptUtc { get; set; }
-
-        public DateTime LastNativeCombatMoveAttemptUtc { get; set; }
-
-        public bool NativeCombatMoveActive { get; set; }
-
-        public Vector3 NativeCombatMoveDestination { get; set; }
-
-        public IntPtr NativeCombatTargetAddress { get; set; }
-
-        public string NativeCombatTargetName { get; set; } = string.Empty;
-
-        public string NativeCombatLastActionLabel { get; set; } = string.Empty;
-
-        public uint NativeCombatLastActionId { get; set; }
-
-        public int NativeCombatLastNearbyClusterSize { get; set; }
-
-        public float NativeCombatLastTargetScore { get; set; }
-
-        public DateTime LastCombatLearningObservationUtc { get; set; }
-
-        public DateTime LastCombatLearningGateStatusUtc { get; set; }
-
-        public bool CombatLearningAttemptRecorded { get; set; }
-
-        public DateTime LearningCombatStartedUtc { get; set; }
-
-        public double LearningTimeToCombatSeconds { get; set; } = -1d;
-
-        public int LearningPeakNearbyHostiles { get; set; }
-
-        public bool LearningSawAggroOnApproach { get; set; }
-
-        public bool LearningSawPotentialPullWindow { get; set; }
-
-        public bool LearningSawSwarmPressure { get; set; }
-
-        public bool LearningSawDamagedTarget { get; set; }
-
-        public bool LearningEnteredCombatBeforeInteraction { get; set; }
-
-        public string LearningPrimaryMobName { get; set; } = string.Empty;
-
-        public double LearningPrimaryMobMaxHp { get; set; }
-
-        public string LearnedCombatLabel { get; set; } = string.Empty;
-
-        public string LearnedCombatDetail { get; set; } = string.Empty;
-
-        public bool LearnedOnlyAttackInCombat { get; set; }
-
-        public bool LearnedRequireExistingCombat { get; set; }
-
-        public int LearnedCombatSampleCount { get; set; }
-
-        public string LearnedDominantMobName { get; set; } = string.Empty;
-    }
 }
+
+

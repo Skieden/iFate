@@ -28,6 +28,7 @@ using System.Threading;
 using iFate.Services.Combat;
 using iFate.Services.Combat.Backends;
 using iFate.Services.Persistence;
+using static iFate.Windows.FateDisplayHelpers;
 
 namespace iFate.Windows;
 
@@ -36,54 +37,43 @@ public sealed partial class MainWindow : Window, IDisposable
     private sealed record MapPreviewTextureCacheEntry(string Path, ISharedImmediateTexture Texture);
     private static readonly Regex SuspiciousScriptStyleFateName = new("^[A-Za-z_][A-Za-z0-9_]*\\s*\\(.*\\)$", RegexOptions.Compiled);
 
-    private static readonly HashSet<string> BossFateNameOverrides = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "A Beast among Men",
-        "Calm a Chameleon",
-        "Draconian Measures",
-    };
-
-    private static readonly string[] BossNameHints =
-    [
-        "boss", "king", "queen", "lord", "lady", "chief", "alpha", "prime", "proto", "behemoth", "wyrm", "dragon", "emperor", "empress"
-    ];
     private const double FateChainContinuationWindowSeconds = 30d;
     private const float FateChainContinuationRadius = 120f;
-    private static readonly TimeSpan PreparationSignalWindow = TimeSpan.FromSeconds(90);
-    private static readonly TimeSpan PreparationAlertCooldown = TimeSpan.FromSeconds(45);
+    internal static readonly TimeSpan PreparationSignalWindow = TimeSpan.FromSeconds(90);
+    internal static readonly TimeSpan PreparationAlertCooldown = TimeSpan.FromSeconds(45);
     private static readonly TimeSpan PostFateMountRetryInterval = TimeSpan.FromMilliseconds(750);
     private static readonly TimeSpan PostFateMountTimeout = TimeSpan.FromSeconds(10);
 
-    private readonly Configuration configuration;
+    internal readonly Configuration configuration;
     private readonly CombatLearningStore combatLearningStore;
     private readonly CombatTelemetryStore combatTelemetryStore;
     private readonly IFateTable fateTable;
-    private readonly IClientState clientState;
+    internal readonly IClientState clientState;
     private readonly IPlayerState playerState;
     private readonly IPartyList partyList;
-    private readonly IObjectTable objectTable;
-    private readonly IDataManager dataManager;
+    internal readonly IObjectTable objectTable;
+    internal readonly IDataManager dataManager;
     private readonly IAetheryteList aetheryteList;
-    private readonly IChatGui chatGui;
-    private readonly IGameGui gameGui;
+    internal readonly IChatGui chatGui;
+    internal readonly IGameGui gameGui;
     private readonly INamePlateGui namePlateGui;
-    private readonly ITargetManager targetManager;
-    private readonly IUnlockState unlockState;
-    private readonly ICondition condition;
+    internal readonly ITargetManager targetManager;
+    internal readonly IUnlockState unlockState;
+    internal readonly ICondition condition;
     private readonly IGameInventory gameInventory;
     private readonly ICommandManager commandManager;
     private readonly IFramework framework;
-    private readonly IDalamudPluginInterface pluginInterface;
-    private readonly IPluginLog pluginLog;
+    internal readonly IDalamudPluginInterface pluginInterface;
+    internal readonly IPluginLog pluginLog;
     private readonly ITextureProvider textureProvider;
     private readonly ActivityJournal activityJournal;
     private readonly SecureConfigurationService secureConfiguration;
-    private SelfAuditService? selfAuditService;
+    internal SelfAuditService? selfAuditService;
     private readonly BossModIpcClient bossModIpc;
     private readonly WrathComboIpcClient wrathComboIpc;
     private readonly RotationSolverIpcClient rotationSolverIpc;
     private readonly CombatBackendCompatibilityService combatBackendCompatibility;
-    private readonly CombatBackendPolicyService combatBackendPolicy;
+    internal readonly CombatBackendPolicyService combatBackendPolicy;
     private readonly CombatActivationGateService combatActivationGate;
     private readonly CombatActivationBlockFormattingService combatActivationBlockFormatting;
     private readonly CombatActivationExecutionService combatActivationExecution;
@@ -96,8 +86,8 @@ public sealed partial class MainWindow : Window, IDisposable
     private readonly BossModCombatStartHandler bossModCombatStart;
     private readonly RotationSolverCombatStartHandler rotationSolverCombatStart;
     private readonly WrathComboCombatStartHandler wrathComboCombatStart;
-    private readonly NativeCombatStartHandler nativeCombatStart;
-    private readonly List<FateViewModel> visibleFates = [];
+    internal readonly NativeCombatStartHandler nativeCombatStart;
+    internal readonly List<FateViewModel> visibleFates = [];
     private readonly List<FateViewModel> routeRecommendations = [];
     private readonly Dictionary<uint, MapPreviewTextureCacheEntry> mapPreviewTextureCache = new();
     private readonly Dictionary<string, IReadOnlyList<string>> fateNameTokenCache = new(StringComparer.OrdinalIgnoreCase);
@@ -107,12 +97,12 @@ public sealed partial class MainWindow : Window, IDisposable
     private string? selectedFateKey;
     private string? routeActionStatus;
     private Vector4 routeActionStatusColor = new(0.68f, 0.68f, 0.74f, 1f);
-    private DateTime lastHistoryPersistUtc = DateTime.MinValue;
+    internal DateTime lastHistoryPersistUtc = DateTime.MinValue;
     private readonly Dictionary<string, FateViewModel> lastSeenFates = new();
     private readonly Dictionary<string, DateTime> liveFateFirstSeenUtc = new();
-    private readonly Dictionary<string, DateTime> preparationAlertShownUtc = new(StringComparer.Ordinal);
-    private PendingFateChainState? pendingFateChainContinuation;
-    private PostFateMountState? pendingPostFateMount;
+    internal readonly Dictionary<string, DateTime> preparationAlertShownUtc = new(StringComparer.Ordinal);
+    internal PendingFateChainState? pendingFateChainContinuation;
+    internal PostFateMountState? pendingPostFateMount;
     private ManualTeleportState? activeManualTeleport;
     private readonly ITeleportController teleportController;
     private readonly TeleportOrchestrator teleportOrchestrator;
@@ -130,76 +120,48 @@ public sealed partial class MainWindow : Window, IDisposable
     private string? lastPendingCompletionWaitFingerprint;
     private DateTime lastPendingCompletionWaitUtc = DateTime.MinValue;
 
-    // Toast notification state
-    private string? toastMessage = null;
-    private DateTime toastExpirationUtc = DateTime.MinValue;
-    private Vector4 toastColor = new(0.2f, 0.6f, 1f, 1f);
     // Manual mapping UI state
     private string manualMappingFilter = string.Empty;
     private readonly Dictionary<string, string?> manualMappingSelections = new();
 
 
-    internal MainWindow(
-        Configuration configuration,
-        CombatLearningStore combatLearningStore,
-        CombatTelemetryStore combatTelemetryStore,
-        IFateTable fateTable,
-        IClientState clientState,
-        IPlayerState playerState,
-        IObjectTable objectTable,
-        IPartyList partyList,
-        IDataManager dataManager,
-        IAetheryteList aetheryteList,
-        IChatGui chatGui,
-        IGameGui gameGui,
-        INamePlateGui namePlateGui,
-        ITargetManager targetManager,
-        IUnlockState unlockState,
-        ICondition condition,
-        IGameInventory gameInventory,
-        ICommandManager commandManager,
-        IFramework framework,
-        IDalamudPluginInterface pluginInterface,
-        IPluginLog pluginLog,
-        ITextureProvider textureProvider,
-        RuntimeDiagnostics diagnostics,
-        ActivityJournal activityJournal,
-        ITeleportController? teleportController = null)
+    internal MainWindow(MainWindowDependencies dependencies)
         : base("iFate###iFateMainWindow")
     {
-        this.configuration = configuration;
-        this.combatLearningStore = combatLearningStore;
-        this.combatTelemetryStore = combatTelemetryStore;
-        this.fateTable = fateTable;
-        this.clientState = clientState;
-        this.playerState = playerState;
-        this.objectTable = objectTable;
-        this.partyList = partyList;
-        this.dataManager = dataManager;
-        this.aetheryteList = aetheryteList;
-        this.chatGui = chatGui;
-        this.gameGui = gameGui;
-        this.namePlateGui = namePlateGui;
-        this.targetManager = targetManager;
-        this.unlockState = unlockState;
-        this.condition = condition;
-        this.gameInventory = gameInventory;
-        this.commandManager = commandManager;
-        this.framework = framework;
+        this.configuration = dependencies.Configuration;
+        this.combatLearningStore = dependencies.CombatLearningStore;
+        this.combatTelemetryStore = dependencies.CombatTelemetryStore;
+        this.fateTable = dependencies.FateTable;
+        this.clientState = dependencies.ClientState;
+        this.playerState = dependencies.PlayerState;
+        this.objectTable = dependencies.ObjectTable;
+        this.partyList = dependencies.PartyList;
+        this.dataManager = dependencies.DataManager;
+        this.aetheryteList = dependencies.AetheryteList;
+        this.chatGui = dependencies.ChatGui;
+        this.gameGui = dependencies.GameGui;
+        this.namePlateGui = dependencies.NamePlateGui;
+        this.targetManager = dependencies.TargetManager;
+        this.unlockState = dependencies.UnlockState;
+        this.condition = dependencies.Condition;
+        this.gameInventory = dependencies.GameInventory;
+        this.commandManager = dependencies.CommandManager;
+        this.framework = dependencies.Framework;
+        var pluginInterface = dependencies.PluginInterface;
         this.pluginInterface = pluginInterface;
-        this.textureProvider = textureProvider;
-        this.pluginLog = pluginLog;
+        this.pluginLog = dependencies.PluginLog;
+        this.textureProvider = dependencies.TextureProvider;
+        this.diagnostics = dependencies.Diagnostics;
+        this.activityJournal = dependencies.ActivityJournal;
         this.secureConfiguration = new SecureConfigurationService();
         try { this.LoadBundledMapFallbacks(); } catch { }
-        this.diagnostics = diagnostics;
-        this.activityJournal = activityJournal;
-        this.teleportController = teleportController ?? new TeleportController();
+        this.teleportController = dependencies.TeleportController ?? new TeleportController();
         this.teleportOrchestrator = new TeleportOrchestrator(this.teleportController);
         this.teleportManager = new TeleportManager(this.teleportOrchestrator);
-        this.greetingDraft = configuration.PreferredGreeting;
-        this.presenceTelemetryEndpointDraft = configuration.PresenceTelemetryEndpoint;
-        this.presenceTelemetrySharedSecretDraft = this.secureConfiguration.Unprotect(configuration.EncryptedPresenceTelemetrySharedSecret);
-        this.sightingsTelemetrySharedSecretDraft = this.secureConfiguration.Unprotect(configuration.EncryptedSightingsTelemetrySharedSecret);
+        this.greetingDraft = this.configuration.PreferredGreeting;
+        this.presenceTelemetryEndpointDraft = this.configuration.PresenceTelemetryEndpoint;
+        this.presenceTelemetrySharedSecretDraft = this.secureConfiguration.Unprotect(this.configuration.EncryptedPresenceTelemetrySharedSecret);
+        this.sightingsTelemetrySharedSecretDraft = this.secureConfiguration.Unprotect(this.configuration.EncryptedSightingsTelemetrySharedSecret);
         {
             var asmExec = Assembly.GetExecutingAssembly();
             var infoVer = asmExec.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
@@ -237,8 +199,8 @@ public sealed partial class MainWindow : Window, IDisposable
         this.bossModCombatStart = new BossModCombatStartHandler(this.bossModIpc);
         this.rotationSolverCombatStart = new RotationSolverCombatStartHandler(this.rotationSolverIpc);
         this.wrathComboCombatStart = new WrathComboCombatStartHandler(this.wrathComboIpc);
-        this.nativeCombatStart = new NativeCombatStartHandler(() => this.GetCurrentNativeCombatProfile()?.Label);
-        this.movementIpc = new MovementIpc(new DefaultIpcProvider(pluginInterface), new DefaultPluginLogAdapter(pluginLog));
+        this.nativeCombatStart = new NativeCombatStartHandler(() => this.NativeCombat.GetCurrentNativeCombatProfile()?.Label);
+        
         try { iFate.Services.TelepoAdapter.BindToRuntime(); } catch { }
         this.chatGui.CheckMessageHandled += this.OnChatMessageHandled;
         this.framework.Update += this.OnFrameworkUpdate;
@@ -1245,7 +1207,7 @@ public sealed partial class MainWindow : Window, IDisposable
         }
     }
 
-    private void Run(System.Action action)
+    internal void Run(System.Action action)
     {
         _ = System.Threading.Tasks.Task.Run(async () =>
         {
@@ -1616,7 +1578,7 @@ public sealed partial class MainWindow : Window, IDisposable
         // Draw Player Marker if available
         if (this.objectTable.LocalPlayer is { } localPlayer && localPlayer.CurrentWorld.RowId == this.playerState.CurrentWorld.RowId)
         {
-            var playerHasMap = this.TryBuildMapLink(this.clientState.TerritoryType, localPlayer.Position, out _, out var playerMapCoords, out _);
+            var playerHasMap = this.Sightings.TryBuildMapLink(this.clientState.TerritoryType, localPlayer.Position, out _, out var playerMapCoords, out _);
             if (playerHasMap)
             {
                 var normPX = Math.Clamp(playerMapCoords.X / 42f, 0.08f, 0.92f);
@@ -1940,7 +1902,7 @@ public sealed partial class MainWindow : Window, IDisposable
             : FateContentCatalog.ForZone(zoneName);
     }
 
-    private string? GetZoneName(uint territoryTypeRowId)
+    internal string? GetZoneName(uint territoryTypeRowId)
     {
         if (territoryTypeRowId == 0)
         {
@@ -2093,12 +2055,12 @@ public sealed partial class MainWindow : Window, IDisposable
 
         foreach (var record in recentRecords)
         {
-            var liveMatch = this.FindVisibleSightingMatch(record);
+            var liveMatch = this.Sightings.FindVisibleSightingMatch(record);
             ImGui.TextUnformatted(record.Name);
             ImGui.TextColored(
                 new Vector4(0.68f, 0.68f, 0.74f, 1f),
                 $"{record.ZoneName}  |  {(liveMatch is null ? FormatSeenAgo(record.LastSeenUtc) : "live now")}  |  {(liveMatch is null ? record.Source : "Verified live")}");
-            var tagLine = BuildSightingTagLine(record);
+            var tagLine = this.Sightings.BuildSightingTagLine(record);
             if (!string.IsNullOrEmpty(tagLine))
             {
                 ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), tagLine);
@@ -2212,7 +2174,7 @@ public sealed partial class MainWindow : Window, IDisposable
         return this.visibleFates[0];
     }
 
-    private IFate? GetLiveFateByKey(string fateKey)
+    internal IFate? GetLiveFateByKey(string fateKey)
     {
         foreach (var fate in this.fateTable)
         {
@@ -2702,7 +2664,7 @@ public sealed partial class MainWindow : Window, IDisposable
         return Math.Clamp((float)current / target, 0f, 1f);
     }
 
-    private void SetRouteActionStatus(string message, Vector4 color)
+    internal void SetRouteActionStatus(string message, Vector4 color)
     {
         var messageChanged = !string.Equals(this.routeActionStatus, message, StringComparison.Ordinal);
         this.routeActionStatus = message;
@@ -2770,7 +2732,7 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         // Convert MainWindow.AetheryteRouteHint to the TeleportManager's AetheryteRouteHint
-        var hint = new iFate.Services.AetheryteRouteHint(nearest.AetheryteId, nearest.TerritoryTypeRowId, nearest.Name, nearest.WorldPosition, nearest.WorldDistance, nearest.GilCost, nearest.IsFavourite, nearest.TeleportCommand);
+        var hint = nearest;
         this.teleportManager.StageTeleport(hint, localPlayer.Position);
 
         if (!this.IsMounted())
@@ -2809,7 +2771,7 @@ public sealed partial class MainWindow : Window, IDisposable
         this.SetRouteActionStatus($"Teleporting to {nearest.Name} for {nearest.GilCost} gil (mount-first).", new Vector4(0.84f, 0.76f, 0.50f, 1f));
     }
 
-    private unsafe bool TryTeleportToAetheryte(AetheryteRouteHint nearest)
+    internal unsafe bool TryTeleportToAetheryte(AetheryteRouteHint nearest)
     {
         try
         {
@@ -2864,20 +2826,20 @@ public sealed partial class MainWindow : Window, IDisposable
         var sameTerritory = this.clientState.TerritoryType == activeTeleport.TeleportHint.TerritoryTypeRowId;
         var playerWorld = new Vector2(localPlayer.Position.X, localPlayer.Position.Z);
         var nearPlannedAetheryte = sameTerritory
-            && Vector2.Distance(playerWorld, activeTeleport.TeleportHint.WorldPosition) <= RouteTeleportCompletionDistance;
+            && Vector2.Distance(playerWorld, activeTeleport.TeleportHint.WorldPosition) <= MovementAutomationService.RouteTeleportCompletionDistance;
         var movedFarEnough = sameTerritory
-            && Vector3.Distance(localPlayer.Position, activeTeleport.StartPosition) >= RouteTeleportCompletionDistance;
-        if (nearPlannedAetheryte || movedFarEnough || (DateTime.UtcNow - activeTeleport.StartedUtc).TotalSeconds >= RouteTeleportTimeoutSeconds)
+            && Vector3.Distance(localPlayer.Position, activeTeleport.StartPosition) >= MovementAutomationService.RouteTeleportCompletionDistance;
+        if (nearPlannedAetheryte || movedFarEnough || (DateTime.UtcNow - activeTeleport.StartedUtc).TotalSeconds >= MovementAutomationService.RouteTeleportTimeoutSeconds)
         {
             this.teleportManager.Clear();
         }
     }
 
-    private bool IsTeleportOperationActive(out string detail)
+    internal bool IsTeleportOperationActive(out string detail)
     {
         this.TryProcessManualTeleport();
 
-        if (this.activeRouteTeleport is { } routeTeleport)
+        if (this.MovementAutomation.activeRouteTeleport is { } routeTeleport)
         {
             detail = routeTeleport.CompletedUtc is null
                 ? $"Teleport to {routeTeleport.TeleportHint.Name} is already under way."
@@ -2897,7 +2859,7 @@ public sealed partial class MainWindow : Window, IDisposable
         return false;
     }
 
-    private bool IsAtRouteAetheryte(AetheryteRouteHint nearest)
+    internal bool IsAtRouteAetheryte(AetheryteRouteHint nearest)
     {
         var localPlayer = this.objectTable.LocalPlayer;
         if (localPlayer is null || this.clientState.TerritoryType != nearest.TerritoryTypeRowId)
@@ -2906,7 +2868,7 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         var playerWorld = new Vector2(localPlayer.Position.X, localPlayer.Position.Z);
-        return Vector2.Distance(playerWorld, nearest.WorldPosition) <= RouteTeleportCompletionDistance;
+        return Vector2.Distance(playerWorld, nearest.WorldPosition) <= MovementAutomationService.RouteTeleportCompletionDistance;
     }
 
     private void OpenFateOnMap(FateViewModel fate)
@@ -3380,8 +3342,8 @@ public sealed partial class MainWindow : Window, IDisposable
             this.RecordSuccessfulCombatLearning(interaction, rec, duration);
         }
 
-        var affectsActiveAutomation = string.Equals(this.activeRoute?.FateKey, rec.Key, StringComparison.Ordinal)
-            || string.Equals(this.activeArrival?.FateKey, rec.Key, StringComparison.Ordinal)
+        var affectsActiveAutomation = string.Equals(this.MovementAutomation.activeRoute?.FateKey, rec.Key, StringComparison.Ordinal)
+            || string.Equals(this.MovementAutomation.activeArrival?.FateKey, rec.Key, StringComparison.Ordinal)
             || string.Equals(this.activeFateInteraction?.FateKey, rec.Key, StringComparison.Ordinal);
         if (!affectsActiveAutomation)
         {
@@ -3450,9 +3412,9 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             this.pendingPostFateMount = null;
             this.RecordAutomatedActivity("Routing", "Completed post-fate mount", $"Mounted after {pending.FateName} and ready for the next step.", pending.FateKey, pending.FateName);
-            if (this.activeRoute is not null)
+            if (this.MovementAutomation.activeRoute is not null)
             {
-                this.SetRouteActionStatus($"{pending.FateName} just finished, and I'm back on the way to {this.activeRoute.FateName}.", new Vector4(0.44f, 0.86f, 0.58f, 1f));
+                this.SetRouteActionStatus($"{pending.FateName} just finished, and I'm back on the way to {this.MovementAutomation.activeRoute.FateName}.", new Vector4(0.44f, 0.86f, 0.58f, 1f));
             }
             else if (this.pendingFateChainContinuation is not null)
             {
@@ -3510,7 +3472,7 @@ public sealed partial class MainWindow : Window, IDisposable
         this.SetRouteActionStatus($"{pending.FateName} just finished, so I'm mounting up before the next move.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
     }
 
-    private void ClearPendingPostFateMount()
+    internal void ClearPendingPostFateMount()
     {
         this.pendingPostFateMount = null;
     }
@@ -3528,7 +3490,7 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
-        if (this.activeRoute is not null || this.activeRouteTeleport is not null || this.activeArrival is not null || this.activeFateInteraction is not null)
+        if (this.MovementAutomation.activeRoute is not null || this.MovementAutomation.activeRouteTeleport is not null || this.MovementAutomation.activeArrival is not null || this.activeFateInteraction is not null)
         {
             this.pendingFateChainContinuation = null;
             return;
@@ -3603,7 +3565,7 @@ public sealed partial class MainWindow : Window, IDisposable
         if (immediateResume)
         {
             this.ClearAutomationSafetyLockout();
-            this.activeArrival = new ActiveArrivalState(successor.Key, successor.Name, successor.TerritoryTypeRowId, successorDestination, DateTime.UtcNow);
+            this.MovementAutomation.activeArrival = new MovementAutomationService.ActiveArrivalState(successor.Key, successor.Name, successor.TerritoryTypeRowId, successorDestination, DateTime.UtcNow);
             this.ProcessArrivalFinalization();
             return;
         }
@@ -3644,14 +3606,14 @@ public sealed partial class MainWindow : Window, IDisposable
             return true;
         }
 
-        if (this.activeArrival is { } arrival && string.Equals(arrival.FateKey, fateKey, StringComparison.Ordinal))
+        if (this.MovementAutomation.activeArrival is { } arrival && string.Equals(arrival.FateKey, fateKey, StringComparison.Ordinal))
         {
             territoryTypeRowId = arrival.TerritoryTypeRowId;
             position = arrival.Destination;
             return true;
         }
 
-        if (this.activeRoute is { } route && string.Equals(route.FateKey, fateKey, StringComparison.Ordinal))
+        if (this.MovementAutomation.activeRoute is { } route && string.Equals(route.FateKey, fateKey, StringComparison.Ordinal))
         {
             territoryTypeRowId = route.TerritoryTypeRowId;
             position = route.Destination;
@@ -3956,47 +3918,6 @@ public sealed partial class MainWindow : Window, IDisposable
         this.lastPendingCompletionWaitUtc = DateTime.MinValue;
     }
 
-    private void ShowToast(string message, int durationMs = 3000, Vector4? color = null)
-    {
-        try
-        {
-            if (string.IsNullOrEmpty(message)) return;
-            this.toastMessage = message;
-            this.toastExpirationUtc = DateTime.UtcNow.AddMilliseconds(Math.Max(200, durationMs));
-            this.toastColor = color ?? new Vector4(0.2f, 0.6f, 1f, 1f);
-        }
-        catch (Exception ex)
-        {
-            this.ReportRuntimeWarning("UI", "ShowToast failed.", ex);
-        }
-    }
-
-    private void DrawToastOverlay()
-    {
-        try
-        {
-            if (string.IsNullOrEmpty(this.toastMessage)) return;
-            if (DateTime.UtcNow > this.toastExpirationUtc)
-            {
-                this.toastMessage = null;
-                return;
-            }
-
-            ImGui.SetNextWindowBgAlpha(0.8f);
-            var io = ImGui.GetIO();
-            var pos = new Vector2(io.DisplaySize.X - 24f, 20f);
-            ImGui.SetNextWindowPos(pos, ImGuiCond.Always, new Vector2(1f, 0f));
-            var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav;
-            ImGui.Begin("iFateToast", flags);
-            ImGui.TextColored(this.toastColor, this.toastMessage);
-            ImGui.End();
-        }
-        catch (Exception ex)
-        {
-            this.ReportRuntimeWarning("UI", "DrawToastOverlay failed.", ex);
-        }
-    }
-
     private void UndoLastBulkApply()
     {
         if (this.lastBulkApplySnapshot is null || this.lastBulkApplySnapshot.Count == 0) return;
@@ -4037,8 +3958,8 @@ public sealed partial class MainWindow : Window, IDisposable
         }
     }
 
-    private bool TryBuildMapLink(FateViewModel fate, out uint mapId, out Vector2 mapCoordinates, out MapLinkPayload mapLink)
-        => this.TryBuildMapLink(fate.TerritoryTypeRowId, fate.Position, out mapId, out mapCoordinates, out mapLink);
+    internal bool TryBuildMapLink(FateViewModel fate, out uint mapId, out Vector2 mapCoordinates, out MapLinkPayload mapLink)
+        => this.Sightings.TryBuildMapLink(fate.TerritoryTypeRowId, fate.Position, out mapId, out mapCoordinates, out mapLink);
 
     private IEnumerable<AetheryteRouteHint> EnumerateAetheryteHints(uint territoryTypeRowId)
     {
@@ -4114,10 +4035,10 @@ public sealed partial class MainWindow : Window, IDisposable
             .First();
     }
 
-    private AetheryteRouteHint? GetNearestAetheryteHint(FateViewModel fate)
+    internal AetheryteRouteHint? GetNearestAetheryteHint(FateViewModel fate)
         => this.GetNearestAetheryteHint(fate.TerritoryTypeRowId, fate.Position);
 
-    private AetheryteRouteHint? GetNearestAetheryteHint(uint territoryTypeRowId, Vector3 destination)
+    internal AetheryteRouteHint? GetNearestAetheryteHint(uint territoryTypeRowId, Vector3 destination)
     {
         var destinationWorld = new Vector2(destination.X, destination.Z);
         AetheryteRouteHint? best = null;
@@ -4149,17 +4070,17 @@ public sealed partial class MainWindow : Window, IDisposable
         var heading = GetDirectionLabel(localPlayer.Position, fate.Position);
         var nearestAetheryte = this.GetNearestAetheryteHint(fate);
         var routePlan = this.AssessRouteStartPlan(fate);
-        if (routePlan.Mode == RouteStartMode.Unreachable)
+        if (routePlan.Mode == MovementAutomationService.RouteStartMode.Unreachable)
         {
             return $"Field note: the FATE is {heading} and about {fate.Distance:0}y away, but it is in another territory and no unlocked aetheryte was found there for automatic routing.";
         }
 
-        if (routePlan.Mode == RouteStartMode.TeleportRequired && nearestAetheryte is not null)
+        if (routePlan.Mode == MovementAutomationService.RouteStartMode.TeleportRequired && nearestAetheryte is not null)
         {
             return $"Field note: the FATE is {heading} and about {fate.Distance:0}y away. Best route is to teleport to {nearestAetheryte.Name} first, then move roughly {routePlan.TeleportDistance:0}y to the FATE.";
         }
 
-        if (routePlan.Mode == RouteStartMode.TeleportPreferred && nearestAetheryte is not null)
+        if (routePlan.Mode == MovementAutomationService.RouteStartMode.TeleportPreferred && nearestAetheryte is not null)
         {
             return $"Field note: the FATE is {heading} and about {fate.Distance:0}y away. Route will prefer a teleport to {nearestAetheryte.Name}; that trims the remaining run to about {routePlan.TeleportDistance:0}y.";
         }
@@ -4321,7 +4242,7 @@ public sealed partial class MainWindow : Window, IDisposable
         return $"{Math.Max(1, (int)span.TotalHours)}h ago";
     }
 
-    private int GetPartySize()
+    internal int GetPartySize()
     {
         var count = 0;
         foreach (var member in this.partyList)
@@ -4335,294 +4256,16 @@ public sealed partial class MainWindow : Window, IDisposable
         return Math.Max(1, count);
     }
 
-    private static float ComputeAverage(int total, int count)
-        => count <= 0 ? 0f : (float)total / count;
-
-    private static string ComputePercent(int total, int count)
+    internal bool IsFateEligibleForPlayerLevel(FateViewModel fate, int playerLevel)
     {
-        if (count <= 0)
-        {
-            return "0%";
-        }
-
-        return $"{(total * 100f / count):0}%";
-    }
-
-    private static float ComputeRatio(int total, int count)
-        => count <= 0 ? 0f : (float)total / count;
-    private static bool IsLikelyBossFate(string name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            return false;
-        }
-
-        if (BossFateNameOverrides.Contains(name.Trim()))
+        if (fate.MinLevel <= 0)
         {
             return true;
         }
 
-        var normalized = name.ToLowerInvariant();
-        foreach (var hint in BossNameHints)
-        {
-            if (normalized.Contains(hint))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return playerLevel >= fate.MinLevel;
     }
 
-    private static bool IsFarmPriority(bool hasBonus, float distance, float progressPercent, long timeRemainingSeconds, bool isLikelyBoss)
-    {
-        if (hasBonus)
-        {
-            return true;
-        }
-
-        if (isLikelyBoss && timeRemainingSeconds > 180)
-        {
-            return true;
-        }
-
-        return distance <= 1400f && progressPercent <= 85f && timeRemainingSeconds >= 150;
-    }
-
-    private static int ComputePriorityScore(bool hasBonus, float distance, float progressPercent, long timeRemainingSeconds, bool isLikelyBoss, bool isFarmPriority, bool preferFarmPriority, bool partyAware, int partySize)
-    {
-        var score = 0;
-
-        if (hasBonus)
-        {
-            score += 40;
-        }
-
-        if (isLikelyBoss)
-        {
-            score += 18;
-        }
-
-        if (isFarmPriority)
-        {
-            score += preferFarmPriority ? 22 : 10;
-        }
-
-        if (timeRemainingSeconds <= 90)
-        {
-            score += 26;
-        }
-        else if (timeRemainingSeconds <= 240)
-        {
-            score += 16;
-        }
-        else if (timeRemainingSeconds <= 480)
-        {
-            score += 8;
-        }
-
-        if (distance <= 300f)
-        {
-            score += 24;
-        }
-        else if (distance <= 900f)
-        {
-            score += 16;
-        }
-        else if (distance <= 1800f)
-        {
-            score += 8;
-        }
-
-        if (progressPercent is >= 10f and <= 80f)
-        {
-            score += 12;
-        }
-        else if (progressPercent >= 95f)
-        {
-            score -= 10;
-        }
-
-        return score;
-    }
-
-    private static string GetUrgencyLabel(int priorityScore, long timeRemainingSeconds, float progressPercent, bool hasBonus)
-    {
-        if (timeRemainingSeconds <= 90 || progressPercent >= 90f)
-        {
-            return "Last call";
-        }
-
-        if (hasBonus || priorityScore >= 80)
-        {
-            return "Hot";
-        }
-
-        if (priorityScore >= 55)
-        {
-            return "Active";
-        }
-
-        if (priorityScore >= 32)
-        {
-            return "Watch";
-        }
-
-        return "Low";
-    }
-
-    private static Vector4 GetUrgencyColor(string urgencyLabel)
-        => urgencyLabel switch
-        {
-            "Last call" => new Vector4(0.98f, 0.45f, 0.38f, 1f),
-            "Hot" => new Vector4(0.95f, 0.82f, 0.42f, 1f),
-            "Active" => new Vector4(0.56f, 0.84f, 0.56f, 1f),
-            "Watch" => new Vector4(0.60f, 0.74f, 0.94f, 1f),
-            _ => new Vector4(0.70f, 0.70f, 0.76f, 1f),
-        };
-
-    private static string GetDirectionLabel(Vector3 from, Vector3 to)
-    {
-        var dx = to.X - from.X;
-        var dz = to.Z - from.Z;
-
-        if (MathF.Abs(dx) < 0.01f && MathF.Abs(dz) < 0.01f)
-        {
-            return "here";
-        }
-
-        var angle = MathF.Atan2(dx, -dz);
-        var normalized = angle < 0f ? angle + (MathF.PI * 2f) : angle;
-        var sector = (int)MathF.Round(normalized / (MathF.PI / 4f)) % 8;
-
-        return sector switch
-        {
-            0 => "north",
-            1 => "north-east",
-            2 => "east",
-            3 => "south-east",
-            4 => "south",
-            5 => "south-west",
-            6 => "west",
-            _ => "north-west",
-        };
-    }
-
-    private static string FormatTimeRemaining(long seconds)
-    {
-        if (seconds <= 0)
-        {
-            return "Done";
-        }
-
-        var minutes = seconds / 60;
-        var remainder = seconds % 60;
-        return minutes > 0 ? $"{minutes}m {remainder:00}s" : $"{remainder}s";
-    }
-
-    private static string NormalizeFateStateLabel(string? rawLabel, float progressPercent, long timeRemainingSeconds)
-    {
-        var trimmedLabel = rawLabel?.Trim();
-        if (!string.IsNullOrWhiteSpace(trimmedLabel)
-            && trimmedLabel.Any(character => !char.IsDigit(character) && character != '-'))
-        {
-            return trimmedLabel;
-        }
-
-        if (timeRemainingSeconds <= 0 || progressPercent >= 100f)
-        {
-            return "Ended";
-        }
-
-        if (progressPercent <= 0f)
-        {
-            return "Preparation";
-        }
-
-        if (progressPercent >= 95f)
-        {
-            return "WaitingForEnd";
-        }
-
-        return "Running";
-    }
-
-    private sealed record FateViewModel(
-        string Key,
-        uint TerritoryTypeRowId,
-        string Name,
-        string ZoneName,
-        FateBehaviorType Behavior,
-        string FateTypeLabel,
-        string LevelText,
-        float ProgressRatio,
-        string ProgressLabel,
-        string TimeRemainingLabel,
-        string DistanceLabel,
-        string StateLabel,
-        float Distance,
-        bool HasBonus,
-        bool IsLikelyBoss,
-        bool IsFarmPriority,
-        int PriorityScore,
-        string UrgencyLabel,
-        Vector4 UrgencyColor,
-        long TimeRemainingSeconds,
-        float ProgressPercent,
-        Vector3 Position,
-        bool IsNearest);
-
-    private sealed record PendingFateChainState(
-        string FateKey,
-        string FateName,
-        uint TerritoryTypeRowId,
-        Vector3 Position,
-        DateTime CompletedUtc);
-
-    private sealed record PostFateMountState(
-        string FateKey,
-        string FateName,
-        DateTime ArmedUtc,
-        DateTime LastAttemptUtc);
-
-    private sealed record ManualTeleportState(
-        AetheryteRouteHint TeleportHint,
-        DateTime StartedUtc,
-        Vector3 StartPosition);
-
-    private static string BuildFateKey(IFate fate)
-        => $"{fate.TerritoryType.RowId}:{fate.Name}:{fate.Level}:{fate.Position.X:0}:{fate.Position.Z:0}";
-
-    private sealed record AetheryteRouteHint(uint AetheryteId, uint TerritoryTypeRowId, string Name, Vector2 WorldPosition, float WorldDistance, uint GilCost, bool IsFavourite, string TeleportCommand);
-
-    private sealed record CampaignProgress(int Current, int Target, string ProgressLabel)
-    {
-        public float Ratio => Target <= 0 ? 0f : Math.Clamp((float)Current / Target, 0f, 1f);
-    }
-
-    private static string NormalizeLookupText(string text)
-    {
-        if (string.IsNullOrEmpty(text)) return string.Empty;
-        return text.Trim().ToLowerInvariant().Replace(" ", "").Replace("-", "");
-    }
-
-    private string ExtractSheetText<T>(T row, params string[] fieldNames) where T : struct
-    {
-        foreach (var fieldName in fieldNames)
-        {
-            try
-            {
-                var prop = typeof(T).GetProperty(fieldName);
-                if (prop is not null)
-                {
-                    var value = prop.GetValue(row)?.ToString()?.Trim();
-                    if (!string.IsNullOrWhiteSpace(value)) return value;
-                }
-            }
-            catch { }
-        }
-        return string.Empty;
-    }
 }
 
 

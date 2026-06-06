@@ -187,20 +187,25 @@ public sealed partial class MainWindow
         ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Best next 3");
         this.DrawControlPanelRecommendations(selectedFate);
 
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
+        this.DrawLiveLogsTab(compact: true);
+
         // Compact route planner widget
         this.DrawControlPanelRoutePlannerMini();
 
         // If the user opened the planner from the control panel, show it as a popup window here
-        if (this.showRoutePlannerPopup)
+        if (this.RoutePlanner.showRoutePlannerPopup)
         {
             ImGui.SetNextWindowSize(new Vector2(900f, 680f), ImGuiCond.Appearing);
-            var keepOpen = this.showRoutePlannerPopup;
+            var keepOpen = this.RoutePlanner.showRoutePlannerPopup;
             if (ImGui.Begin("Route Planner###iFateRoutePlannerPopup", ref keepOpen))
             {
                 try { this.DrawRoutePlannerTab(); } catch { }
             }
             ImGui.End();
-            this.showRoutePlannerPopup = keepOpen;
+            this.RoutePlanner.showRoutePlannerPopup = keepOpen;
         }
     }
 

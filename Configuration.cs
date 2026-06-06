@@ -17,6 +17,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool ShowOnlyBonusFates { get; set; }
     public bool ShowOnlyLikelyBossFates { get; set; }
     public bool ShowOnlyFarmPriority { get; set; }
+    public bool EnforcePlayerLevelRequirementForFates { get; set; } = true;
     public bool PreferFarmPrioritySorting { get; set; } = true;
     public bool RememberRecentSightings { get; set; } = true;
     public bool EnableSightingsInbox { get; set; } = true;

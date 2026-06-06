@@ -16,7 +16,7 @@ public sealed partial class MainWindow
         applyState(startTimes);
     }
 
-    private void ApplyNativeBackendStartState(
+    internal void ApplyNativeBackendStartState(
         FateInteractionState interaction,
         string movementContext,
         Action<CombatBackendStartTimes> applyState)
@@ -26,7 +26,7 @@ public sealed partial class MainWindow
         applyState(startTimes);
     }
 
-    private void PublishBackendActivationStatus(string routeMessage, string logTemplate, params object[] args)
+    internal void PublishBackendActivationStatus(string routeMessage, string logTemplate, params object[] args)
     {
         this.SetRouteActionStatus(routeMessage, new Vector4(0.44f, 0.86f, 0.58f, 1f));
         this.pluginLog?.Information(logTemplate, args);

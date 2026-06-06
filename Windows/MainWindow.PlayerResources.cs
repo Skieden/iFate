@@ -45,6 +45,11 @@ public sealed partial class MainWindow
         return total;
     }
 
+    internal int GetCurrentPlayerLevel()
+    {
+        return Math.Max(0, (int)this.playerState.Level);
+    }
+
     private readonly record struct PlayerResourceSnapshot(
         uint BicolorGemstones,
         uint Gil,

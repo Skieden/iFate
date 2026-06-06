@@ -9,11 +9,13 @@ public sealed partial class MainWindow
 {
     private const double NpcFateActionMoveRetrySeconds = 2.5d;
     private const double NpcFateActionStatusIntervalSeconds = 4d;
-    private const double NpcFateActionTargetLostGraceSeconds = 10d;
+    internal const double NpcFateActionTargetLostGraceSeconds = 10d;
     private const float NpcFateActionApproachSnapHorizontalRadius = 4f;
     private const float NpcFateActionApproachSnapVerticalRadius = 10f;
+    private const float NpcFateActionRetargetDistanceThreshold = 6f;
+    private const float NpcFateActionLooseAssociationRadius = 18f;
 
-    private bool TryProcessNpcFateActionEngine(FateInteractionState interaction, IFate liveFate, Vector3 playerPosition, bool preferNpcInteraction)
+    internal bool TryProcessNpcFateActionEngine(FateInteractionState interaction, IFate liveFate, Vector3 playerPosition, bool preferNpcInteraction)
     {
         if (!preferNpcInteraction || !this.configuration.AutoInteractFateTargets)
         {
@@ -76,7 +78,7 @@ public sealed partial class MainWindow
         interaction.NpcFateActionTargetName = candidate.Name.ToString();
         interaction.NpcFateActionTargetPosition = candidate.Position;
 
-        if (Vector3.Distance(playerPosition, candidate.Position) <= FateInteractionReachDistance)
+        if (Vector3.Distance(playerPosition, candidate.Position) <= FateConstants.InteractionReachDistance)
         {
             return this.TryOpenObjectInteraction(candidate, interaction);
         }
@@ -130,12 +132,18 @@ public sealed partial class MainWindow
         }
 
         // Ensure object is actually associated with this live FATE (if the FATE has a FateId).
+        // Some event objects/NPCs do not reliably expose FateId; allow a tight, in-bounds fallback
+        // so interaction automation still progresses instead of idling.
         if (liveFate.FateId != 0)
         {
             var fateId = ClientInterop.GetGameObjectFateId(candidate.Address);
-            if (fateId == 0 || fateId != liveFate.FateId)
+            if (fateId != liveFate.FateId)
             {
-                return false;
+                var closeToObjective = Vector2.Distance(candidate.Position.ToVector2(), destination.ToVector2()) <= NpcFateActionLooseAssociationRadius;
+                if (!isEventLike || !closeToObjective)
+                {
+                    return false;
+                }
             }
         }
 
@@ -169,11 +177,23 @@ public sealed partial class MainWindow
 
     private bool TryMoveToNpcFateActionTarget(FateInteractionState interaction, IGameObject candidate)
     {
+        this.TrySetInteractionTarget(candidate);
+
         if (this.movementIpc.IsPathRunning() || this.movementIpc.IsSimpleMovePathfindInProgress())
         {
-            interaction.NpcFateActionMoveActive = true;
-            this.SetRouteActionStatus($"Walking to {candidate.Name} for {interaction.FateName}.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
-            return true;
+            if (interaction.NpcFateActionMoveActive
+                && interaction.NpcFateActionTargetPosition != Vector3.Zero
+                && Vector3.Distance(interaction.NpcFateActionTargetPosition, candidate.Position) > NpcFateActionRetargetDistanceThreshold)
+            {
+                this.EnsureStopMovement("MainWindow.NpcFateActions.TryMoveToNpcFateActionTarget (retarget)");
+                interaction.NpcFateActionMoveActive = false;
+            }
+            else
+            {
+                interaction.NpcFateActionMoveActive = true;
+                this.SetRouteActionStatus($"Walking to {candidate.Name} for {interaction.FateName}.", new Vector4(0.84f, 0.76f, 0.50f, 1f));
+                return true;
+            }
         }
 
         if ((DateTime.UtcNow - interaction.LastNpcFateActionMoveAttemptUtc).TotalSeconds < NpcFateActionMoveRetrySeconds)
@@ -202,7 +222,7 @@ public sealed partial class MainWindow
             ?? this.movementIpc.NearestPoint(targetPosition, NpcFateActionApproachSnapHorizontalRadius, NpcFateActionApproachSnapVerticalRadius)
             ?? targetPosition;
 
-    private void ResetNpcFateActionState(FateInteractionState interaction, bool stopMovement, bool clearTarget = true)
+    internal void ResetNpcFateActionState(FateInteractionState interaction, bool stopMovement, bool clearTarget = true)
     {
         if (stopMovement && (interaction.NpcFateActionMoveActive || this.movementIpc.IsPathRunning() || this.movementIpc.IsSimpleMovePathfindInProgress()))
         {
@@ -221,12 +241,11 @@ public sealed partial class MainWindow
         }
     }
 
-    private void ClearActiveFateInteraction(FateInteractionState interaction)
+    private void OnFateInteractionCleared(FateInteractionState interaction)
     {
         this.FinalizeCombatLearningAttempt(interaction, completed: false, DateTime.UtcNow);
         this.ResetNpcFateActionState(interaction, stopMovement: true);
         this.ResetSharedCombatMobility(interaction, stopMovement: true);
-        this.ReleaseActiveFateInteractionReference(interaction);
     }
 
     private void LogNpcFateActionStatus(FateInteractionState interaction, string message, bool warning)

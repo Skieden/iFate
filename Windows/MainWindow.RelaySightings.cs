@@ -93,7 +93,7 @@ public sealed partial class MainWindow
         var detailLabel = trailingText.ToString().Trim();
         ParseSonarRelayDetail(detailLabel, out var stateLabel, out var progressPercent, out var timeRemainingSeconds);
 
-        this.UpsertRelaySighting(
+        this.Sightings.UpsertRelaySighting(
             fateName,
             territoryTypeRowId,
             zoneName,

@@ -13,6 +13,7 @@ public sealed partial class MainWindow
     private bool showAutomatedActivityEntries = true;
     private bool showSystemActivityEntries = true;
     private bool autoScrollActivityJournal = true;
+    private string? lastRuntimeHealthSnapshot;
 
     private void ProcessRealtimeDiagnostics()
     {
@@ -58,6 +59,8 @@ public sealed partial class MainWindow
 
         ImGui.Spacing();
         this.DrawExternalCompatibilitySnapshot();
+        ImGui.Spacing();
+        this.DrawRuntimeHealthSnapshot();
 
         // Recent movement recovery metrics (from activity journal)
         try
@@ -137,9 +140,9 @@ public sealed partial class MainWindow
         var bossModAvailable = this.bossModIpc.IsAvailable();
         var wrathAvailable = this.wrathComboIpc.IsAvailable();
         var rotationAvailable = this.rotationSolverIpc.IsAvailable();
-        var vnavmeshAvailable = this.movementIpc.IsVnavmeshAvailable();
-        var vnavmeshReady = this.movementIpc.IsVnavmeshReady();
-        var lifestreamAvailable = this.movementIpc.IsLifestreamAvailable();
+        var vnavmeshAvailable = this.MovementAutomation.movementIpc.IsVnavmeshAvailable();
+        var vnavmeshReady = this.MovementAutomation.movementIpc.IsVnavmeshReady();
+        var lifestreamAvailable = this.MovementAutomation.movementIpc.IsLifestreamAvailable();
 
         var green = new Vector4(0.44f, 0.86f, 0.58f, 1f);
         var amber = new Vector4(0.92f, 0.76f, 0.38f, 1f);
@@ -171,6 +174,33 @@ public sealed partial class MainWindow
             $"Lifestream: {(lifestreamAvailable ? "Detected" : "Not detected")}");
 
         ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), "Not detected means iFate will automatically degrade to safe fallback behavior.");
+        ImGui.Spacing();
+        this.DrawPluginCompatibilityMatrix(bossModAvailable, wrathAvailable, rotationAvailable, vnavmeshAvailable, vnavmeshReady, lifestreamAvailable);
+    }
+
+    private void DrawPluginCompatibilityMatrix(bool bossModAvailable, bool wrathAvailable, bool rotationAvailable, bool vnavmeshAvailable, bool vnavmeshReady, bool lifestreamAvailable)
+    {
+        var green = new Vector4(0.44f, 0.86f, 0.58f, 1f);
+        var amber = new Vector4(0.92f, 0.76f, 0.38f, 1f);
+        var neutral = new Vector4(0.68f, 0.68f, 0.74f, 1f);
+
+        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Compatibility matrix");
+
+        ImGui.TextColored(vnavmeshAvailable && vnavmeshReady ? green : amber, $"Required: vnavmesh {(vnavmeshAvailable ? (vnavmeshReady ? "ready" : "detected but not ready") : "not detected")}");
+        ImGui.TextColored(lifestreamAvailable ? green : amber, $"Recommended: Lifestream {(lifestreamAvailable ? "detected" : "not detected")}");
+
+        var bossModStatus = bossModAvailable ? "detected" : "not detected";
+        var wrathStatus = wrathAvailable ? "detected" : "not detected";
+        var rotationStatus = rotationAvailable ? "detected" : "not detected";
+        ImGui.TextColored((bossModAvailable || wrathAvailable || rotationAvailable) ? green : neutral, $"Optional combat helpers: BossMod {bossModStatus} | Wrath Combo {wrathStatus} | Rotation Solver {rotationStatus}");
+
+        var sonarEnabled = this.configuration.EnableSonarRelayIngestion;
+        ImGui.TextColored(sonarEnabled ? green : neutral, $"Optional intel feed: Sonar relay {(sonarEnabled ? "enabled in iFate config" : "disabled in iFate config")}");
+
+        var conflictRisk = wrathAvailable && rotationAvailable;
+        ImGui.TextColored(conflictRisk ? amber : neutral, conflictRisk
+            ? "Notes: Wrath Combo and Rotation Solver are both present; keep one primary combat backend profile active per job."
+            : "Notes: No major plugin conflicts detected from current integrations.");
     }
 
     private void DrawActivityJournalPanel()
@@ -278,6 +308,163 @@ public sealed partial class MainWindow
         EndCollapsiblePanel();
     }
 
+    private void DrawRuntimeHealthSnapshot()
+    {
+        ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Runtime health snapshot");
+
+        var green = new Vector4(0.44f, 0.86f, 0.58f, 1f);
+        var amber = new Vector4(0.92f, 0.76f, 0.38f, 1f);
+        var red = new Vector4(0.92f, 0.42f, 0.42f, 1f);
+        var neutral = new Vector4(0.68f, 0.68f, 0.74f, 1f);
+
+        var hasRoute = this.MovementAutomation.activeRoute is not null || this.MovementAutomation.activeArrival is not null;
+        var routeTaskActive = this.MovementAutomation.routeNavigation.Task is not null && !this.MovementAutomation.routeNavigation.Task.IsCompleted;
+        var playbackActive = this.MovementAutomation.movementIpc.IsPathRunning() || this.MovementAutomation.movementIpc.IsSimpleMovePathfindInProgress() || this.MovementAutomation.routeNavigation.UsesSimpleMove;
+        var retryPending = this.MovementAutomation.deferredRouteRetryUtc > DateTime.UtcNow;
+        var retrySeconds = retryPending ? (this.MovementAutomation.deferredRouteRetryUtc - DateTime.UtcNow).TotalSeconds : 0d;
+
+        var routeColor = hasRoute
+            ? (retryPending ? amber : green)
+            : neutral;
+
+        var healthLevel = "Healthy";
+        var healthColor = green;
+        if (retryPending || (this.presenceTelemetryService is { } p && p.GetStatus().Enabled && !p.GetStatus().PublishedOnline))
+        {
+            healthLevel = "Degraded";
+            healthColor = amber;
+        }
+
+        if ((this.presenceTelemetryService is { } p2 && !string.IsNullOrWhiteSpace(p2.GetStatus().LastError))
+            || (this.sightingsTelemetryService is { } s2 && !string.IsNullOrWhiteSpace(s2.GetFlushStatus().LastFlushError)))
+        {
+            healthLevel = "Unhealthy";
+            healthColor = red;
+        }
+
+        ImGui.TextColored(healthColor, $"Overall health: {healthLevel}");
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Copy health snapshot"))
+        {
+            var snapshot = this.BuildRuntimeHealthSnapshotText(healthLevel, hasRoute, routeTaskActive, playbackActive, retryPending, retrySeconds);
+            ImGui.SetClipboardText(snapshot);
+            this.lastRuntimeHealthSnapshot = snapshot;
+            this.ShowToast("Health snapshot copied.", 2200, new Vector4(0.44f, 0.86f, 0.58f, 1f));
+        }
+
+        ImGui.TextColored(routeColor, $"Route: {(hasRoute ? "Armed" : "Idle")}  |  Task {(routeTaskActive ? "Active" : "Idle")}  |  Playback {(playbackActive ? "Active" : "Idle")}");
+        ImGui.TextColored(
+            retryPending ? amber : neutral,
+            retryPending
+                ? $"Backoff: retry in {retrySeconds:0.0}s (attempt {this.MovementAutomation.deferredRouteRetryCount})"
+                : "Backoff: no deferred retry pending.");
+
+        if (this.presenceTelemetryService is { } presenceService)
+        {
+            var status = presenceService.GetStatus();
+            var presenceColor = !string.IsNullOrWhiteSpace(status.LastError)
+                ? red
+                : status.PublishedOnline
+                    ? green
+                    : status.Enabled && status.CollectorConfigured
+                        ? amber
+                        : neutral;
+            ImGui.TextColored(presenceColor, $"Presence: {status.Status}");
+
+            if (status.LastSuccessUtc is { } successUtc)
+            {
+                ImGui.TextColored(neutral, $"Presence last success: {FormatPresenceTelemetryAge(successUtc)} ago");
+            }
+            else if (status.LastAttemptUtc is { } attemptUtc)
+            {
+                ImGui.TextColored(neutral, $"Presence last attempt: {FormatPresenceTelemetryAge(attemptUtc)} ago");
+            }
+        }
+
+        if (this.sightingsTelemetryService is { } sightingsService)
+        {
+            var flush = sightingsService.GetFlushStatus();
+            var queueColor = flush.QueueLength == 0
+                ? green
+                : flush.QueueLength < flush.FlushThreshold
+                    ? amber
+                    : red;
+            var flushColor = flush.FlushInProgress ? amber : neutral;
+
+            ImGui.TextColored(queueColor, $"Sightings queue: {flush.QueueLength} item{(flush.QueueLength == 1 ? string.Empty : "s")} (threshold {flush.FlushThreshold})");
+            ImGui.TextColored(flushColor, $"Sightings flush: {(flush.FlushInProgress ? "In progress" : "Idle")}");
+            ImGui.TextColored(neutral, $"Sightings totals: enqueued {flush.TotalEnqueued} | publish failures {flush.TotalPublishFailures} | requeues {flush.TotalRequeues} | persist failures {flush.TotalPersistFailures}");
+
+            if (flush.LastFlushSuccessUtc != DateTime.MinValue)
+            {
+                ImGui.TextColored(neutral, $"Sightings last flush success: {FormatPresenceTelemetryAge(flush.LastFlushSuccessUtc)} ago");
+            }
+
+            if (!string.IsNullOrWhiteSpace(flush.LastFlushError))
+            {
+                ImGui.TextColored(red, $"Sightings last flush error: {flush.LastFlushError}");
+            }
+        }
+    }
+
+    private string BuildRuntimeHealthSnapshotText(
+        string healthLevel,
+        bool hasRoute,
+        bool routeTaskActive,
+        bool playbackActive,
+        bool retryPending,
+        double retrySeconds)
+    {
+        var lines = new List<string>
+        {
+            $"Captured UTC: {DateTime.UtcNow:O}",
+            $"Plugin version: {this.buildVersion}",
+            $"Overall: {healthLevel}",
+            $"Route: {(hasRoute ? "Armed" : "Idle")} | Task {(routeTaskActive ? "Active" : "Idle")} | Playback {(playbackActive ? "Active" : "Idle")}",
+            retryPending
+                ? $"Backoff: retry in {retrySeconds:0.0}s (attempt {this.MovementAutomation.deferredRouteRetryCount})"
+                : "Backoff: none",
+        };
+
+        if (this.presenceTelemetryService is { } presenceService)
+        {
+            var status = presenceService.GetStatus();
+            lines.Add($"Presence: {status.Status}");
+            if (status.LastSuccessUtc is { } successUtc)
+            {
+                lines.Add($"Presence last success: {FormatPresenceTelemetryAge(successUtc)} ago");
+            }
+            else if (status.LastAttemptUtc is { } attemptUtc)
+            {
+                lines.Add($"Presence last attempt: {FormatPresenceTelemetryAge(attemptUtc)} ago");
+            }
+
+            if (!string.IsNullOrWhiteSpace(status.LastError))
+            {
+                lines.Add($"Presence error: {status.LastError}");
+            }
+        }
+
+        if (this.sightingsTelemetryService is { } sightingsService)
+        {
+            var flush = sightingsService.GetFlushStatus();
+            lines.Add($"Sightings queue: {flush.QueueLength} (threshold {flush.FlushThreshold})");
+            lines.Add($"Sightings flush: {(flush.FlushInProgress ? "In progress" : "Idle")}");
+            lines.Add($"Sightings totals: enqueued {flush.TotalEnqueued} | publish failures {flush.TotalPublishFailures} | requeues {flush.TotalRequeues} | persist failures {flush.TotalPersistFailures}");
+            if (flush.LastFlushSuccessUtc != DateTime.MinValue)
+            {
+                lines.Add($"Sightings last flush success: {FormatPresenceTelemetryAge(flush.LastFlushSuccessUtc)} ago");
+            }
+
+            if (!string.IsNullOrWhiteSpace(flush.LastFlushError))
+            {
+                lines.Add($"Sightings flush error: {flush.LastFlushError}");
+            }
+        }
+
+        return string.Join(Environment.NewLine, lines);
+    }
+
     private void DrawDiagnosticEntry(RuntimeDiagnosticEntry entry)
     {
         var headerColor = GetDiagnosticSeverityColor(entry.Severity);
@@ -354,11 +541,13 @@ public sealed partial class MainWindow
     private void ReportRuntimeWarning(string source, string message, Exception? exception = null, string? details = null, bool showToast = false)
     {
         this.diagnostics.ReportWarning(source, message, exception, details, showToast, mirrorToExternalLog: true);
+        this.AppendOverlayDiagnosticLog(RuntimeDiagnosticSeverity.Warning, source, message, details ?? exception?.Message);
     }
 
     private void ReportRuntimeError(string source, string message, Exception exception, bool showToast = true)
     {
         this.diagnostics.ReportError(source, message, exception, enqueueToast: showToast, mirrorToExternalLog: true);
+        this.AppendOverlayDiagnosticLog(RuntimeDiagnosticSeverity.Error, source, message, exception.Message);
     }
 
     private static bool ShouldCaptureStatusDiagnostic(Vector4 color)

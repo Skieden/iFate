@@ -2,6 +2,7 @@ using System.Numerics;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using iFate.Services;
+using static iFate.Windows.FateDisplayHelpers;
 
 namespace iFate.Windows;
 

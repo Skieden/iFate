@@ -16,7 +16,7 @@ public sealed partial class MainWindow
         DateTime.UtcNow);
     private readonly List<AutomationStageTransition> automationStageHistory = [];
 
-    private void UpdateAutomationStageSnapshot()
+    internal void UpdateAutomationStageSnapshot()
     {
         var next = this.BuildAutomationStageSnapshot();
         var sameStageIdentity = this.automationStage.Kind == next.Kind
@@ -95,36 +95,36 @@ public sealed partial class MainWindow
                 this.pendingPostFateMount.FateName);
         }
 
-        if (this.activeRouteTeleport is not null)
+        if (this.MovementAutomation.activeRouteTeleport is not null)
         {
-            var detail = this.activeRouteTeleport.CompletedUtc is null
-                ? $"Teleporting to {this.activeRouteTeleport.TeleportHint.Name} for {this.activeRoute?.FateName ?? "the selected FATE"}."
-                : $"Teleport complete at {this.activeRouteTeleport.TeleportHint.Name}; waiting to resume navigation.";
+            var detail = this.MovementAutomation.activeRouteTeleport.CompletedUtc is null
+                ? $"Teleporting to {this.MovementAutomation.activeRouteTeleport.TeleportHint.Name} for {this.MovementAutomation.activeRoute?.FateName ?? "the selected FATE"}."
+                : $"Teleport complete at {this.MovementAutomation.activeRouteTeleport.TeleportHint.Name}; waiting to resume navigation.";
             return new AutomationStageSnapshot(
                 AutomationStageKind.Teleporting,
-                this.activeRouteTeleport.CompletedUtc is null ? "Teleporting" : "Teleport handoff",
-                this.activeRoute?.FateKey ?? string.Empty,
+                this.MovementAutomation.activeRouteTeleport.CompletedUtc is null ? "Teleporting" : "Teleport handoff",
+                this.MovementAutomation.activeRoute?.FateKey ?? string.Empty,
                 detail,
                 new Vector4(0.60f, 0.80f, 0.94f, 1f),
                 now,
-                this.activeRoute?.FateName ?? string.Empty);
+                this.MovementAutomation.activeRoute?.FateName ?? string.Empty);
         }
 
-        if (this.activeArrival is not null)
+        if (this.MovementAutomation.activeArrival is not null)
         {
             var detail = this.IsInFlight() || this.IsDiving()
-                ? $"Landing near {this.activeArrival.FateName}."
+                ? $"Landing near {this.MovementAutomation.activeArrival.FateName}."
                 : this.IsMountedOrMounting()
-                    ? $"Dismounting near {this.activeArrival.FateName}."
-                    : $"Final arrival checks are running near {this.activeArrival.FateName}.";
+                    ? $"Dismounting near {this.MovementAutomation.activeArrival.FateName}."
+                    : $"Final arrival checks are running near {this.MovementAutomation.activeArrival.FateName}.";
             return new AutomationStageSnapshot(
                 AutomationStageKind.Arriving,
                 this.IsInFlight() || this.IsDiving() ? "Landing" : "Arriving",
-                this.activeArrival.FateKey,
+                this.MovementAutomation.activeArrival.FateKey,
                 detail,
                 new Vector4(0.84f, 0.76f, 0.50f, 1f),
                 now,
-                this.activeArrival.FateName);
+                this.MovementAutomation.activeArrival.FateName);
         }
 
         if (this.activeFateInteraction is not null)
@@ -206,42 +206,42 @@ public sealed partial class MainWindow
                 interaction.FateName);
         }
 
-        if (this.activeRoute is not null)
+        if (this.MovementAutomation.activeRoute is not null)
         {
             var label = "Route armed";
             var detail = !string.IsNullOrWhiteSpace(this.routeActionStatus)
                 ? this.routeActionStatus!
-                : $"Preparing a route to {this.activeRoute.FateName}.";
+                : $"Preparing a route to {this.MovementAutomation.activeRoute.FateName}.";
             var color = new Vector4(0.95f, 0.82f, 0.42f, 1f);
 
-            if (this.routeNavigation.Task is not null)
+            if (this.MovementAutomation.routeNavigation.Task is not null)
             {
                 label = "Pathfinding";
-                detail = $"Requesting a navigation path to {this.activeRoute.FateName}.";
+                detail = $"Requesting a navigation path to {this.MovementAutomation.activeRoute.FateName}.";
             }
-            else if (this.routeNavigation.MountingUp)
+            else if (this.MovementAutomation.routeNavigation.MountingUp)
             {
                 label = "Mounting up";
-                detail = $"Preparing mounted travel toward {this.activeRoute.FateName}.";
+                detail = $"Preparing mounted travel toward {this.MovementAutomation.activeRoute.FateName}.";
             }
-            else if (this.routeNavigation.Stage != RouteNavigationStage.Done
-                || this.movementIpc.IsPathRunning()
-                || this.movementIpc.IsSimpleMovePathfindInProgress())
+            else if (this.MovementAutomation.routeNavigation.Stage != MovementAutomationService.RouteNavigationStage.Done
+                || this.MovementAutomation.movementIpc.IsPathRunning()
+                || this.MovementAutomation.movementIpc.IsSimpleMovePathfindInProgress())
             {
                 label = "Navigating";
                 detail = !string.IsNullOrWhiteSpace(this.routeActionStatus)
                     ? this.routeActionStatus!
-                    : $"Moving toward {this.activeRoute.FateName}.";
+                    : $"Moving toward {this.MovementAutomation.activeRoute.FateName}.";
             }
 
             return new AutomationStageSnapshot(
                 AutomationStageKind.Routing,
                 label,
-                this.activeRoute.FateKey,
+                this.MovementAutomation.activeRoute.FateKey,
                 detail,
                 color,
                 now,
-                this.activeRoute.FateName);
+                this.MovementAutomation.activeRoute.FateName);
         }
 
         if (this.configuration.EnableContinuousFateAutomation || this.pendingFateChainContinuation is not null)

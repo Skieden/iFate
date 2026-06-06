@@ -1,4 +1,5 @@
 using System.Numerics;
+using static iFate.Windows.FateDisplayHelpers;
 
 namespace iFate.Windows;
 
@@ -6,10 +7,10 @@ public sealed partial class MainWindow
 {
     private readonly FateModuleManager fateModuleManager = FateModuleManager.CreateDefault();
 
-    private FateModuleResolution ResolveFateModule(FateViewModel fate)
+    internal FateModuleResolution ResolveFateModule(FateViewModel fate)
         => this.ResolveStableFateModule(fate.TerritoryTypeRowId, fate.Name, fate.IsLikelyBoss);
 
-    private FateModuleResolution ResolveFateModule(string fateKey, string fateName, uint territoryTypeRowId, Vector3 destination)
+    internal FateModuleResolution ResolveFateModule(string fateKey, string fateName, uint territoryTypeRowId, Vector3 destination)
     {
         var visible = this.visibleFates.FirstOrDefault(fate => fate.Key == fateKey);
         if (visible is not null)
@@ -74,7 +75,7 @@ public sealed partial class MainWindow
         return $"Arrival automation: {string.Join(" | ", parts)}. {this.BuildCombatEngineSummary()}";
     }
 
-    private bool ShouldPreferNpcInteraction(string fateKey, string fateName, uint territoryTypeRowId, Vector3 destination)
+    internal bool ShouldPreferNpcInteraction(string fateKey, string fateName, uint territoryTypeRowId, Vector3 destination)
         => this.ResolveFateModule(fateKey, fateName, territoryTypeRowId, destination).Hints.PreferNpcInteraction;
 
     private static string GetNpcFateActionEngineDisplayName(NpcFateActionEngineKind engine)
@@ -121,7 +122,7 @@ public sealed partial class MainWindow
             return cached;
         }
 
-        var tokens = FateInteractionKeywordRegex
+        var tokens = FateConstants.InteractionKeywordRegex
             .Matches(fateName)
             .Select(match => match.Value.ToLowerInvariant())
             .Distinct(StringComparer.OrdinalIgnoreCase)

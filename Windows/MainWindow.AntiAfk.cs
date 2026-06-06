@@ -5,7 +5,7 @@ namespace iFate.Windows;
 public sealed partial class MainWindow
 {
     private const double AntiAfkCommandIntervalSeconds = 240d;
-    private static readonly string AntiAfkKeepAliveCommand = "/status off";
+    private static readonly string AntiAfkKeepAliveCommand = "/busy off";
 
     private DateTime lastAntiAfkCommandUtc = DateTime.MinValue;
     private DateTime lastAntiAfkFailureUtc = DateTime.MinValue;

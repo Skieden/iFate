@@ -1,6 +1,7 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using iFate.Content;
+using static iFate.Windows.FateDisplayHelpers;
 
 namespace iFate.Windows;
 
@@ -66,7 +67,7 @@ public sealed partial class MainWindow
 
         foreach (var liveFate in this.visibleFates)
         {
-            var record = this.FindSightingRecord(liveFate.Key, liveFate.TerritoryTypeRowId, liveFate.Name);
+            var record = this.Sightings.FindSightingRecord(liveFate.Key, liveFate.TerritoryTypeRowId, liveFate.Name);
             var entry = this.BuildPlanningEntry(liveFate, record, recommendationIndex.TryGetValue(liveFate.Key, out var rank) ? rank : null);
             if (!this.ShouldShowPlanningEntry(entry))
             {
@@ -85,7 +86,7 @@ public sealed partial class MainWindow
                 continue;
             }
 
-            var liveMatch = this.FindVisibleSightingMatch(record);
+            var liveMatch = this.Sightings.FindVisibleSightingMatch(record);
             var entry = this.BuildPlanningEntry(liveMatch, record, null);
             if (!this.ShouldShowPlanningEntry(entry))
             {
@@ -125,7 +126,7 @@ public sealed partial class MainWindow
     {
         if (liveMatch is not null)
         {
-            var livePreparation = (record is not null && this.IsFreshPreparationSighting(record))
+            var livePreparation = (record is not null && this.Sightings.IsFreshPreparationSighting(record))
                 || IsPreparationState(liveMatch.StateLabel);
             var hasMap = this.TryBuildMapLink(liveMatch, out var mapId, out var mapCoordinates, out _);
             var nearestAetheryte = this.GetNearestAetheryteHint(liveMatch);
@@ -166,7 +167,7 @@ public sealed partial class MainWindow
         }
 
         record ??= new FateSightingRecord();
-        var storedPreparation = this.IsFreshPreparationSighting(record);
+        var storedPreparation = this.Sightings.IsFreshPreparationSighting(record);
         var freshnessScore = storedPreparation
         ? 120
         : record.LastSeenUtc >= DateTime.UtcNow.AddMinutes(-10)
@@ -530,7 +531,7 @@ public sealed partial class MainWindow
                 ImGui.BeginDisabled(entry.LiveMatch is null);
                 if (ImGui.SmallButton("Track"))
                 {
-                    this.TrackSighting(entry.LiveMatch!);
+                    this.Sightings.TrackSighting(entry.LiveMatch!);
                 }
                 ImGui.EndDisabled();
 
@@ -573,7 +574,7 @@ public sealed partial class MainWindow
         ImGui.BeginDisabled(entry.LiveMatch is null);
         if (ImGui.SmallButton("Track"))
         {
-            this.TrackSighting(entry.LiveMatch!);
+            this.Sightings.TrackSighting(entry.LiveMatch!);
         }
         ImGui.EndDisabled();
         ImGui.SameLine();
@@ -603,7 +604,7 @@ public sealed partial class MainWindow
 
         if (entry.Record is not null)
         {
-            this.OpenSightingOnMap(entry.Record);
+            this.Sightings.OpenSightingOnMap(entry.Record);
         }
     }
 
@@ -612,7 +613,7 @@ public sealed partial class MainWindow
         this.RecordManualActivity("Sharing", "Shared planning entry to chat", $"{entry.Name} from {entry.SourceLabel}.", entry.LiveMatch?.Key ?? entry.Record?.Key, entry.Name);
         if (entry.Record is not null)
         {
-            this.ShareSightingToChat(entry.Record, entry.LiveMatch);
+            this.Sightings.ShareSightingToChat(entry.Record, entry.LiveMatch);
             return;
         }
 

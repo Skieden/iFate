@@ -16,11 +16,11 @@
     <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
     <AssemblyName>iFate</AssemblyName>
     <RootNamespace>iFate</RootNamespace>
-    <Version>0.2.5-beta</Version>
+    <Version>0.2.6-beta</Version>
     <Author>Shi</Author>
     <Name>iFate</Name>
     <InternalName>iFate</InternalName>
-    <AssemblyVersion>0.2.5.0</AssemblyVersion>
+    <AssemblyVersion>0.2.6.0</AssemblyVersion>
     <Description>A modern Dalamud FATE companion focused on discovery, routing, and zone awareness.</Description>
     <Punchline>Track FATE activity with a cleaner in-game workflow.</Punchline>
     <RepoUrl>https://example.com/replace-with-your-repo</RepoUrl>
@@ -34,9 +34,6 @@
   <PropertyGroup Condition="'$(APPDATA)' != ''">
     <DalamudDevPluginRoot>$(APPDATA)\XIVLauncher</DalamudDevPluginRoot>
     <DalamudDevPluginDir>$(DalamudDevPluginRoot)\addon\Hooks\dev\$(InternalName)\</DalamudDevPluginDir>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
-    <OutputPath>$(APPDATA)\XIVLauncher\addon\Hooks\Dev\</OutputPath>
   </PropertyGroup>
   <PropertyGroup>
     <DalamudLibPath Condition="'$(DALAMUD_HOME)' != '' and Exists('$(DALAMUD_HOME)\Dalamud.dll')">$(DALAMUD_HOME)\</DalamudLibPath>
@@ -118,6 +115,9 @@
       <Private>false</Private>
     </Reference>
   </ItemGroup>
+  <Target Name="RequireDalamudDependencies" BeforeTargets="CoreCompile" Condition="'$(_DalamudDepsPresent)' != 'true'">
+    <Error Text="Dalamud dependencies were not found. Set DALAMUD_HOME to a Dalamud API 15 directory containing Dalamud.dll, FFXIVClientStructs.dll, Lumina.dll, and the related runtime assemblies before building iFate.csproj. Core/runtime/test projects can still build without this." />
+  </Target>
   <ItemGroup>
     <PackageReference Update="DotNet.ReproducibleBuilds" Version="2.0.2" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="7.0.0" />
@@ -125,6 +125,11 @@
   <ItemGroup>
     <ProjectReference Include="iFate.Core\iFate.Core.csproj" />
     <ProjectReference Include="iFate.Runtime\iFate.Runtime.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="assets\ifate-icon.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="Services\IIpcProvider.cs" />
