@@ -27,4 +27,19 @@ pluginconfigs_listing.json
 proposed_changes_report.md
 *.bak
 
+# Local extraction/build scratch files
+build_*.txt
+extract_*.js
+extract_*.js.out
+extract_*.out
+clean_movement.js
+fix_mainwindow_ctor.js
+gen_*.js
+generate.js
+parse.js
+facade.txt
+nonui.txt
+ui.txt
+FindTypes2.exe
+
 .fake

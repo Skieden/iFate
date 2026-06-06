@@ -17,10 +17,6 @@
     <NoWarn>$(NoWarn);CA1416;CS1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\iFate.csproj" ReferenceOutputAssembly="false" />
     <EmbeddedResource Include="..\artifacts\plugin\$(Configuration)\iFate\latest.zip" Condition="Exists('..\\artifacts\\plugin\\$(Configuration)\\iFate\\latest.zip')" LogicalName="InstallerPayload.latest.zip" />
-    <ProjectReference Include="..\iFate.csproj">
-      <Name>iFate</Name>
-    </ProjectReference>
   </ItemGroup>
 </Project>

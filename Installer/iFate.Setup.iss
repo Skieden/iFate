@@ -47,7 +47,7 @@ CloseApplications=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-WelcomeLabel2=This bootstrapper launches the embedded iFate installer, which detects XIVLauncher/Dalamud automatically and installs iFate as a dev plugin.
+WelcomeLabel2=This bootstrapper launches the embedded iFate installer, which detects XIVLauncher/Dalamud automatically and registers iFate as a dev plugin.
 
 [Files]
 Source: "{#InstallerExePath}"; Flags: dontcopy
