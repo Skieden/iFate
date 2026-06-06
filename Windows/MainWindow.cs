@@ -155,7 +155,6 @@ public sealed partial class MainWindow : Window, IDisposable
         this.diagnostics = dependencies.Diagnostics;
         this.activityJournal = dependencies.ActivityJournal;
         this.secureConfiguration = new SecureConfigurationService();
-        try { this.LoadBundledMapFallbacks(); } catch { }
         this.teleportController = dependencies.TeleportController ?? new TeleportController();
         this.teleportOrchestrator = new TeleportOrchestrator(this.teleportController);
         this.teleportManager = new TeleportManager(this.teleportOrchestrator);
@@ -202,7 +201,6 @@ public sealed partial class MainWindow : Window, IDisposable
         this.wrathComboCombatStart = new WrathComboCombatStartHandler(this.wrathComboIpc);
         this.nativeCombatStart = new NativeCombatStartHandler(() => this.NativeCombat.GetCurrentNativeCombatProfile()?.Label);
         
-        try { iFate.Services.TelepoAdapter.BindToRuntime(); } catch { }
         this.chatGui.CheckMessageHandled += this.OnChatMessageHandled;
         this.framework.Update += this.OnFrameworkUpdate;
         this.namePlateGui.OnPostDataUpdate += this.OnNamePlateDataUpdate;
@@ -211,13 +209,6 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             // Apply configured processor core limit immediately at startup
             this.ApplyProcessorCoreLimit();
-        }
-        catch { }
-
-        try
-        {
-            // Auto-populate progress key -> item id mappings for known campaigns
-            this.PopulateProgressKeyItemMappingsFromDataManager();
         }
         catch { }
 

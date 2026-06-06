@@ -62,7 +62,8 @@ public sealed class ActivityJournal : IDisposable
     private readonly Configuration? configuration;
     private long nextSequence;
     private int nextId;
-    private DateTime lastFilePruneUtc = DateTime.MinValue;
+    private DateTime lastFilePruneUtc;
+    private bool filePruneQueued;
     private bool disposed;
 
     public ActivityJournal(string configDirectory, IPluginLog pluginLog, Configuration? configuration = null)
@@ -72,11 +73,7 @@ public sealed class ActivityJournal : IDisposable
         Directory.CreateDirectory(configDirectory);
         this.logFilePath = Path.Combine(configDirectory, "activity-journal.jsonl");
         this.retentionWindow = TimeSpan.FromHours(this.configuration?.ActivityJournalRetentionHours ?? 12);
-
-        lock (this.gate)
-        {
-            this.RunRetentionSweepUnsafe(DateTime.UtcNow, forceFilePrune: true);
-        }
+        this.lastFilePruneUtc = DateTime.UtcNow;
     }
 
     public void SetRetentionHours(int hours)
@@ -329,6 +326,12 @@ public sealed class ActivityJournal : IDisposable
         }
 
         this.lastFilePruneUtc = now;
+        if (!forceFilePrune)
+        {
+            this.QueueFilePruneUnsafe(cutoffUtc);
+            return;
+        }
+
         try
         {
             this.FlushPendingEntriesUnsafe();
@@ -342,6 +345,46 @@ public sealed class ActivityJournal : IDisposable
         {
             this.pluginLog.Warning(ex, "Failed to prune old activity journal entries from {Path}", this.logFilePath);
         }
+    }
+
+    private void QueueFilePruneUnsafe(DateTime cutoffUtc)
+    {
+        if (this.filePruneQueued || this.disposed)
+        {
+            return;
+        }
+
+        this.filePruneQueued = true;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                lock (this.gate)
+                {
+                    if (this.disposed)
+                    {
+                        return;
+                    }
+
+                    this.FlushPendingEntriesUnsafe();
+                    this.PruneExpiredFileUnsafe(cutoffUtc);
+                }
+            }
+            catch (IOException ex) when (IsSharingViolation(ex))
+            {
+            }
+            catch (Exception ex)
+            {
+                this.pluginLog.Warning(ex, "Failed to prune old activity journal entries from {Path}", this.logFilePath);
+            }
+            finally
+            {
+                lock (this.gate)
+                {
+                    this.filePruneQueued = false;
+                }
+            }
+        });
     }
 
     private void TrimExpiredEntriesUnsafe(DateTime cutoffUtc)

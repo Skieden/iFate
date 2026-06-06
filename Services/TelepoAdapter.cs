@@ -36,17 +36,15 @@ public static class TelepoAdapter
             {
                 return overrideTeleport(aetheryteId);
             }
-            // If override provided (tests), use it first.
-            if (overrideTeleport is not null)
-            {
-                return overrideTeleport(aetheryteId);
-            }
 
-            // If a runtime invoker was bound, attempt with retry/backoff.
             if (runtimeInvoker is null)
             {
-                logger?.Information("TelepoAdapter: no runtime invoker available");
-                return false;
+                BindToRuntime();
+                if (runtimeInvoker is null)
+                {
+                    logger?.Information("TelepoAdapter: no runtime invoker available");
+                    return false;
+                }
             }
 
             var attempt = 0;

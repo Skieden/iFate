@@ -205,6 +205,7 @@
     <Compile Remove="Installer\**\*.cs" />
     <Compile Remove="TelemetryCollector\**\*.cs" />
     <Compile Remove="Tests\**\*.cs" />
+    <Compile Remove="Tests.Core\**\*.cs" />
     <Compile Remove="tools\**\*.cs" />
   </ItemGroup>
 </Project>
