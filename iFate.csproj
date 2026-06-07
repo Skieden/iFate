@@ -193,19 +193,17 @@
       <DevPayload Include="$(OutputPath)$(AssemblyName).dll" Condition="Exists('$(OutputPath)$(AssemblyName).dll')" />
       <DevPayload Include="$(OutputPath)$(AssemblyName).deps.json" Condition="Exists('$(OutputPath)$(AssemblyName).deps.json')" />
       <DevPayload Include="$(OutputPath)$(InternalName).json" Condition="Exists('$(OutputPath)$(InternalName).json')" />
+      <DevPayload Include="$(OutputPath)$(InternalName)\latest.zip" Condition="Exists('$(OutputPath)$(InternalName)\latest.zip')" />
       <DevPayload Include="@(ReferenceCopyLocalPaths)" />
     </ItemGroup>
     <Copy SourceFiles="@(DevPayload)" DestinationFolder="$(DalamudDevPluginDir)" SkipUnchangedFiles="false" Condition="'@(DevPayload)' != ''" />
   </Target>
-  <!-- Exclude decompiled inspection artifacts from the build -->
+  <!-- Exclude development-only source trees from the plugin build. -->
   <ItemGroup>
     <Compile Remove="_upstream_questionable\**\*.cs" />
     <Compile Remove="gbr_decompiled\**\*.cs" />
     <Compile Remove="third_party_sources\**\*.cs" />
-    <Compile Remove="Installer\**\*.cs" />
-    <Compile Remove="TelemetryCollector\**\*.cs" />
     <Compile Remove="Tests\**\*.cs" />
     <Compile Remove="Tests.Core\**\*.cs" />
-    <Compile Remove="tools\**\*.cs" />
   </ItemGroup>
 </Project>

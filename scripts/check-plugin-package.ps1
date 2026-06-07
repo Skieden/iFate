@@ -65,8 +65,6 @@ try {
         'obj\*',
         'Tests\*',
         'Tests.Core\*',
-        'Installer\*',
-        'TelemetryCollector\*',
         'AnimusBooks\*',
         'AetherAttuner\*',
         'CrafterGathererArmoury\*',

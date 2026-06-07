@@ -11,7 +11,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\iFate.csproj" Aliases="global,iFatePlugin" />
-    <ProjectReference Include="..\TelemetryCollector\TelemetryCollector.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(DALAMUD_HOME)' != '' and Exists('$(DALAMUD_HOME)\Dalamud.dll')">
     <Reference Include="Dalamud">
@@ -47,6 +46,5 @@
     <PackageReference Include="xunit.analyzers" Version="1.25.0" PrivateAssets="all" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.4.0" />
-    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.5" />
   </ItemGroup>
 </Project>

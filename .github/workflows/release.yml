@@ -111,7 +111,13 @@ jobs:
 
       - name: Run test suite
         shell: pwsh
-        run: dotnet test .\Tests\iFate.Tests\iFate.Tests.csproj -c Release --no-restore --verbosity minimal
+        run: dotnet test .\Tests\iFate.Tests.csproj -c Release --no-restore --verbosity minimal
+
+      - name: Build plugin package
+        shell: pwsh
+        run: |
+          dotnet build .\iFate.csproj -c Release --no-restore --verbosity minimal
+          .\scripts\check-plugin-package.ps1
 
       - name: Extract release notes from changelog
         id: notes
@@ -130,50 +136,6 @@ jobs:
           Set-Content -Path $notesPath -Value $match.Value.Trim() -Encoding utf8
           "notes_path=$notesPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
-      - name: Install Inno Setup 6
-        shell: pwsh
-        run: choco install innosetup --no-progress -y
-
-      - name: Prepare optional code-signing certificate
-        id: signing
-        shell: pwsh
-        env:
-          WINDOWS_CODESIGN_PFX_BASE64: ${{ secrets.WINDOWS_CODESIGN_PFX_BASE64 }}
-          WINDOWS_CODESIGN_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_PASSWORD }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_PFX_BASE64)) {
-            "enabled=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-            exit 0
-          }
-
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_PASSWORD)) {
-            throw 'WINDOWS_CODESIGN_PASSWORD must be set when WINDOWS_CODESIGN_PFX_BASE64 is provided.'
-          }
-
-          $certificatePath = Join-Path $env:RUNNER_TEMP 'ifate-codesign.pfx'
-          [System.IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_CODESIGN_PFX_BASE64))
-          "enabled=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-          "certificate_path=$certificatePath" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-
-      - name: Build raw installer and setup wrapper
-        shell: pwsh
-        env:
-          WINDOWS_CODESIGN_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_PASSWORD }}
-          WINDOWS_CODESIGN_TIMESTAMP_URL: ${{ vars.WINDOWS_CODESIGN_TIMESTAMP_URL }}
-        run: |
-          $params = @{}
-
-          if ('${{ steps.signing.outputs.enabled }}' -eq 'true') {
-            $params.CertificatePath = '${{ steps.signing.outputs.certificate_path }}'
-            $params.CertificatePassword = $env:WINDOWS_CODESIGN_PASSWORD
-
-            if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_TIMESTAMP_URL)) {
-              $params.TimestampUrl = $env:WINDOWS_CODESIGN_TIMESTAMP_URL
-            }
-          }
-
-          & .\Installer\build-setup.ps1 @params
-
       - name: Stage release assets
         id: stage
         shell: pwsh
@@ -183,24 +145,12 @@ jobs:
           New-Item -ItemType Directory -Path $artifactDir -Force | Out-Null
 
           $pluginZip = Join-Path $PWD 'artifacts\plugin\Release\iFate\latest.zip'
-          $rawInstaller = Join-Path $PWD 'Installer\bin\Release\net10.0-windows\win-x64\publish\iFate.Installer.exe'
-          $setupInstaller = Join-Path $PWD ("Installer\dist\iFate-Setup-$version.exe")
 
           if (-not (Test-Path $pluginZip)) {
             throw "Plugin package not found: $pluginZip"
           }
 
-          if (-not (Test-Path $rawInstaller)) {
-            throw "Raw installer not found: $rawInstaller"
-          }
-
-          if (-not (Test-Path $setupInstaller)) {
-            throw "Setup wrapper not found: $setupInstaller"
-          }
-
           Copy-Item $pluginZip (Join-Path $artifactDir ("iFate-$version-latest.zip")) -Force
-          Copy-Item $rawInstaller (Join-Path $artifactDir ("iFate.Installer-$version-win-x64.exe")) -Force
-          Copy-Item $setupInstaller (Join-Path $artifactDir ("iFate-Setup-$version.exe")) -Force
 
           "artifact_glob=artifacts/*" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
@@ -220,7 +170,3 @@ jobs:
           files: |
             ${{ steps.stage.outputs.artifact_glob }}
 
-      - name: Remove temporary code-signing certificate
-        if: always() && steps.signing.outputs.enabled == 'true'
-        shell: pwsh
-        run: Remove-Item '${{ steps.signing.outputs.certificate_path }}' -Force -ErrorAction SilentlyContinue

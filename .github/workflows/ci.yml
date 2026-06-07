@@ -25,13 +25,11 @@ jobs:
       - name: Restore core projects
         run: |
           dotnet restore iFate.Core/iFate.Core.csproj
-          dotnet restore TelemetryCollector/TelemetryCollector.csproj
           dotnet restore Tests.Core/iFate.Core.Tests.csproj
 
       - name: Build core projects (Treat warnings as errors)
         run: |
           dotnet build iFate.Core/iFate.Core.csproj -c Release -p:TreatWarningsAsErrors=true --no-restore
-          dotnet build TelemetryCollector/TelemetryCollector.csproj -c Release -p:TreatWarningsAsErrors=true --no-restore
           dotnet build Tests.Core/iFate.Core.Tests.csproj -c Release -p:TreatWarningsAsErrors=true --no-restore
 
       - name: Guard runtime-coupled tests
