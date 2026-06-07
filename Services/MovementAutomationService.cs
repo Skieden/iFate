@@ -20,7 +20,7 @@ namespace iFate.Services;
 internal sealed class MovementAutomationService : IDisposable
 {
     private readonly MainWindow mainWindow;
-    
+
     public MovementAutomationService(ServiceContainer services)
     {
         this.mainWindow = services.GetRequiredService<MainWindow>();
@@ -28,7 +28,7 @@ internal sealed class MovementAutomationService : IDisposable
             new DefaultIpcProvider(services.GetRequiredService<IDalamudPluginInterface>()),
             new DefaultPluginLogAdapter(services.GetRequiredService<IPluginLog>()));
     }
-    
+
     public void Dispose()
     {
         this.DisposeMovementController();

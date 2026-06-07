@@ -127,7 +127,7 @@ public sealed class Plugin : IDalamudPlugin, IAsyncDisposable
             this.diagnostics,
             this.activityJournal));
         services.Register<MainWindow>(this.mainWindow);
-        
+
         this.fateAutomation = new FateAutomationService(services);
         services.Register<FateAutomationService>(this.fateAutomation);
 
@@ -195,7 +195,7 @@ public sealed class Plugin : IDalamudPlugin, IAsyncDisposable
     public string Name => "iFate";
 
     public Configuration Configuration { get; }
-    
+
     internal FateInteractionContext FateContext { get; } = new FateInteractionContext();
 
     private void ReportStartupMigrationFailure(IPluginLog pluginLog, string operation, Exception exception)

@@ -698,5 +698,5 @@ internal sealed class RoutePlannerService
         return ($"Rotate to {targetZoneName} and run {top.Fate.Name}", $"Top score {top.Score} ({top.Reason}).");
     }
 
-    
+
 }

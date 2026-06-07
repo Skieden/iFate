@@ -9,7 +9,7 @@ namespace iFate.Windows;
 
 public sealed partial class MainWindow
 {
-private void DrawRoutePlannerTab()
+    private void DrawRoutePlannerTab()
     {
         this.RoutePlanner.EnsureRoutePlannerLoaded();
         if (this.RoutePlanner.routePlannerState is null)

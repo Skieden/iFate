@@ -200,7 +200,7 @@ public sealed partial class MainWindow : Window, IDisposable
         this.rotationSolverCombatStart = new RotationSolverCombatStartHandler(this.rotationSolverIpc);
         this.wrathComboCombatStart = new WrathComboCombatStartHandler(this.wrathComboIpc);
         this.nativeCombatStart = new NativeCombatStartHandler(() => this.NativeCombat.GetCurrentNativeCombatProfile()?.Label);
-        
+
         this.chatGui.CheckMessageHandled += this.OnChatMessageHandled;
         this.framework.Update += this.OnFrameworkUpdate;
         this.namePlateGui.OnPostDataUpdate += this.OnNamePlateDataUpdate;

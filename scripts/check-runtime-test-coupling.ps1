@@ -12,6 +12,7 @@ $allowedDalamudReferenceFile = Join-Path $testsPath "DpapiAndQueueTests.cs"
 $allowedSkipMarker = "Integration test requires Dalamud runtime assembly resolution inside test host."
 $allowedRuntimeCoupledFiles = @(
     (Join-Path $testsPath "DpapiAndQueueTests.cs"),
+    (Join-Path $testsPath "MainWindowStartupTests.cs"),
     (Join-Path $testsPath "IpcIntegration\RuntimeIntegrationTests.cs"),
     (Join-Path $testsPath "IpcMocks\LocalIpcInterfaces.cs"),
     (Join-Path $testsPath "IpcMocks\MovementIpcAdditionalTests.cs"),

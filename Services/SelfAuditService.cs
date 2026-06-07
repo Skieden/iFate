@@ -39,10 +39,10 @@ public sealed class SelfAuditService : IDisposable
         try
         {
             StopPeriodicAudit();
-            this.periodicTimer = new Timer(_ => 
-            { 
-                try { RunAudit(); } 
-                catch (Exception ex) { this.pluginLog?.Warning(ex, "SelfAuditService: periodic audit failed"); } 
+            this.periodicTimer = new Timer(_ =>
+            {
+                try { RunAudit(); }
+                catch (Exception ex) { this.pluginLog?.Warning(ex, "SelfAuditService: periodic audit failed"); }
             }, null, TimeSpan.Zero, interval);
         }
         catch (Exception ex)
@@ -53,11 +53,11 @@ public sealed class SelfAuditService : IDisposable
 
     public void StopPeriodicAudit()
     {
-        try 
-        { 
-            this.periodicTimer?.Dispose(); 
-            this.periodicTimer = null; 
-        } 
+        try
+        {
+            this.periodicTimer?.Dispose();
+            this.periodicTimer = null;
+        }
         catch (Exception ex)
         {
             this.pluginLog?.Warning(ex, "SelfAuditService: StopPeriodicAudit failed");
@@ -119,10 +119,10 @@ public sealed class SelfAuditService : IDisposable
             var opts = new JsonSerializerOptions { WriteIndented = true };
             File.WriteAllText(outPath, JsonSerializer.Serialize(obj, opts));
 
-            try 
-            { 
-                this.activityJournal?.Record(ActivityJournalOrigin.System, "SelfAudit", "Run", outPath); 
-            } 
+            try
+            {
+                this.activityJournal?.Record(ActivityJournalOrigin.System, "SelfAudit", "Run", outPath);
+            }
             catch (Exception ex)
             {
                 this.pluginLog?.Warning(ex, "SelfAuditService: Failed to record activity journal");
@@ -131,10 +131,10 @@ public sealed class SelfAuditService : IDisposable
         }
         catch (Exception ex)
         {
-            try 
-            { 
-                this.diagnostics.ReportError("SelfAudit", "Audit failed.", ex, mirrorToExternalLog: true); 
-            } 
+            try
+            {
+                this.diagnostics.ReportError("SelfAudit", "Audit failed.", ex, mirrorToExternalLog: true);
+            }
             catch (Exception dex)
             {
                 this.pluginLog?.Warning(dex, "SelfAuditService: Failed to report diagnostic error");
@@ -200,10 +200,10 @@ public sealed class SelfAuditService : IDisposable
 
     public void Dispose()
     {
-        try 
-        { 
-            this.periodicTimer?.Dispose(); 
-        } 
+        try
+        {
+            this.periodicTimer?.Dispose();
+        }
         catch (Exception ex)
         {
             this.pluginLog?.Warning(ex, "SelfAuditService: Dispose failed");

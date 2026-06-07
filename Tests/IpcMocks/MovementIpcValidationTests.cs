@@ -12,7 +12,7 @@ namespace iFate.Tests.IpcMocks
         {
             var fake = new MovementIpcProviderFake();
             var mi = new iFate.MovementIpc(fake, null);
-            var res = mi.PathfindCancelable(new Vector3(float.NaN, 0, 0), new Vector3(0,0,0), false, CancellationToken.None);
+            var res = mi.PathfindCancelable(new Vector3(float.NaN, 0, 0), new Vector3(0, 0, 0), false, CancellationToken.None);
             Assert.Null(res);
         }
 
@@ -21,7 +21,7 @@ namespace iFate.Tests.IpcMocks
         {
             var fake = new MovementIpcProviderFake();
             var mi = new iFate.MovementIpc(fake, null);
-            var bad = new List<Vector3> { new Vector3(float.NaN,0,0) };
+            var bad = new List<Vector3> { new Vector3(float.NaN, 0, 0) };
             Assert.False(mi.MoveTo(bad, false));
             Assert.False(mi.MoveTo(null, false));
         }

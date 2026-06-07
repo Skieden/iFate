@@ -75,6 +75,7 @@ namespace iFate.Tests
         [Fact]
         public System.Threading.Tasks.Task FlushFailure_Requeues_WhenDalamudRuntimeAvailable()
         {
+            // Integration test requires Dalamud runtime assembly resolution inside test host.
             var pluginLogInterface = TryResolveDalamudType("Dalamud.Plugin.Services.IPluginLog");
             return pluginLogInterface is null
                 ? System.Threading.Tasks.Task.CompletedTask
