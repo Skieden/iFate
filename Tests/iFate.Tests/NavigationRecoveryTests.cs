@@ -1,9 +1,9 @@
-using System;
+﻿using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Threading;
-using System.Collections.Generic;
-using Xunit;
 using iFate.Services;
+using Xunit;
 
 namespace iFate.Tests;
 

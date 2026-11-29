@@ -5,9 +5,11 @@ namespace iFate.Tests;
 public class ConfigurationSanityTests
 {
     [Fact]
-    public void Placeholder_Sanity()
+    public void NewConfiguration_UsesLatestMigrationVersion()
     {
-        // basic placeholder so the test project exercises the compile-time model
-        Assert.True(true);
+        var configuration = new Configuration();
+
+        Assert.Equal(37, configuration.Version);
     }
 }
+

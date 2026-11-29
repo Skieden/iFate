@@ -1,6 +1,6 @@
-using System.Numerics;
-using Xunit;
+﻿using System.Numerics;
 using iFate.Services;
+using Xunit;
 
 namespace iFate.Tests.IpcMocks
 {

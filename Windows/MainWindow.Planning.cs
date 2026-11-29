@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using iFate.Content;
 using static iFate.Windows.FateDisplayHelpers;
@@ -403,8 +403,11 @@ public sealed partial class MainWindow
 
         foreach (var entry in zoneEntries)
         {
-            var normalizedX = Math.Clamp(entry.MapCoordinates.X / 42f, 0.08f, 0.92f);
-            var normalizedY = Math.Clamp(entry.MapCoordinates.Y / 42f, 0.08f, 0.92f);
+            if (entry.MapId != zoneEntries[0].MapId) continue;
+            var projection = this.dataManager.GetExcelSheet<Lumina.Excel.Sheets.Map>()?.GetRowOrDefault(entry.MapId);
+            var uv = projection is { } map ? ZoneMapProjection.MapToUv(entry.MapCoordinates, map.SizeFactor) : new Vector2(.5f);
+            var normalizedX = Math.Clamp(uv.X, 0f, 1f);
+            var normalizedY = Math.Clamp(uv.Y, 0f, 1f);
             var markerPosition = new Vector2(
                 left + ((right - left) * normalizedX),
                 top + ((bottom - top) * normalizedY));

@@ -1,7 +1,7 @@
-using Dalamud.Game.Inventory;
+﻿﻿using Dalamud.Game.Inventory;
 using FFXIVClientStructs.FFXIV.Client.Game;
-using GamePlayerState = FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState;
 using iFate.Services;
+using GamePlayerState = FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState;
 
 namespace iFate.Windows;
 

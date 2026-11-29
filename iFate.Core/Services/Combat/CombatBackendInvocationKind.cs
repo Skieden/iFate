@@ -1,4 +1,4 @@
-namespace iFate.Services.Combat;
+﻿namespace iFate.Services.Combat;
 
 public enum CombatBackendInvocationKind
 {

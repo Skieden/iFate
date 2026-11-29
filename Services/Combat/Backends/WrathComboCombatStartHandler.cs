@@ -117,6 +117,12 @@ internal sealed class WrathComboCombatStartHandler
                 CurrentJobReady: currentJobReady);
         }
 
+        if (!currentJobReady)
+        {
+            _ = this.releaseControl(lease);
+            return new WrathComboCombatStartResult(false,null,"Wrath Combo current-job rotation is not ready; handoff deferred.",true,autoRotationReady,false);
+        }
+
         return new WrathComboCombatStartResult(
             Started: true,
             Lease: lease,

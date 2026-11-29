@@ -1,15 +1,15 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using System.Threading;
+
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using iFate.Services.Persistence;
 
 namespace iFate.Services;
 
-public sealed class SelfAuditService : IDisposable
+public sealed class SelfAuditService
 {
     private readonly IDalamudPluginInterface pluginInterface;
     private readonly RuntimeDiagnostics diagnostics;
@@ -17,7 +17,6 @@ public sealed class SelfAuditService : IDisposable
     private readonly IPluginLog? pluginLog;
     private readonly MovementIpc movementIpc;
     private readonly Configuration? configuration;
-    private Timer? periodicTimer;
 
     public SelfAuditService(
         IDalamudPluginInterface pluginInterface,
@@ -34,36 +33,6 @@ public sealed class SelfAuditService : IDisposable
         this.movementIpc = new MovementIpc(new DefaultIpcProvider(pluginInterface), new DefaultPluginLogAdapter(pluginLog));
     }
 
-    public void StartPeriodicAudit(TimeSpan interval)
-    {
-        try
-        {
-            StopPeriodicAudit();
-            this.periodicTimer = new Timer(_ =>
-            {
-                try { RunAudit(); }
-                catch (Exception ex) { this.pluginLog?.Warning(ex, "SelfAuditService: periodic audit failed"); }
-            }, null, TimeSpan.Zero, interval);
-        }
-        catch (Exception ex)
-        {
-            this.pluginLog?.Warning(ex, "SelfAuditService: StartPeriodicAudit failed");
-        }
-    }
-
-    public void StopPeriodicAudit()
-    {
-        try
-        {
-            this.periodicTimer?.Dispose();
-            this.periodicTimer = null;
-        }
-        catch (Exception ex)
-        {
-            this.pluginLog?.Warning(ex, "SelfAuditService: StopPeriodicAudit failed");
-        }
-    }
-
     public string RunAudit()
     {
         try
@@ -76,8 +45,6 @@ public sealed class SelfAuditService : IDisposable
 
             var probePath = Path.GetFullPath(baseDir);
             var probeExists = false;
-            var telemetryExists = File.Exists(CombatTelemetryStore.GetTelemetryPath(probePath))
-                || File.Exists(CombatTelemetryStore.GetSummaryPath(probePath));
 
             var movement = new
             {
@@ -95,7 +62,6 @@ public sealed class SelfAuditService : IDisposable
                 BossModCombatPresetName = this.configuration?.BossModCombatPresetName ?? string.Empty
             };
 
-            var telemetrySummary = SafeReadJsonFile(CombatTelemetryStore.GetSummaryPath(probePath));
             var probeJson = SafeReadProbeJson(probePath);
 
             var obj = new
@@ -104,8 +70,6 @@ public sealed class SelfAuditService : IDisposable
                 Config = configSnapshot,
                 Movement = movement,
                 ProbeFilesPresent = probeExists,
-                TelemetryFilesPresent = telemetryExists,
-                TelemetrySummary = telemetrySummary,
                 ProbeJson = probeJson,
                 Diagnostics = new
                 {
@@ -140,26 +104,6 @@ public sealed class SelfAuditService : IDisposable
                 this.pluginLog?.Warning(dex, "SelfAuditService: Failed to report diagnostic error");
             }
             return string.Empty;
-        }
-    }
-
-    private object? SafeReadJsonFile(string path)
-    {
-        try
-        {
-            if (!File.Exists(path)) return null;
-            var fi = new FileInfo(path);
-            return new
-            {
-                FileName = Path.GetFileName(path),
-                Length = fi.Length,
-                LastModifiedUtc = fi.LastWriteTimeUtc
-            };
-        }
-        catch (Exception ex)
-        {
-            this.pluginLog?.Warning(ex, "SelfAuditService: SafeReadJsonFile failed for {Path}", path);
-            return null;
         }
     }
 
@@ -198,15 +142,5 @@ public sealed class SelfAuditService : IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        try
-        {
-            this.periodicTimer?.Dispose();
-        }
-        catch (Exception ex)
-        {
-            this.pluginLog?.Warning(ex, "SelfAuditService: Dispose failed");
-        }
-    }
+
 }

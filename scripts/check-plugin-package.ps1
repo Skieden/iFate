@@ -1,5 +1,6 @@
 param(
-    [string] $OutputDir = (Join-Path $PSScriptRoot '..\bin\x64\Release')
+    [string] $OutputDir = (Join-Path $PSScriptRoot '..\bin\x64\Release'),
+    [string] $ExpectedVersion = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,7 +17,8 @@ $requiredFiles = @(
     "$pluginName.deps.json",
     "$pluginName.json",
     "$pluginName.Core.dll",
-    "$pluginName.Runtime.dll"
+    "$pluginName.Runtime.dll",
+    "images\icon.png"
 )
 
 foreach ($fileName in $requiredFiles) {
@@ -32,6 +34,14 @@ foreach ($fileName in $requiredFiles) {
 
 $manifestPath = Join-Path $resolvedOutputDir "$pluginName.json"
 $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
+if ([string]::IsNullOrWhiteSpace($ExpectedVersion)) {
+    $ExpectedVersion = (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..\iFate.json') | ConvertFrom-Json).AssemblyVersion
+}
+if ([version]$manifest.AssemblyVersion -ne [version]$ExpectedVersion) {
+    throw "Output manifest version $($manifest.AssemblyVersion) does not match expected $ExpectedVersion."
+}
+$dllVersion = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $resolvedOutputDir 'iFate.dll')).Version
+if ($dllVersion -ne [version]$ExpectedVersion) { throw "Output DLL version $dllVersion does not match expected $ExpectedVersion." }
 if ($manifest.InternalName -ne $pluginName) {
     throw "Manifest InternalName was '$($manifest.InternalName)', expected '$pluginName'."
 }
@@ -56,6 +66,13 @@ try {
     foreach ($fileName in $requiredFiles) {
         if ($entries -notcontains $fileName) {
             throw "Package zip is missing required entry: $fileName"
+        }
+        $entry = $zip.Entries | Where-Object { $_.FullName.Replace('/', '\') -eq $fileName } | Select-Object -First 1
+        $entryStream = $entry.Open()
+        try { $packageHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($entryStream)) }
+        finally { $entryStream.Dispose() }
+        if ($packageHash -ne (Get-FileHash -LiteralPath (Join-Path $resolvedOutputDir $fileName) -Algorithm SHA256).Hash) {
+            throw "Package entry differs from the current build output: $fileName"
         }
     }
 

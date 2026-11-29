@@ -43,3 +43,6 @@ ui.txt
 FindTypes2.exe
 
 .fake
+
+# Published installer binaries
+installer/publish-*/

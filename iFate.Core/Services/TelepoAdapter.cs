@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace iFate.Services;
 
@@ -9,23 +9,9 @@ namespace iFate.Services;
 public static class TelepoAdapter
 {
     private static Func<int, bool>? overrideTeleport;
-    private static int maxAttempts = 1;
-    private static TimeSpan initialDelay = TimeSpan.Zero;
-    private static IPluginLogProxy? logger;
-
     public static void OverrideTeleport(Func<int, bool>? func)
     {
         overrideTeleport = func;
-    }
-
-    /// <summary>
-    /// Configure runtime behavior for TelepoAdapter in production. Safe to call from plugin init.
-    /// </summary>
-    public static void Configure(int maxAttemptsArg, TimeSpan initialDelayArg, IPluginLogProxy? log = null)
-    {
-        maxAttempts = Math.Max(1, maxAttemptsArg);
-        initialDelay = initialDelayArg;
-        logger = log;
     }
 
     public static bool Teleport(int aetheryteId)
@@ -33,45 +19,16 @@ public static class TelepoAdapter
         try
         {
             if (overrideTeleport is not null)
-            {
                 return overrideTeleport(aetheryteId);
-            }
 
             if (runtimeInvoker is null)
             {
                 BindToRuntime();
                 if (runtimeInvoker is null)
-                {
-                    logger?.Information("TelepoAdapter: no runtime invoker available");
                     return false;
-                }
             }
 
-            var attempt = 0;
-            var delay = initialDelay;
-            while (attempt < maxAttempts)
-            {
-                attempt++;
-                try
-                {
-                    var ok = runtimeInvoker.InvokeTeleport(aetheryteId);
-                    if (ok) return true;
-                }
-                catch (Exception ex)
-                {
-                    logger?.Warning(ex, "TelepoAdapter: teleport attempt {0} failed", attempt);
-                }
-
-                if (attempt < maxAttempts && delay > TimeSpan.Zero)
-                {
-                    try { System.Threading.Thread.Sleep(delay); } catch { }
-                    // exponential backoff
-                    delay = TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, TimeSpan.FromSeconds(5).Ticks));
-                }
-            }
-
-            logger?.Information("TelepoAdapter: all attempts failed");
-            return false;
+            return runtimeInvoker.InvokeTeleport(aetheryteId);
         }
         catch
         {
@@ -145,7 +102,6 @@ public static class TelepoAdapter
             var tele = tpType.GetMethod("Teleport", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 
             runtimeInvoker = new RuntimeInvoker(inst, update, tele);
-            logger?.Information("TelepoAdapter: runtime invoker bound to Telepo");
         }
         catch
         {

@@ -1,7 +1,7 @@
+﻿using System;
+using System.Reflection;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
-using System;
-using System.Reflection;
 
 namespace iFate.Services;
 
@@ -21,8 +21,9 @@ public static class IpcSubscriberHelper
             var obj = provider?.GetSubscriber(label, typeof(TResult));
             return obj as ICallGateSubscriber<TResult>;
         }
-        catch
+        catch (Exception ex)
         {
+            System.Diagnostics.Trace.TraceWarning("IpcSubscriberHelper.GetSubscriber failed for '{0}': {1}", label, ex.Message);
             return null;
         }
     }
@@ -34,8 +35,9 @@ public static class IpcSubscriberHelper
             var obj = provider?.GetSubscriber(label, typeof(T1), typeof(TResult));
             return obj as ICallGateSubscriber<T1, TResult>;
         }
-        catch
+        catch (Exception ex)
         {
+            System.Diagnostics.Trace.TraceWarning("IpcSubscriberHelper.GetSubscriber failed for '{0}': {1}", label, ex.Message);
             return null;
         }
     }
@@ -47,8 +49,9 @@ public static class IpcSubscriberHelper
             var obj = provider?.GetSubscriber(label, typeof(T1), typeof(T2), typeof(TResult));
             return obj as ICallGateSubscriber<T1, T2, TResult>;
         }
-        catch
+        catch (Exception ex)
         {
+            System.Diagnostics.Trace.TraceWarning("IpcSubscriberHelper.GetSubscriber failed for '{0}': {1}", label, ex.Message);
             return null;
         }
     }
@@ -60,8 +63,9 @@ public static class IpcSubscriberHelper
             var obj = provider?.GetSubscriber(label, typeof(T1), typeof(T2), typeof(T3), typeof(TResult));
             return obj as ICallGateSubscriber<T1, T2, T3, TResult>;
         }
-        catch
+        catch (Exception ex)
         {
+            System.Diagnostics.Trace.TraceWarning("IpcSubscriberHelper.GetSubscriber failed for '{0}': {1}", label, ex.Message);
             return null;
         }
     }
@@ -73,8 +77,9 @@ public static class IpcSubscriberHelper
             var obj = provider?.GetSubscriber(label, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(TResult));
             return obj as ICallGateSubscriber<T1, T2, T3, T4, TResult>;
         }
-        catch
+        catch (Exception ex)
         {
+            System.Diagnostics.Trace.TraceWarning("IpcSubscriberHelper.GetSubscriber failed for '{0}': {1}", label, ex.Message);
             return null;
         }
     }
@@ -86,8 +91,9 @@ public static class IpcSubscriberHelper
             var subscriber = pi.GetIpcSubscriber<TResult>(label);
             return subscriber;
         }
-        catch
+        catch (Exception ex)
         {
+            System.Diagnostics.Trace.TraceWarning("IpcSubscriberHelper.GetSubscriber failed for '{0}': {1}", label, ex.Message);
             return null;
         }
     }
@@ -98,8 +104,9 @@ public static class IpcSubscriberHelper
         {
             return pi.GetIpcSubscriber<T1, TResult>(label);
         }
-        catch
+        catch (Exception ex)
         {
+            System.Diagnostics.Trace.TraceWarning("IpcSubscriberHelper.GetSubscriber failed for '{0}': {1}", label, ex.Message);
             return null;
         }
     }
@@ -110,8 +117,9 @@ public static class IpcSubscriberHelper
         {
             return pi.GetIpcSubscriber<T1, T2, TResult>(label);
         }
-        catch
+        catch (Exception ex)
         {
+            System.Diagnostics.Trace.TraceWarning("IpcSubscriberHelper.GetSubscriber failed for '{0}': {1}", label, ex.Message);
             return null;
         }
     }
@@ -149,7 +157,10 @@ public static class IpcSubscriberHelper
                 result = subscriber.InvokeFunc();
                 return true;
             }
-            catch { }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning("IpcSubscriberHelper.TryInvoke failed: {0}", ex.Message);
+            }
         }
         result = default!;
         return false;
@@ -164,7 +175,10 @@ public static class IpcSubscriberHelper
                 subscriber.InvokeAction();
                 return true;
             }
-            catch { }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning("IpcSubscriberHelper.TryInvokeAction failed: {0}", ex.Message);
+            }
         }
         return false;
     }
@@ -178,7 +192,10 @@ public static class IpcSubscriberHelper
                 subscriber.InvokeAction(arg1);
                 return true;
             }
-            catch { }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning("IpcSubscriberHelper.TryInvokeAction failed: {0}", ex.Message);
+            }
         }
         return false;
     }
@@ -192,7 +209,10 @@ public static class IpcSubscriberHelper
                 subscriber.InvokeAction(arg1, arg2);
                 return true;
             }
-            catch { }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning("IpcSubscriberHelper.TryInvokeAction failed: {0}", ex.Message);
+            }
         }
         return false;
     }
@@ -203,6 +223,16 @@ public static class IpcSubscriberHelper
     /// Falls back to true when the subscriber type exposes neither property (older Dalamud builds).
     /// </summary>
     public static bool IsInvocable(object? subscriber)
+    {
+        try { return IsInvocableCore(subscriber); }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceWarning("IPC availability check failed: {0}", ex.Message);
+            return false;
+        }
+    }
+
+    private static bool IsInvocableCore(object? subscriber)
     {
         if (subscriber is null)
         {
@@ -244,7 +274,10 @@ public static class IpcSubscriberHelper
                 result = subscriber.InvokeFunc(arg1);
                 return true;
             }
-            catch { }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning("IpcSubscriberHelper.TryInvoke failed: {0}", ex.Message);
+            }
         }
         result = default!;
         return false;
@@ -259,7 +292,10 @@ public static class IpcSubscriberHelper
                 result = subscriber.InvokeFunc(arg1, arg2);
                 return true;
             }
-            catch { }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning("IpcSubscriberHelper.TryInvoke failed: {0}", ex.Message);
+            }
         }
         result = default!;
         return false;
@@ -274,7 +310,10 @@ public static class IpcSubscriberHelper
                 result = subscriber.InvokeFunc(arg1, arg2, arg3);
                 return true;
             }
-            catch { }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning("IpcSubscriberHelper.TryInvoke failed: {0}", ex.Message);
+            }
         }
         result = default!;
         return false;
@@ -373,7 +412,7 @@ public static class IpcSubscriberHelper
 
             if (ret is null)
             {
-                return true;
+                return !typeof(TResult).IsValueType || Nullable.GetUnderlyingType(typeof(TResult)) is not null;
             }
 
             var targetType = typeof(TResult);
@@ -387,7 +426,10 @@ public static class IpcSubscriberHelper
             result = (TResult)Convert.ChangeType(ret, underlyingType);
             return true;
         }
-        catch { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceWarning("IpcSubscriberHelper.TryInvokeObject failed: {0}", ex.Message);
+        }
 
         return false;
     }
@@ -460,7 +502,9 @@ public static class IpcSubscriberHelper
             }
 
             // Fallback: many IPC callgates are function-only even for command-style verbs.
-            // In that case, treat successful InvokeFunc call as success.
+            // Preserve a command function's explicit rejection.
+            var hasFunctionProperty = type.GetProperty("HasFunction");
+            if (hasFunctionProperty is not null && hasFunctionProperty.GetValue(subscriber) is not true) return false;
             foreach (var mm in methods)
             {
                 if (!mm.Name.Equals("InvokeFunc", StringComparison.Ordinal))
@@ -502,13 +546,16 @@ public static class IpcSubscriberHelper
                     continue;
                 }
 
-                mm.Invoke(subscriber, args);
-                return true;
+                var result = mm.Invoke(subscriber, args);
+                return result is not bool accepted || accepted;
             }
 
             return false;
         }
-        catch { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceWarning("IpcSubscriberHelper.TryInvokeActionObject failed: {0}", ex.Message);
+        }
         return false;
     }
 }

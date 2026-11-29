@@ -1,4 +1,4 @@
-using iFate.Services.Combat;
+﻿using iFate.Services.Combat;
 
 namespace iFate.Services.Combat.Backends;
 

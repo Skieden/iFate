@@ -9,7 +9,7 @@ public sealed partial class MainWindow
     private const double AutomationSafetyLockoutSeconds = 8d;
     private const double AutomationMissingLiveFateLockoutSeconds = 4d;
     internal const double RouteMissingLiveFateGraceSeconds = 5d;
-    private const float FateAutomationSafetyRadiusPadding = 20f;
+    private const float FateAutomationSafetyRadiusPadding = 2f;
 
     private AutomationSafetyLockoutState? automationSafetyLockout;
 
@@ -36,6 +36,7 @@ public sealed partial class MainWindow
 
     internal bool ValidateAutomationRouteAndArrivalContext()
     {
+        if (this.HasOwnedFateNpcDialogue) return true;
         var now = DateTime.UtcNow;
 
         if (this.MovementAutomation.activeRoute is { } route
@@ -44,7 +45,13 @@ public sealed partial class MainWindow
         {
             if (route.Kind != MovementAutomationService.RouteAutomationKind.Fate)
             {
-                // Non-FATE routes use fixed objective anchors and do not require live fate state.
+                // Fixed anchors do not use the FATE table, but encounter routes still expire.
+                if (route.FateKey.StartsWith("occult:", StringComparison.Ordinal))
+                {
+                    this.RefreshOccultEncounters();
+                    if (!this.occultEncounters.Any(e => $"occult:{e.Id}" == route.FateKey))
+                        return this.EnterAutomationSafetyLockout("Encounter is no longer active; route stopped.", route.FateName);
+                }
             }
             else
             {
@@ -94,17 +101,33 @@ public sealed partial class MainWindow
 
     internal bool EnsureActiveFateInteractionContext(FateInteractionState interaction, Vector3 playerPosition, IFate? liveFate)
     {
+        if (interaction.NpcDialogue.Active) return false;
         if (liveFate is not null)
         {
             interaction.LastLiveFateUtc = DateTime.UtcNow;
-            if (this.IsPlayerWithinActiveFateBounds(playerPosition, liveFate, interaction.Destination))
+            var currentFate = ClientInterop.GetFateSyncState().Current;
+            var inside = this.IsPlayerWithinActiveFateBounds(playerPosition, liveFate, interaction.Destination);
+            var participating = liveFate.StartTimeEpoch == 0 || currentFate == liveFate.FateId;
+            if (inside && participating)
             {
+                if (interaction.FateBoundsRecoveryActive)
+                {
+                    return this.CompleteFateBoundsRecovery(interaction, liveFate);
+                }
+
                 return true;
             }
 
-            return this.EnterAutomationSafetyLockout(
-                $"Stopped automation for {interaction.FateName}; you moved outside the live FATE area.",
-                interaction.FateName);
+            // Mobs pulled us over the edge: finish the fight where we stand instead of walking away mid-combat.
+            if (!interaction.FateBoundsRecoveryActive && this.condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]
+                && this.GetNearbyFateBattleTargets(interaction, liveFate, playerPosition).Count > 0)
+            {
+                if (inside) _ = this.TryEnsureFateSync(interaction, liveFate);
+                return true;
+            }
+
+            this.ProcessFateBoundsRecovery(interaction, liveFate, playerPosition);
+            return false;
         }
 
         var missingSinceUtc = interaction.LastLiveFateUtc == DateTime.MinValue
@@ -122,10 +145,9 @@ public sealed partial class MainWindow
 
     internal bool IsPlayerWithinActiveFateBounds(Vector3 playerPosition, IFate liveFate, Vector3 destination)
     {
-        var safetyRadius = Math.Max(FateConstants.InteractionDestinationTolerance, liveFate.Radius + FateAutomationSafetyRadiusPadding);
+        var safetyRadius = Math.Max(3f, liveFate.Radius + FateAutomationSafetyRadiusPadding);
         var distanceToCenter = Vector2.Distance(playerPosition.ToVector2(), liveFate.Position.ToVector2());
-        var distanceToDestination = Vector2.Distance(playerPosition.ToVector2(), destination.ToVector2());
-        return Math.Min(distanceToCenter, distanceToDestination) <= safetyRadius;
+        return distanceToCenter <= safetyRadius;
     }
 
     internal bool EnterAutomationSafetyLockout(string detail, string fateName)

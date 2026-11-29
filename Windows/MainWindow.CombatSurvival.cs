@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using iFate.Services;
@@ -50,6 +50,8 @@ public sealed partial class MainWindow
         int nearbyThreats,
         bool hazardActive)
     {
+        // The active full job rotation owns ability execution; do not weave competing native actions over it.
+        if (interaction.RotationSolverCombatActive || interaction.BossModCombatActive || interaction.WrathComboCombatActive) return;
         if ((DateTime.UtcNow - interaction.LastCombatSurvivalActionAttemptUtc).TotalSeconds < CombatSurvivalActionRetrySeconds)
         {
             return;

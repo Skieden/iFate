@@ -8,33 +8,39 @@
     <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
     <IsTestProject>true</IsTestProject>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <DalamudTestLibPath Condition="'$(DALAMUD_HOME)' != '' and Exists('$(DALAMUD_HOME)\Dalamud.dll')">$(DALAMUD_HOME)\</DalamudTestLibPath>
+    <DalamudTestLibPath Condition="'$(DalamudTestLibPath)' == '' and '$(DalamudHooksRoot)' != '' and Exists('$(DalamudHooksRoot)\$(DalamudHookVersion)\Dalamud.dll')">$(DalamudHooksRoot)\$(DalamudHookVersion)\</DalamudTestLibPath>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\iFate.csproj" Aliases="global,iFatePlugin" />
   </ItemGroup>
-  <ItemGroup Condition="'$(DALAMUD_HOME)' != '' and Exists('$(DALAMUD_HOME)\Dalamud.dll')">
+  <ItemGroup Condition="'$(DalamudTestLibPath)' != ''">
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(DalamudTestLibPath)Newtonsoft.Json.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
     <Reference Include="Dalamud">
-      <HintPath>$(DALAMUD_HOME)\Dalamud.dll</HintPath>
+      <HintPath>$(DalamudTestLibPath)Dalamud.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="Dalamud.Common">
-      <HintPath>$(DALAMUD_HOME)\Dalamud.Common.dll</HintPath>
+      <HintPath>$(DalamudTestLibPath)Dalamud.Common.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="Dalamud.Bindings.ImGui">
-      <HintPath>$(DALAMUD_HOME)\Dalamud.Bindings.ImGui.dll</HintPath>
+      <HintPath>$(DalamudTestLibPath)Dalamud.Bindings.ImGui.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="Lumina">
-      <HintPath>$(DALAMUD_HOME)\Lumina.dll</HintPath>
+      <HintPath>$(DalamudTestLibPath)Lumina.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="Lumina.Excel">
-      <HintPath>$(DALAMUD_HOME)\Lumina.Excel.dll</HintPath>
+      <HintPath>$(DalamudTestLibPath)Lumina.Excel.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="FFXIVClientStructs">
-      <HintPath>$(DALAMUD_HOME)\FFXIVClientStructs.dll</HintPath>
+      <HintPath>$(DalamudTestLibPath)FFXIVClientStructs.dll</HintPath>
       <Private>true</Private>
     </Reference>
   </ItemGroup>
@@ -43,8 +49,8 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.analyzers" Version="1.25.0" PrivateAssets="all" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.4.0" />
+    <PackageReference Include="xunit.analyzers" Version="2.3.0" PrivateAssets="all" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
   </ItemGroup>
 </Project>

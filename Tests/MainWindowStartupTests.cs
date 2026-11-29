@@ -1,4 +1,4 @@
-extern alias iFatePlugin;
+﻿extern alias iFatePlugin;
 
 using System.Collections;
 using System.Reflection;
@@ -43,15 +43,12 @@ public sealed class MainWindowStartupTests : IDisposable
             this.tempDir,
             new global::iFate.Services.DefaultPluginLogAdapter(pluginLog),
             configuration.ActivityJournalRetentionHours,
-            configuration.EncryptActivityJournal,
-            configuration.EncryptOnDiskTelemetry);
+            configuration.EncryptActivityJournal);
         var combatLearningStore = new global::iFate.Services.Persistence.CombatLearningStore(this.tempDir);
-        var combatTelemetryStore = new global::iFate.Services.Persistence.CombatTelemetryStore(this.tempDir);
 
         using var window = new iFatePlugin::iFate.Windows.MainWindow(new iFatePlugin::iFate.Windows.MainWindowDependencies(
             configuration,
             combatLearningStore,
-            combatTelemetryStore,
             Create<IFateTable>(),
             Create<IClientState>(),
             Create<IPlayerState>(),
@@ -75,27 +72,30 @@ public sealed class MainWindowStartupTests : IDisposable
             activityJournal,
             new FakeTeleportController()));
 
-        var services = new iFatePlugin::iFate.Services.ServiceContainer();
-        services.Register(configuration);
-        services.Register(combatLearningStore);
-        services.Register(combatTelemetryStore);
-        services.Register(activityJournal);
-        services.Register(pluginLog);
-        services.Register(Create<IObjectTable>());
-        services.Register(Create<IClientState>());
-        services.Register(Create<ICondition>());
-        services.Register(Create<IPlayerState>());
-        services.Register(Create<ITargetManager>());
-        services.Register(Create<IDalamudPluginInterface>());
-        services.Register(window);
-        services.Register(new iFatePlugin::iFate.Services.FateInteractionContext());
+        var fateContext = new iFatePlugin::iFate.Services.FateInteractionContext();
+        var objectTable = Create<IObjectTable>();
+        var clientState = Create<IClientState>();
 
         var automationServices = new iFatePlugin::iFate.Windows.MainWindowAutomationServices(
-            new iFatePlugin::iFate.Services.FateAutomationService(services),
-            new iFatePlugin::iFate.Services.MovementAutomationService(services),
-            new iFatePlugin::iFate.Services.RoutePlannerService(services),
-            new iFatePlugin::iFate.Services.SightingsService(services),
-            new iFatePlugin::iFate.Services.NativeCombatService(services));
+            new iFatePlugin::iFate.Services.FateAutomationService(
+                window,
+                fateContext,
+                objectTable,
+                clientState,
+                Create<ICondition>(),
+                pluginLog,
+                Create<IPlayerState>(),
+                Create<ITargetManager>(),
+                configuration,
+                combatLearningStore,
+                activityJournal),
+            new iFatePlugin::iFate.Services.MovementAutomationService(
+                window,
+                Create<IDalamudPluginInterface>(),
+                pluginLog),
+            new iFatePlugin::iFate.Services.RoutePlannerService(window),
+            new iFatePlugin::iFate.Services.SightingsService(window),
+            new iFatePlugin::iFate.Services.NativeCombatService(window));
 
         window.BindAutomationServices(automationServices);
 

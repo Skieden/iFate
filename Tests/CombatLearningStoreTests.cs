@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using iFate.Services.Persistence;
 using Xunit;
 
@@ -6,6 +6,43 @@ namespace iFate.Tests;
 
 public sealed class CombatLearningStoreTests
 {
+    [Fact]
+    public void FailedMigrationPreservesSourceAndDoesNotReportSuccess()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "ifate-learning-" + Guid.NewGuid());
+        Directory.CreateDirectory(Path.Combine(directory, "combat_learning.json"));
+        try
+        {
+            var source = new List<FateLearningRecord> { new() { FateKey = "zone:fate:1" } };
+            var acknowledged = false;
+            var store = new CombatLearningStore(directory);
+            var failure = Record.Exception(() => store.Migrate(source, () => { acknowledged = true; source.Clear(); }));
+            Assert.True(failure is IOException or UnauthorizedAccessException);
+            Assert.False(acknowledged);
+            Assert.Single(source);
+            Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [Fact]
+    public void DamagedStoreCannotBeSilentlyReplacedWithAnEmptyList()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "ifate-learning-" + Guid.NewGuid());
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var path = Path.Combine(directory, "combat_learning.json");
+            const string damaged = "[{ truncated learning record";
+            File.WriteAllText(path, damaged);
+            var store = new CombatLearningStore(directory);
+            Assert.Throws<JsonException>(() => store.GetMutableRecords());
+            Assert.Throws<JsonException>(() => store.Save());
+            Assert.Equal(damaged, File.ReadAllText(path));
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
     [Fact]
     public void Migrate_CopiesSourceLearningDatabase_WhenStoreFileDoesNotExist()
     {

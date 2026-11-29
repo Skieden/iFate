@@ -17,12 +17,108 @@ public sealed partial class MainWindow
     {
         try
         {
+            if (string.IsNullOrWhiteSpace(chatMessage.Sender.TextValue)) this.TryRecordLiveGoldFateCompletion(chatMessage.Message);
             this.TryIngestSonarRelayMessage(chatMessage.Sender, chatMessage.Message);
         }
         catch (Exception ex)
         {
             this.ReportRuntimeWarning("Relay", "Failed to process a live Sonar fate relay message.", ex);
         }
+    }
+
+    private void TryRecordLiveGoldFateCompletion(SeString message)
+    {
+        var messageText = message.TextValue?.Trim() ?? string.Empty;
+        if (!GoldFateCompletionDetector.IsGoldCompletionMessage(messageText))
+        {
+            return;
+        }
+
+        var completedFate = this.ResolveGoldCompletionFate(messageText);
+        if (completedFate is null)
+        {
+            this.pluginLog?.Warning("Observed a gold FATE rating but could not associate it with a live or active FATE: {Message}", messageText);
+            return;
+        }
+
+        this.farmingRanks?.Invalidate(completedFate.TerritoryTypeRowId);
+        var now = DateTime.UtcNow;
+        var recentRecord = this.configuration.FateCompletions
+            .Where(record => string.Equals(record.Key, completedFate.Key, StringComparison.Ordinal)
+                && Math.Abs((now - record.CompletedUtc).TotalMinutes) < 2d)
+            .OrderByDescending(record => record.CompletedUtc)
+            .FirstOrDefault();
+        if (recentRecord?.Rating == FateCompletionRating.Gold)
+        {
+            return;
+        }
+
+        if (recentRecord is not null)
+        {
+            recentRecord.Rating = FateCompletionRating.Gold;
+            this.OnFarmingGoldCompletion(recentRecord);
+            recentRecord.DetectionSource = "Dalamud live chat";
+            this.configuration.Save();
+            this.RecordAutomatedActivity(
+                "Completions",
+                "Confirmed gold FATE completion",
+                $"Upgraded existing completion; source=live chat; rating=Gold; {recentRecord.Name}",
+                recentRecord.Key,
+                recentRecord.Name);
+            this.pluginLog?.Information("Confirmed existing FATE completion as gold: {Name} ({Key})", recentRecord.Name, recentRecord.Key);
+            return;
+        }
+
+        var completion = new FateCompletionRecord
+        {
+            Key = completedFate.Key,
+            Name = completedFate.Name,
+            TerritoryTypeRowId = completedFate.TerritoryTypeRowId,
+            CompletedUtc = now,
+            Rating = FateCompletionRating.Gold,
+            DetectionSource = "Dalamud live chat",
+        };
+        this.configuration.FateCompletions.Add(completion);
+        this.configuration.Save();
+        this.RecordAutomatedActivity(
+            "Completions",
+            "Stored gold FATE completion",
+            $"Source=live chat; rating=Gold; {completion.Name}",
+            completion.Key,
+            completion.Name);
+        this.pluginLog?.Information("Stored gold FATE completion: {Name} ({Key})", completion.Name, completion.Key);
+        this.HandleDetectedFateCompletion(completion);
+    }
+
+    private FateViewModel? ResolveGoldCompletionFate(string messageText)
+    {
+        if (this.farmingCollectionRewardPending && DateTime.UtcNow < this.farmingCollectionRewardUntil && this.farmingCollectionSnapshot is not null) return this.farmingCollectionSnapshot;
+        var namedMatch = this.cachedAllFates
+            .Where(fate => !string.IsNullOrWhiteSpace(fate.Name)
+                && messageText.Contains(fate.Name, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(fate => fate.Name.Length)
+            .FirstOrDefault();
+        if (namedMatch is not null)
+        {
+            return namedMatch;
+        }
+
+        var activeKey = this.activeFateInteraction?.FateKey ?? this.fateContext.ActiveInteraction?.FateKey;
+        if (!string.IsNullOrWhiteSpace(activeKey))
+        {
+            var activeMatch = this.cachedAllFates.FirstOrDefault(fate => string.Equals(fate.Key, activeKey, StringComparison.Ordinal))
+                ?? this.lastSeenFates.GetValueOrDefault(activeKey);
+            if (activeMatch is not null)
+            {
+                return activeMatch;
+            }
+        }
+
+        return this.cachedAllFates
+            .Where(fate => fate.Distance <= 120f && fate.ProgressPercent >= 90f)
+            .OrderBy(fate => fate.Distance)
+            .ThenByDescending(fate => fate.ProgressPercent)
+            .FirstOrDefault();
     }
 
     private void TryIngestSonarRelayMessage(SeString sender, SeString message)

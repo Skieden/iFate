@@ -1,10 +1,10 @@
-using Dalamud.Data;
+﻿using Dalamud.Data;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Fates;
 using Dalamud.Game.Command;
 using Dalamud.Game.Gui;
-using Dalamud.Game.Inventory;
 using Dalamud.Game.Gui.NamePlate;
+using Dalamud.Game.Inventory;
 using Dalamud.Interface.Textures;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
@@ -16,7 +16,6 @@ namespace iFate.Windows;
 internal sealed record MainWindowDependencies(
     Configuration Configuration,
     CombatLearningStore CombatLearningStore,
-    CombatTelemetryStore CombatTelemetryStore,
     IFateTable FateTable,
     IClientState ClientState,
     IPlayerState PlayerState,

@@ -1,4 +1,4 @@
-using System;
+﻿﻿using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Threading;
@@ -19,7 +19,15 @@ public sealed partial class MainWindow
 
     internal void BindAutomationServices(MainWindowAutomationServices services)
     {
+        ArgumentNullException.ThrowIfNull(services);
+
+        if (this.automationServices is not null)
+        {
+            throw new InvalidOperationException("Automation services have already been bound.");
+        }
+
         this.automationServices = services;
+        this.framework.Update += this.OnFrameworkUpdate;
     }
 
     internal MovementIpc movementIpc => this.MovementAutomation.movementIpc;
@@ -79,9 +87,9 @@ public sealed partial class MainWindow
         this.MovementAutomation.StopEverythingFromUi(reason);
     }
 
-    private void EmitStopTelemetrySnapshot(string source)
+    private void EmitStopSnapshot(string source)
     {
-        this.MovementAutomation.EmitStopTelemetrySnapshot(source);
+        this.MovementAutomation.EmitStopSnapshot(source);
     }
 
     public void TriggerStopSnapshot(string source = "manual")

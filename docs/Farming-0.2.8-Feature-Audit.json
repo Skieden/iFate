@@ -1,0 +1,754 @@
+{
+  "reference": "Installed AutoFateGrind 2.24.0.0",
+  "version": "0.2.8.0",
+  "settingsReviewed": 125,
+  "liveValidationComplete": false,
+  "exactUpstreamParity": false,
+  "limitations": [
+    "Farming-control translation coverage only; diagnostics/legacy workspace remain English.",
+    "Existing iFate combat presets/backends are used; no upstream bundled preset transplant.",
+    "Live travel, shopping, hand-ins, alerts and UI rendering have not been exercised in game."
+  ],
+  "settings": {
+    "Version": {
+      "status": "equivalent",
+      "source": "iFate.csproj",
+      "notes": "iFate 0.2.8 versioning; no upstream config migration required."
+    },
+    "AutoShowOnLogin": {
+      "status": "implemented",
+      "feature": "Appearance",
+      "source": "Windows/MainWindow.FarmingAppearance.cs",
+      "notes": "Scoped themes/light mode, login visibility, empty-area dragging, focused-name formatting."
+    },
+    "DragWindowFromAnywhere": {
+      "status": "implemented",
+      "feature": "Appearance",
+      "source": "Windows/MainWindow.FarmingAppearance.cs",
+      "notes": "Scoped themes/light mode, login visibility, empty-area dragging, focused-name formatting."
+    },
+    "Language": {
+      "status": "limited",
+      "source": "Windows/MainWindow.FarmingLanguage.cs",
+      "notes": "Nine languages for farming controls, including machine-generated translations. Existing workspace/diagnostics and some dynamic text remain English; not full upstream UI translation parity."
+    },
+    "Theme": {
+      "status": "implemented",
+      "feature": "Appearance",
+      "source": "Windows/MainWindow.FarmingAppearance.cs",
+      "notes": "Scoped themes/light mode, login visibility, empty-area dragging, focused-name formatting."
+    },
+    "LightTheme": {
+      "status": "implemented",
+      "feature": "Appearance",
+      "source": "Windows/MainWindow.FarmingAppearance.cs",
+      "notes": "Scoped themes/light mode, login visibility, empty-area dragging, focused-name formatting."
+    },
+    "SelectedZones": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "Mode": {
+      "status": "implemented",
+      "feature": "FarmingAutomaticGoals",
+      "source": "Windows/MainWindow.FarmingAutomaticGoals.cs",
+      "notes": "Automatic relic, confirmed Shared FATE rank, and Yo-kai plans; per-weapon quantities and owned/skip filters."
+    },
+    "ModeId": {
+      "status": "implemented",
+      "feature": "FarmingAutomaticGoals",
+      "source": "Windows/MainWindow.FarmingAutomaticGoals.cs",
+      "notes": "Automatic relic, confirmed Shared FATE rank, and Yo-kai plans; per-weapon quantities and owned/skip filters."
+    },
+    "TargetFateCount": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "TargetGemstoneCount": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "TargetMinutes": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "TargetYokaiMedals": {
+      "status": "implemented",
+      "feature": "FarmingAutomaticGoals",
+      "source": "Windows/MainWindow.FarmingAutomaticGoals.cs",
+      "notes": "Automatic relic, confirmed Shared FATE rank, and Yo-kai plans; per-weapon quantities and owned/skip filters."
+    },
+    "TargetRelicCount": {
+      "status": "implemented",
+      "feature": "FarmingAutomaticGoals",
+      "source": "Windows/MainWindow.FarmingAutomaticGoals.cs",
+      "notes": "Automatic relic, confirmed Shared FATE rank, and Yo-kai plans; per-weapon quantities and owned/skip filters."
+    },
+    "TargetLevels": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "YokaiSkippedMinionIds": {
+      "status": "implemented",
+      "feature": "FarmingAutomaticGoals",
+      "source": "Windows/MainWindow.FarmingAutomaticGoals.cs",
+      "notes": "Automatic relic, confirmed Shared FATE rank, and Yo-kai plans; per-weapon quantities and owned/skip filters."
+    },
+    "StopAfterFatesEnabled": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "StopAfterMinutesEnabled": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "StopAfterLevelsEnabled": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "FatesPerZoneEnabled": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "TargetFatesPerZone": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "CombatPresetName": {
+      "status": "existing",
+      "source": "Windows/MainWindow.BossMod.cs",
+      "notes": "Existing BossMod preset selection and adaptive/native/other combat backends."
+    },
+    "BundledCombatPresetRevision": {
+      "status": "different implementation",
+      "source": "Windows/MainWindow.CombatEngine.cs",
+      "notes": "Uses existing iFate combat setup and user BossMod presets. Upstream bundled preset source is not copied; FateUtils/NormalMovement must be present for those optional features."
+    },
+    "MinTimeRemainingSec": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "MaxProgressPct": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "MaxDurationFilterEnabled": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "MaxFateDurationSec": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "LevelWindowEnabled": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "MinFateLevel": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "MaxFateLevel": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "LevelRangeFilterEnabled": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "MaxLevelBelow": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "MaxLevelAbove": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "SwapZonesWhenEmpty": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "SwapZoneWaitSec": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "FateNameFormat": {
+      "status": "implemented",
+      "feature": "Appearance",
+      "source": "Windows/MainWindow.FarmingAppearance.cs",
+      "notes": "Scoped themes/light mode, login visibility, empty-area dragging, focused-name formatting."
+    },
+    "KeepTwistOfFate": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "MountWhileWaitingForFates": {
+      "status": "implemented",
+      "source": "Windows/MainWindow.ContinuousFates.cs",
+      "notes": "Optional mount while waiting for an eligible candidate."
+    },
+    "PreferredMountId": {
+      "status": "existing",
+      "source": "Configuration.cs",
+      "notes": "Existing RouteMountRowId and mount selection."
+    },
+    "EconomyTravel": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "FlyHigherEnabled": {
+      "status": "implemented",
+      "feature": "Flight",
+      "source": "Services/MovementAutomationService.FarmingFlight.cs",
+      "notes": "Navmesh-checked higher flight waypoint, direct-path fallback if unavailable."
+    },
+    "FlyHeightMinMeters": {
+      "status": "implemented",
+      "feature": "Flight",
+      "source": "Services/MovementAutomationService.FarmingFlight.cs",
+      "notes": "Navmesh-checked higher flight waypoint, direct-path fallback if unavailable."
+    },
+    "FlyHeightMaxMeters": {
+      "status": "implemented",
+      "feature": "Flight",
+      "source": "Services/MovementAutomationService.FarmingFlight.cs",
+      "notes": "Navmesh-checked higher flight waypoint, direct-path fallback if unavailable."
+    },
+    "ShowLivePopout": {
+      "status": "existing",
+      "source": "Windows/FateHudOverlay.cs",
+      "notes": "Existing independent FATE HUD and compact tracker."
+    },
+    "AutoResumeOnFault": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "StuckRescueEnabled": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "StuckRescueMinutes": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "AutoPauseInContent": {
+      "status": "implemented",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Pauses managed farming on BoundByDuty; explicit resume required."
+    },
+    "CollectHandInEnabled": {
+      "status": "implemented",
+      "feature": "Collection",
+      "source": "Windows/MainWindow.FarmingCollection.cs",
+      "notes": "Native objective-scoped pickups and batched hand-ins; wait for reward confirmation."
+    },
+    "CollectHandInBatch": {
+      "status": "implemented",
+      "feature": "Collection",
+      "source": "Windows/MainWindow.FarmingCollection.cs",
+      "notes": "Native objective-scoped pickups and batched hand-ins; wait for reward confirmation."
+    },
+    "PullAsManyAsPossible": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "PullReachMeters": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "PullMaxMobs": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "PullStopHpPercent": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "PullResumeHpPercent": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "BlacklistedFateIds": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "BlacklistedTypeIds": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "AutoBlacklistOnDeaths": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "AutoBlacklistDeathCount": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "SkippedFateRules": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "FateSortOrder": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "DeferFreshBonusFates": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "DeferBonusMinMinutesLeft": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "RuntimeBadObstacleMaps": {
+      "status": "not applicable",
+      "source": "Services/MovementAutomationService.Pathfinding.cs",
+      "notes": "iFate uses vnavmesh pathfinding and bounded route fallbacks rather than upstream BossMod obstacle-map generation/cache."
+    },
+    "TargetTradeItemId": {
+      "status": "implemented",
+      "feature": "Trading",
+      "source": "Windows/MainWindow.FarmingTradeCatalog.cs",
+      "notes": "Named vendor catalogue and saved NPCs, currency/receipt checks, spending caps/reserves, multi-vendor trips and repair policies. Configuring a vendor plus orders enables trading."
+    },
+    "TradeList": {
+      "status": "implemented",
+      "feature": "Trading",
+      "source": "Windows/MainWindow.FarmingTradeCatalog.cs",
+      "notes": "Named vendor catalogue and saved NPCs, currency/receipt checks, spending caps/reserves, multi-vendor trips and repair policies. Configuring a vendor plus orders enables trading."
+    },
+    "TradeOnCap": {
+      "status": "implemented",
+      "feature": "Trading",
+      "source": "Windows/MainWindow.FarmingTradeCatalog.cs",
+      "notes": "Named vendor catalogue and saved NPCs, currency/receipt checks, spending caps/reserves, multi-vendor trips and repair policies. Configuring a vendor plus orders enables trading."
+    },
+    "TradeThreshold": {
+      "status": "implemented",
+      "feature": "Trading",
+      "source": "Windows/MainWindow.FarmingTradeCatalog.cs",
+      "notes": "Named vendor catalogue and saved NPCs, currency/receipt checks, spending caps/reserves, multi-vendor trips and repair policies. Configuring a vendor plus orders enables trading."
+    },
+    "AfterTrade": {
+      "status": "implemented",
+      "feature": "Trading",
+      "source": "Windows/MainWindow.FarmingTradeCatalog.cs",
+      "notes": "Named vendor catalogue and saved NPCs, currency/receipt checks, spending caps/reserves, multi-vendor trips and repair policies. Configuring a vendor plus orders enables trading."
+    },
+    "AfterRun": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "PostRunCommands": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "SpendMode": {
+      "status": "implemented",
+      "feature": "Trading",
+      "source": "Windows/MainWindow.FarmingTradeCatalog.cs",
+      "notes": "Named vendor catalogue and saved NPCs, currency/receipt checks, spending caps/reserves, multi-vendor trips and repair policies. Configuring a vendor plus orders enables trading."
+    },
+    "SpendGemsAmount": {
+      "status": "implemented",
+      "feature": "Trading",
+      "source": "Windows/MainWindow.FarmingTradeCatalog.cs",
+      "notes": "Named vendor catalogue and saved NPCs, currency/receipt checks, spending caps/reserves, multi-vendor trips and repair policies. Configuring a vendor plus orders enables trading."
+    },
+    "BuyQuantityAmount": {
+      "status": "implemented",
+      "feature": "Trading",
+      "source": "Windows/MainWindow.FarmingTradeCatalog.cs",
+      "notes": "Named vendor catalogue and saved NPCs, currency/receipt checks, spending caps/reserves, multi-vendor trips and repair policies. Configuring a vendor plus orders enables trading."
+    },
+    "KeepGemstonesReserve": {
+      "status": "implemented",
+      "feature": "Trading",
+      "source": "Windows/MainWindow.FarmingTradeCatalog.cs",
+      "notes": "Named vendor catalogue and saved NPCs, currency/receipt checks, spending caps/reserves, multi-vendor trips and repair policies. Configuring a vendor plus orders enables trading."
+    },
+    "ApplyClassOnStart": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "ClassQueue": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "AfterClassQueueDone": {
+      "status": "implemented",
+      "feature": "FarmingRun",
+      "source": "Windows/MainWindow.FarmingRun.cs",
+      "notes": "Explicit-start session, universal limits, zone rotation, gearset queue, finish actions and commands. Zero disables a numeric limit."
+    },
+    "AutoRepair": {
+      "status": "implemented",
+      "feature": "Supplies",
+      "source": "Windows/MainWindow.FarmingSupplies.cs",
+      "notes": "HQ-first carried food/medicine, ordered fallback items, self/NPC repair; selecting no items disables consumption."
+    },
+    "AutoRepairThresholdPct": {
+      "status": "implemented",
+      "feature": "Supplies",
+      "source": "Windows/MainWindow.FarmingSupplies.cs",
+      "notes": "HQ-first carried food/medicine, ordered fallback items, self/NPC repair; selecting no items disables consumption."
+    },
+    "RepairMode": {
+      "status": "implemented",
+      "feature": "Trading",
+      "source": "Windows/MainWindow.FarmingTradeCatalog.cs",
+      "notes": "Named vendor catalogue and saved NPCs, currency/receipt checks, spending caps/reserves, multi-vendor trips and repair policies. Configuring a vendor plus orders enables trading."
+    },
+    "PreferredRepairNpc": {
+      "status": "implemented",
+      "feature": "Trading",
+      "source": "Windows/MainWindow.FarmingTradeCatalog.cs",
+      "notes": "Named vendor catalogue and saved NPCs, currency/receipt checks, spending caps/reserves, multi-vendor trips and repair policies. Configuring a vendor plus orders enables trading."
+    },
+    "GmAlertStopRun": {
+      "status": "implemented",
+      "feature": "Alerts",
+      "source": "Windows/MainWindow.FarmingAlerts.cs",
+      "notes": "Opt-in staff alerts and localised party-invite identification with delayed decline/reply; no actions enabled or exercised during installation."
+    },
+    "GmAlertToast": {
+      "status": "implemented",
+      "feature": "Alerts",
+      "source": "Windows/MainWindow.FarmingAlerts.cs",
+      "notes": "Opt-in staff alerts and localised party-invite identification with delayed decline/reply; no actions enabled or exercised during installation."
+    },
+    "GmAlertChat": {
+      "status": "implemented",
+      "feature": "Alerts",
+      "source": "Windows/MainWindow.FarmingAlerts.cs",
+      "notes": "Opt-in staff alerts and localised party-invite identification with delayed decline/reply; no actions enabled or exercised during installation."
+    },
+    "GmAlertSound": {
+      "status": "implemented",
+      "feature": "Alerts",
+      "source": "Windows/MainWindow.FarmingAlerts.cs",
+      "notes": "Opt-in staff alerts and localised party-invite identification with delayed decline/reply; no actions enabled or exercised during installation."
+    },
+    "GmAlertBeepCount": {
+      "status": "implemented",
+      "feature": "Alerts",
+      "source": "Windows/MainWindow.FarmingAlerts.cs",
+      "notes": "Opt-in staff alerts and localised party-invite identification with delayed decline/reply; no actions enabled or exercised during installation."
+    },
+    "GmAlertBeepDurationMs": {
+      "status": "implemented",
+      "feature": "Alerts",
+      "source": "Windows/MainWindow.FarmingAlerts.cs",
+      "notes": "Opt-in staff alerts and localised party-invite identification with delayed decline/reply; no actions enabled or exercised during installation."
+    },
+    "GmAlertBeepFrequencyHz": {
+      "status": "implemented",
+      "feature": "Alerts",
+      "source": "Windows/MainWindow.FarmingAlerts.cs",
+      "notes": "Opt-in staff alerts and localised party-invite identification with delayed decline/reply; no actions enabled or exercised during installation."
+    },
+    "GmAlertKillGame": {
+      "status": "implemented",
+      "feature": "Alerts",
+      "source": "Windows/MainWindow.FarmingAlerts.cs",
+      "notes": "Opt-in staff alerts and localised party-invite identification with delayed decline/reply; no actions enabled or exercised during installation."
+    },
+    "GmAlertCommands": {
+      "status": "implemented",
+      "feature": "Alerts",
+      "source": "Windows/MainWindow.FarmingAlerts.cs",
+      "notes": "Opt-in staff alerts and localised party-invite identification with delayed decline/reply; no actions enabled or exercised during installation."
+    },
+    "PacingEnabled": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "PacingReactionMinSec": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "PacingReactionMaxSec": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "PacingPickVariety": {
+      "status": "implemented",
+      "feature": "Selection",
+      "source": "Windows/MainWindow.FarmingSelection.cs",
+      "notes": "Selection priorities/filters, stable reaction delay, HP-limited pulls and bounded recovery."
+    },
+    "CombatMovementEnabled": {
+      "status": "implemented",
+      "feature": "BossMod",
+      "source": "Windows/MainWindow.FarmingBossMod.cs",
+      "notes": "Temporary per-FATE movement/FateUtils strategies and native companion stances; requires compatible preset modules."
+    },
+    "CombatDodgeDelayMin": {
+      "status": "implemented",
+      "feature": "BossMod",
+      "source": "Windows/MainWindow.FarmingBossMod.cs",
+      "notes": "Temporary per-FATE movement/FateUtils strategies and native companion stances; requires compatible preset modules."
+    },
+    "CombatDodgeDelayMax": {
+      "status": "implemented",
+      "feature": "BossMod",
+      "source": "Windows/MainWindow.FarmingBossMod.cs",
+      "notes": "Temporary per-FATE movement/FateUtils strategies and native companion stances; requires compatible preset modules."
+    },
+    "CombatMoveDelayMin": {
+      "status": "implemented",
+      "feature": "BossMod",
+      "source": "Windows/MainWindow.FarmingBossMod.cs",
+      "notes": "Temporary per-FATE movement/FateUtils strategies and native companion stances; requires compatible preset modules."
+    },
+    "CombatMoveDelayMax": {
+      "status": "implemented",
+      "feature": "BossMod",
+      "source": "Windows/MainWindow.FarmingBossMod.cs",
+      "notes": "Temporary per-FATE movement/FateUtils strategies and native companion stances; requires compatible preset modules."
+    },
+    "CombatCushionMin": {
+      "status": "implemented",
+      "feature": "BossMod",
+      "source": "Windows/MainWindow.FarmingBossMod.cs",
+      "notes": "Temporary per-FATE movement/FateUtils strategies and native companion stances; requires compatible preset modules."
+    },
+    "CombatCushionMax": {
+      "status": "implemented",
+      "feature": "BossMod",
+      "source": "Windows/MainWindow.FarmingBossMod.cs",
+      "notes": "Temporary per-FATE movement/FateUtils strategies and native companion stances; requires compatible preset modules."
+    },
+    "HumanizerEnabled": {
+      "status": "implemented",
+      "feature": "Breaks",
+      "source": "Windows/MainWindow.FarmingBreaks.cs",
+      "notes": "Bounded city/saved-spot breaks and wandering; return to farming zone; manual stop cancels owned work."
+    },
+    "HumanizerFatesBeforeBreak": {
+      "status": "implemented",
+      "feature": "Breaks",
+      "source": "Windows/MainWindow.FarmingBreaks.cs",
+      "notes": "Bounded city/saved-spot breaks and wandering; return to farming zone; manual stop cancels owned work."
+    },
+    "HumanizerBreakMinMinutes": {
+      "status": "implemented",
+      "feature": "Breaks",
+      "source": "Windows/MainWindow.FarmingBreaks.cs",
+      "notes": "Bounded city/saved-spot breaks and wandering; return to farming zone; manual stop cancels owned work."
+    },
+    "HumanizerBreakMaxMinutes": {
+      "status": "implemented",
+      "feature": "Breaks",
+      "source": "Windows/MainWindow.FarmingBreaks.cs",
+      "notes": "Bounded city/saved-spot breaks and wandering; return to farming zone; manual stop cancels owned work."
+    },
+    "HumanizerBreakActivity": {
+      "status": "implemented",
+      "feature": "Breaks",
+      "source": "Windows/MainWindow.FarmingBreaks.cs",
+      "notes": "Bounded city/saved-spot breaks and wandering; return to farming zone; manual stop cancels owned work."
+    },
+    "HumanizerIdleSpots": {
+      "status": "implemented",
+      "feature": "Breaks",
+      "source": "Windows/MainWindow.FarmingBreaks.cs",
+      "notes": "Bounded city/saved-spot breaks and wandering; return to farming zone; manual stop cancels owned work."
+    },
+    "HumanizerPauseMinSec": {
+      "status": "implemented",
+      "feature": "Breaks",
+      "source": "Windows/MainWindow.FarmingBreaks.cs",
+      "notes": "Bounded city/saved-spot breaks and wandering; return to farming zone; manual stop cancels owned work."
+    },
+    "HumanizerPauseMaxSec": {
+      "status": "implemented",
+      "feature": "Breaks",
+      "source": "Windows/MainWindow.FarmingBreaks.cs",
+      "notes": "Bounded city/saved-spot breaks and wandering; return to farming zone; manual stop cancels owned work."
+    },
+    "HumanizerWanderMinMeters": {
+      "status": "implemented",
+      "feature": "Breaks",
+      "source": "Windows/MainWindow.FarmingBreaks.cs",
+      "notes": "Bounded city/saved-spot breaks and wandering; return to farming zone; manual stop cancels owned work."
+    },
+    "HumanizerWanderMaxMeters": {
+      "status": "implemented",
+      "feature": "Breaks",
+      "source": "Windows/MainWindow.FarmingBreaks.cs",
+      "notes": "Bounded city/saved-spot breaks and wandering; return to farming zone; manual stop cancels owned work."
+    },
+    "HumanizerCities": {
+      "status": "implemented",
+      "feature": "Breaks",
+      "source": "Windows/MainWindow.FarmingBreaks.cs",
+      "notes": "Bounded city/saved-spot breaks and wandering; return to farming zone; manual stop cancels owned work."
+    },
+    "AutoConsume": {
+      "status": "implemented",
+      "feature": "Supplies",
+      "source": "Windows/MainWindow.FarmingSupplies.cs",
+      "notes": "HQ-first carried food/medicine, ordered fallback items, self/NPC repair; selecting no items disables consumption."
+    },
+    "AutoSummonChocobo": {
+      "status": "implemented",
+      "feature": "BossMod",
+      "source": "Windows/MainWindow.FarmingBossMod.cs",
+      "notes": "Temporary per-FATE movement/FateUtils strategies and native companion stances; requires compatible preset modules."
+    },
+    "ChocoboStance": {
+      "status": "implemented",
+      "feature": "BossMod",
+      "source": "Windows/MainWindow.FarmingBossMod.cs",
+      "notes": "Temporary per-FATE movement/FateUtils strategies and native companion stances; requires compatible preset modules."
+    },
+    "AutoConsumeMinMinutes": {
+      "status": "implemented",
+      "feature": "Supplies",
+      "source": "Windows/MainWindow.FarmingSupplies.cs",
+      "notes": "HQ-first carried food/medicine, ordered fallback items, self/NPC repair; selecting no items disables consumption."
+    },
+    "AutoConsumeItems": {
+      "status": "implemented",
+      "feature": "Supplies",
+      "source": "Windows/MainWindow.FarmingSupplies.cs",
+      "notes": "HQ-first carried food/medicine, ordered fallback items, self/NPC repair; selecting no items disables consumption."
+    },
+    "DeclinePartyInvites": {
+      "status": "implemented",
+      "feature": "Alerts",
+      "source": "Windows/MainWindow.FarmingAlerts.cs",
+      "notes": "Opt-in staff alerts and localised party-invite identification with delayed decline/reply; no actions enabled or exercised during installation."
+    },
+    "DeclineInviteDelayMinSec": {
+      "status": "implemented",
+      "feature": "Alerts",
+      "source": "Windows/MainWindow.FarmingAlerts.cs",
+      "notes": "Opt-in staff alerts and localised party-invite identification with delayed decline/reply; no actions enabled or exercised during installation."
+    },
+    "DeclineInviteDelayMaxSec": {
+      "status": "implemented",
+      "feature": "Alerts",
+      "source": "Windows/MainWindow.FarmingAlerts.cs",
+      "notes": "Opt-in staff alerts and localised party-invite identification with delayed decline/reply; no actions enabled or exercised during installation."
+    },
+    "DeclineInviteReply": {
+      "status": "implemented",
+      "feature": "Alerts",
+      "source": "Windows/MainWindow.FarmingAlerts.cs",
+      "notes": "Opt-in staff alerts and localised party-invite identification with delayed decline/reply; no actions enabled or exercised during installation."
+    },
+    "DeclineInviteReplyChannel": {
+      "status": "implemented",
+      "feature": "Alerts",
+      "source": "Windows/MainWindow.FarmingAlerts.cs",
+      "notes": "Opt-in staff alerts and localised party-invite identification with delayed decline/reply; no actions enabled or exercised during installation."
+    },
+    "DeclineInviteReplyMessage": {
+      "status": "implemented",
+      "feature": "Alerts",
+      "source": "Windows/MainWindow.FarmingAlerts.cs",
+      "notes": "Opt-in staff alerts and localised party-invite identification with delayed decline/reply; no actions enabled or exercised during installation."
+    },
+    "LastSeenChangelogVersion": {
+      "status": "different implementation",
+      "source": "Windows/MainWindow.FarmingTools.cs",
+      "notes": "Dedicated changelog/about pages; no unsolicited changelog popup/version acknowledgement."
+    }
+  }
+}

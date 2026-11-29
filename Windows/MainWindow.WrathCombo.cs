@@ -1,8 +1,8 @@
+using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Fates;
-using System.Linq;
 using iFate;
 using iFate.Services.Combat;
 
@@ -116,7 +116,7 @@ public sealed partial class MainWindow
 
     private bool TryStartWrathComboCombatSession(FateInteractionState interaction, IFate? liveFate)
     {
-        var learnedOnlyAttackInCombat = interaction.LearnedOnlyAttackInCombat;
+        var learnedOnlyAttackInCombat = interaction.LearnedOnlyAttackInCombat && (liveFate is null || !this.IsFateSyncConfirmed(liveFate));
         var onlyAttackInCombat = this.configuration.WrathComboOnlyAttackInCombat || learnedOnlyAttackInCombat;
         var startResult = this.wrathComboCombatStart.TryStart(this.configuration.WrathComboIncludeNpcs, onlyAttackInCombat);
         if (!startResult.Started)
@@ -130,13 +130,11 @@ public sealed partial class MainWindow
             {
                 var detail = startResult.FailureMessage + compatibilityDetail;
                 this.LogWrathComboStatus(interaction, detail, warning: true);
-                this.AppendCombatBackendTelemetry(interaction, "WrathCombo", "Start", success: false, detail: detail);
             }
             else
             {
                 var detail = $"Wrath Combo handoff failed for {interaction.FateName}; profile ready={startResult.ProfileReady}, auto rotation={startResult.AutoRotationReady}, current job ready={startResult.CurrentJobReady}.{compatibilityDetail}";
                 this.LogWrathComboStatus(interaction, detail, warning: true);
-                this.AppendCombatBackendTelemetry(interaction, "WrathCombo", "Start", success: false, detail: detail);
             }
             return false;
         }
@@ -162,7 +160,6 @@ public sealed partial class MainWindow
             onlyAttackInCombat,
             learnedOnlyAttackInCombat,
             string.IsNullOrWhiteSpace(interaction.LearnedCombatLabel) ? "calibrating" : interaction.LearnedCombatLabel);
-        this.AppendCombatBackendTelemetry(interaction, "WrathCombo", "Start", success: true);
         return true;
     }
 
@@ -188,6 +185,14 @@ public sealed partial class MainWindow
             return;
         }
 
+        var jobId=this.objectTable.LocalPlayer?.ClassJob.RowId ?? 0;
+        if(jobId!=0 && interaction.RotationProviderJobId!=jobId)
+        {
+            if(interaction.WrathComboLease is not Guid lease || !this.wrathComboIpc.TrySetCurrentJobAutoRotationReady(lease))
+            { this.StopWrathComboCombatSession(interaction,"Waiting for Wrath current-job rotation readiness.",clearInteraction:false); return; }
+            interaction.RotationProviderJobId=jobId;
+        }
+
         if (this.configuration.AutoAcceptFateDialogs && liveFate is not null)
         {
             var localPlayer = this.objectTable.LocalPlayer;
@@ -203,7 +208,13 @@ public sealed partial class MainWindow
         if (liveFate is not null)
         {
             interaction.LastWrathComboLiveFateUtc = DateTime.UtcNow;
-            this.ProcessSharedCombatMobility(interaction, liveFate, CombatEngineKind.WrathCombo);
+            if (this.objectTable.LocalPlayer is { } player)
+            {
+                var radar=this.BuildCombatRadarSnapshot(interaction,liveFate,player.Position);
+                if(radar.Focus is { } focus && this.targetManager.Target?.Address != focus.Target.Address)
+                    _=this.NativeCombat.TrySetNativeCombatTarget(focus.Target);
+                this.ProcessSharedCombatMobility(interaction,liveFate,CombatEngineKind.WrathCombo,radar:radar);
+            }
         }
         else if (!this.condition[ConditionFlag.InCombat]
             && !this.IsAnyFateDialogOpen()
@@ -248,8 +259,6 @@ public sealed partial class MainWindow
         interaction.LastWrathComboStatusUtc = DateTime.MinValue;
         interaction.LastWrathComboLiveFateUtc = DateTime.MinValue;
         this.ResetSharedCombatMobility(interaction, stopMovement: true);
-        this.AppendCombatBackendStopTelemetry(interaction, "WrathCombo", activatedUtc, clearInteraction, statusMessage);
-
         if (!string.IsNullOrWhiteSpace(statusMessage))
         {
             this.SetRouteActionStatus(statusMessage, new Vector4(0.84f, 0.76f, 0.50f, 1f));

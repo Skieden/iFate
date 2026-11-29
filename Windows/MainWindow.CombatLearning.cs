@@ -233,17 +233,8 @@ public sealed partial class MainWindow
 
     private bool ShouldHoldLeaseFreeCombatActivation(FateInteractionState interaction, CombatEngineKind engine)
     {
-        if (engine is not CombatEngineKind.BossModReborn and not CombatEngineKind.RotationSolverReborn)
-        {
-            return false;
-        }
-
-        if (!interaction.LearnedRequireExistingCombat)
-        {
-            return false;
-        }
-
-        return !this.condition[ConditionFlag.InCombat];
+        // Learning informs encounter intent; it must never gate initial engagement.
+        return false;
     }
 
     private bool LogCombatLearningHold(FateInteractionState interaction, string engineName)
@@ -577,23 +568,31 @@ public sealed partial class MainWindow
     }
 
     internal IReadOnlyList<IBattleChara> GetNearbyFateBattleTargets(IFate liveFate, Vector3 playerPosition)
-        => this.objectTable
+        => this.GetNearbyFateBattleTargets(this.ResolveActiveFateTargetProfile(liveFate), liveFate, playerPosition);
+
+    internal IReadOnlyList<IBattleChara> GetNearbyFateBattleTargets(FateInteractionState? interaction, IFate liveFate, Vector3 playerPosition)
+    {
+        this.RefreshFateBattleTargetProfile(interaction, liveFate);
+
+        return this.objectTable
             .OfType<IBattleChara>()
             .Where(candidate => candidate.Address != IntPtr.Zero
                 && candidate.IsTargetable
                 && candidate.CurrentHp > 0
-                && IsFateBattleNpcObject(candidate, liveFate)
-                && Vector3.Distance(playerPosition, candidate.Position) <= CombatLearningObservationRadius
-                && IsWithinLiveFateCombatBounds(candidate.Position, liveFate))
+                && IsFateBattleNpcObject(candidate, liveFate, interaction)
+                && Vector3.Distance(playerPosition, candidate.Position) <= CombatLearningObservationRadius)
             .ToList();
+    }
 
     private IBattleChara? GetCurrentFateBattleTarget(IFate liveFate)
+        => this.GetCurrentFateBattleTarget(this.ResolveActiveFateTargetProfile(liveFate), liveFate);
+
+    private IBattleChara? GetCurrentFateBattleTarget(FateInteractionState? interaction, IFate liveFate)
         => this.targetManager.Target is IBattleChara battleTarget
             && battleTarget.Address != IntPtr.Zero
             && battleTarget.IsTargetable
             && battleTarget.CurrentHp > 0
-            && IsFateBattleNpcObject(battleTarget, liveFate)
-            && IsWithinLiveFateCombatBounds(battleTarget.Position, liveFate)
+            && IsFateBattleNpcObject(battleTarget, liveFate, interaction)
                 ? battleTarget
                 : null;
 
@@ -608,17 +607,77 @@ public sealed partial class MainWindow
         => candidate.StatusFlags.HasFlag(StatusFlags.Hostile);
 
     private bool IsFateBattleNpcObject(IBattleChara candidate, IFate liveFate)
+        => this.IsFateBattleNpcObject(candidate, liveFate, this.ResolveActiveFateTargetProfile(liveFate));
+
+    private bool IsFateBattleNpcObject(IBattleChara candidate, IFate liveFate, FateInteractionState? interaction)
     {
-        if (!IsBattleNpcObject(candidate)
-            || !IsHostileBattleNpcObject(candidate)
-            || this.IsKnownFriendlyBattleNpc(candidate)
-            || liveFate.FateId == 0)
+        if (this.IsFateInteractionNpc(candidate, liveFate) || !IsBattleNpcObject(candidate) || !IsHostileBattleNpcObject(candidate) || this.IsKnownFriendlyBattleNpc(candidate)) return false;
+        return FateTargetIdentityPolicy.Matches(ClientInterop.GetGameObjectFateId(candidate.Address), liveFate.FateId,
+            false);
+    }
+
+    private bool IsExactFateBattleNpcObject(IBattleChara candidate, IFate liveFate)
+        => !this.IsFateInteractionNpc(candidate, liveFate) && IsBattleNpcObject(candidate) && IsHostileBattleNpcObject(candidate) && !this.IsKnownFriendlyBattleNpc(candidate)
+            && FateTargetIdentityPolicy.Matches(ClientInterop.GetGameObjectFateId(candidate.Address), liveFate.FateId, false);
+
+    private FateInteractionState? ResolveActiveFateTargetProfile(IFate liveFate)
+    {
+        var interaction = this.activeFateInteraction ?? this.fateContext.ActiveInteraction;
+        if (interaction is null)
         {
-            return false;
+            return null;
         }
 
-        var fateId = iFate.Services.ClientInterop.GetGameObjectFateId(candidate.Address);
-        return fateId != 0 && fateId == liveFate.FateId;
+        return string.Equals(interaction.FateKey, FateDisplayHelpers.BuildFateKey(liveFate), StringComparison.Ordinal)
+            ? interaction
+            : null;
+    }
+
+    private void RefreshFateBattleTargetProfile(FateInteractionState? interaction, IFate liveFate)
+    {
+        if (interaction is null || liveFate.FateId == 0)
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        if ((now - interaction.LastFateBattleTargetProfileRefreshUtc).TotalMilliseconds < 500d)
+        {
+            return;
+        }
+
+        interaction.LastFateBattleTargetProfileRefreshUtc = now;
+        var observed = 0;
+        foreach (var candidate in this.objectTable.OfType<IBattleChara>())
+        {
+            if (candidate.Address == IntPtr.Zero
+                || !candidate.IsTargetable
+                || candidate.CurrentHp <= 0
+                || !IsWithinLiveFateCombatBounds(candidate.Position, liveFate)
+                || !this.IsExactFateBattleNpcObject(candidate, liveFate))
+            {
+                continue;
+            }
+
+            observed++;
+            var dataId = candidate.BaseId;
+            if (dataId == 0 || !interaction.FateBattleTargetDataIds.Add(dataId))
+            {
+                continue;
+            }
+
+            var name = candidate.Name.ToString();
+            interaction.FateBattleTargetNamesByDataId[dataId] = string.IsNullOrWhiteSpace(name)
+                ? $"DataId {dataId}"
+                : name;
+        }
+
+        interaction.LastFateBattleTargetProfileCandidateCount = observed;
+        interaction.FateBattleTargetProfileSummary = interaction.FateBattleTargetDataIds.Count == 0
+            ? observed == 0
+                ? "No FATE-tagged battle targets observed yet."
+                : $"{observed} FATE-tagged battle target(s) observed without stable DataId."
+            : $"Targeting {interaction.FateBattleTargetDataIds.Count} FATE mob type(s): {string.Join(", ", interaction.FateBattleTargetNamesByDataId.Values.Take(4))}";
     }
 
     private static bool IsMostlyUndamaged(IBattleChara candidate)
@@ -653,3 +712,4 @@ public sealed partial class MainWindow
         int SampleCount,
         string DominantMobName);
 }
+

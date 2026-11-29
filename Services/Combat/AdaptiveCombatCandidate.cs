@@ -1,4 +1,4 @@
-using iFate;
+﻿using iFate;
 
 namespace iFate.Services.Combat;
 

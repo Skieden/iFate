@@ -13,7 +13,7 @@ internal sealed class CombatConfiguredActivationPlannerService
         => configuredEngine switch
         {
             CombatEngineKind.AdaptiveHybrid => new(CombatActivationDirectiveKind.ActivateAdaptive, configuredEngine),
-            CombatEngineKind.InternalTactical => new(CombatActivationDirectiveKind.ActivateBackend, configuredEngine),
+            CombatEngineKind.InternalTactical => new(CombatActivationDirectiveKind.ActivateAdaptive, configuredEngine),
             CombatEngineKind.WrathCombo => new(CombatActivationDirectiveKind.ActivateBackend, configuredEngine),
             CombatEngineKind.BossModReborn => suppressBossModForCurrentEncounter
                 ? new(CombatActivationDirectiveKind.ActivateBossModFallback, configuredEngine)

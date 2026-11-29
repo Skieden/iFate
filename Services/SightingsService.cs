@@ -1,24 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Dalamud.Plugin.Services;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Game.Text.SeStringHandling.Payloads;
-using iFate.Windows;
-using iFate.Content;
+using Dalamud.Plugin.Services;
 using Dalamud.Utility;
+using iFate.Content;
+using iFate.Windows;
 using Lumina.Excel.Sheets;
 
 namespace iFate.Services;
 
-internal sealed class SightingsService
+internal sealed class SightingsService(MainWindow mainWindow)
 {
-    private readonly MainWindow mainWindow;
-
-    public SightingsService(ServiceContainer services)
-    {
-        this.mainWindow = services.GetRequiredService<MainWindow>();
-    }
 
     internal sealed record SightingDisplayEntry(
         FateSightingRecord Record,
@@ -36,8 +30,8 @@ internal sealed class SightingsService
 
     internal List<SightingDisplayEntry> BuildSightingDisplayEntries()
     {
-        var entries = new List<SightingDisplayEntry>(this.mainWindow.configuration.SightingsInbox.Count);
-        foreach (var record in this.mainWindow.configuration.SightingsInbox)
+        var entries = new List<SightingDisplayEntry>(mainWindow.configuration.SightingsInbox.Count);
+        foreach (var record in mainWindow.configuration.SightingsInbox)
         {
             if (string.IsNullOrWhiteSpace(record.Key) || string.IsNullOrWhiteSpace(record.Name))
             {
@@ -46,7 +40,7 @@ internal sealed class SightingsService
 
             var liveMatch = this.FindVisibleSightingMatch(record);
             var isPreparation = this.IsFreshPreparationSighting(record);
-            if (this.showOnlyCurrentZoneSightings && record.TerritoryTypeRowId != this.mainWindow.clientState.TerritoryType)
+            if (this.showOnlyCurrentZoneSightings && record.TerritoryTypeRowId != mainWindow.clientState.TerritoryType)
             {
                 continue;
             }
@@ -122,29 +116,29 @@ internal sealed class SightingsService
 
     internal void TrackSighting(MainWindow.FateViewModel liveFate)
     {
-        this.mainWindow.SelectTrackedFate(liveFate, ActivityJournalOrigin.Manual, "Sightings", "Tracked FATE from sightings inbox");
-        this.mainWindow.ShowToast($"Tracking {liveFate.Name} from the sightings inbox.", 2200, new Vector4(0.44f, 0.86f, 0.58f, 1f));
+        mainWindow.SelectTrackedFate(liveFate, ActivityJournalOrigin.Manual, "Sightings", "Tracked FATE from sightings inbox");
+        mainWindow.ShowToast($"Tracking {liveFate.Name} from the sightings inbox.", 2200, new Vector4(0.44f, 0.86f, 0.58f, 1f));
     }
 
     internal void OpenSightingOnMap(FateSightingRecord record)
     {
-        this.mainWindow.RecordManualActivity("Map", "Opened sighting on map", $"{record.Name} in territory {record.TerritoryTypeRowId}.", record.Key, record.Name);
+        mainWindow.RecordManualActivity("Map", "Opened sighting on map", $"{record.Name} in territory {record.TerritoryTypeRowId}.", record.Key, record.Name);
         if (!this.TryBuildStoredSightingMapLink(record, out _, out _, out var mapLink))
         {
-            this.mainWindow.SetRouteActionStatus("Could not open the map for that sighting.", new Vector4(0.92f, 0.42f, 0.42f, 1f));
+            mainWindow.SetRouteActionStatus("Could not open the map for that sighting.", new Vector4(0.92f, 0.42f, 0.42f, 1f));
             return;
         }
 
-        this.mainWindow.gameGui.OpenMapWithMapLink(mapLink);
-        this.mainWindow.SetRouteActionStatus($"Opened {record.Name} on the map.", new Vector4(0.44f, 0.86f, 0.58f, 1f));
+        mainWindow.gameGui.OpenMapWithMapLink(mapLink);
+        mainWindow.SetRouteActionStatus($"Opened {record.Name} on the map.", new Vector4(0.44f, 0.86f, 0.58f, 1f));
     }
 
     internal void ShareSightingToChat(FateSightingRecord record, MainWindow.FateViewModel? liveMatch)
     {
-        this.mainWindow.RecordManualActivity("Sharing", "Shared sighting to chat", liveMatch is null ? record.Source : $"{record.Source} with live aetheryte hint.", record.Key, record.Name);
+        mainWindow.RecordManualActivity("Sharing", "Shared sighting to chat", liveMatch is null ? record.Source : $"{record.Source} with live aetheryte hint.", record.Key, record.Name);
         if (!this.TryBuildStoredSightingMapLink(record, out var mapId, out var mapCoordinates, out _))
         {
-            this.mainWindow.SetRouteActionStatus("Could not build a map link for that sighting.", new Vector4(0.92f, 0.42f, 0.42f, 1f));
+            mainWindow.SetRouteActionStatus("Could not build a map link for that sighting.", new Vector4(0.92f, 0.42f, 0.42f, 1f));
             return;
         }
 
@@ -160,15 +154,15 @@ internal sealed class SightingsService
 
         if (liveMatch is not null)
         {
-            var nearest = this.mainWindow.GetNearestAetheryteHint(liveMatch);
+            var nearest = mainWindow.GetNearestAetheryteHint(liveMatch);
             if (nearest is not null)
             {
                 builder.AddText($" | aetheryte: {nearest.Name} ({nearest.GilCost} gil)");
             }
         }
 
-        this.mainWindow.chatGui.Print(builder.Build(), "iFate", null);
-        this.mainWindow.SetRouteActionStatus("Shared sighting to chat.", new Vector4(0.44f, 0.86f, 0.58f, 1f));
+        mainWindow.chatGui.Print(builder.Build(), "iFate", null);
+        mainWindow.SetRouteActionStatus("Shared sighting to chat.", new Vector4(0.44f, 0.86f, 0.58f, 1f));
     }
 
     internal bool TryBuildMapLink(uint territoryTypeRowId, Vector3 position, out uint mapId, out Vector2 mapCoordinates, out MapLinkPayload mapLink)
@@ -177,13 +171,13 @@ internal sealed class SightingsService
         mapCoordinates = Vector2.Zero;
         mapLink = new MapLinkPayload(territoryTypeRowId, 0, 0, 0, 0f);
 
-        var territorySheet = this.mainWindow.dataManager.GetExcelSheet<TerritoryType>();
+        var territorySheet = mainWindow.dataManager.GetExcelSheet<TerritoryType>();
         if (territorySheet is null)
         {
             return false;
         }
 
-        var mapSheet = this.mainWindow.dataManager.GetExcelSheet<Map>();
+        var mapSheet = mainWindow.dataManager.GetExcelSheet<Map>();
         if (mapSheet is null)
         {
             return false;
@@ -240,7 +234,7 @@ internal sealed class SightingsService
         }
 
         var progressLabel = liveMatch?.ProgressLabel ?? $"{Math.Clamp(record.ProgressPercent, 0f, 100f):0}%";
-        var timeLabel = liveMatch?.TimeRemainingLabel ?? FateDisplayHelpers.FormatTimeRemaining(record.TimeRemainingSeconds);
+        var timeLabel = liveMatch?.TimeRemainingLabel ?? FateLifecyclePolicy.HistoricalTimerLabel(record.TimeRemainingSeconds);
         var distanceLabel = liveMatch?.DistanceLabel ?? (record.LastDistance > 0f ? $"{record.LastDistance:0}y" : "distance n/a");
         return $"{progressLabel}  |  {timeLabel}  |  {distanceLabel}";
     }
@@ -303,7 +297,7 @@ internal sealed class SightingsService
     }
 
     internal MainWindow.FateViewModel? FindVisibleSightingMatch(FateSightingRecord record)
-        => this.mainWindow.visibleFates.FirstOrDefault(fate =>
+        => mainWindow.visibleFates.FirstOrDefault(fate =>
             string.Equals(fate.Key, record.Key, StringComparison.Ordinal)
             || (fate.TerritoryTypeRowId == record.TerritoryTypeRowId
                 && string.Equals(fate.Name, record.Name, StringComparison.OrdinalIgnoreCase)));
@@ -340,7 +334,7 @@ internal sealed class SightingsService
 
     internal void UpdateSightingsInbox(List<MainWindow.FateViewModel> allFates)
     {
-        if (!this.mainWindow.configuration.EnableSightingsInbox || allFates.Count == 0)
+        if (!mainWindow.configuration.EnableSightingsInbox || allFates.Count == 0)
         {
             return;
         }
@@ -352,15 +346,15 @@ internal sealed class SightingsService
             var record = this.FindSightingRecord(fate.Key, fate.TerritoryTypeRowId, fate.Name);
             if (record is null)
             {
-                var newRecordHasMap = this.mainWindow.TryBuildMapLink(fate, out var newRecordMapId, out var newRecordMapCoordinates, out _);
-                this.mainWindow.configuration.SightingsInbox.Add(new FateSightingRecord
+                var newRecordHasMap = mainWindow.TryBuildMapLink(fate, out var newRecordMapId, out var newRecordMapCoordinates, out _);
+                mainWindow.configuration.SightingsInbox.Add(new FateSightingRecord
                 {
                     Key = fate.Key,
                     TerritoryTypeRowId = fate.TerritoryTypeRowId,
                     MapId = newRecordHasMap ? newRecordMapId : 0,
                     Name = fate.Name,
                     ZoneName = fate.ZoneName,
-                    Source = this.mainWindow.GetSightingSourceLabel(hasLocalObservation: true, hasRelayIntel: false),
+                    Source = mainWindow.GetSightingSourceLabel(hasLocalObservation: true, hasRelayIntel: false),
                     DetailLabel = string.Empty,
                     UrgencyLabel = fate.UrgencyLabel,
                     StateLabel = fate.StateLabel,
@@ -393,14 +387,14 @@ internal sealed class SightingsService
                 continue;
             }
 
-            var hasMap = this.mainWindow.TryBuildMapLink(fate, out var mapId, out var mapCoordinates, out _);
+            var hasMap = mainWindow.TryBuildMapLink(fate, out var mapId, out var mapCoordinates, out _);
 
             record.Key = fate.Key;
             record.TerritoryTypeRowId = fate.TerritoryTypeRowId;
             record.MapId = hasMap ? mapId : record.MapId;
             record.Name = fate.Name;
             record.ZoneName = fate.ZoneName;
-            record.Source = this.mainWindow.GetSightingSourceLabel(hasLocalObservation: true, hasRelayIntel: record.HasRelayIntel);
+            record.Source = mainWindow.GetSightingSourceLabel(hasLocalObservation: true, hasRelayIntel: record.HasRelayIntel);
             record.UrgencyLabel = fate.UrgencyLabel;
             record.StateLabel = fate.StateLabel;
             record.HasLocalObservation = true;
@@ -431,14 +425,14 @@ internal sealed class SightingsService
     {
         if (!string.IsNullOrWhiteSpace(key))
         {
-            var byKey = this.mainWindow.configuration.SightingsInbox.FirstOrDefault(entry => string.Equals(entry.Key, key, StringComparison.Ordinal));
+            var byKey = mainWindow.configuration.SightingsInbox.FirstOrDefault(entry => string.Equals(entry.Key, key, StringComparison.Ordinal));
             if (byKey is not null)
             {
                 return byKey;
             }
         }
 
-        return this.mainWindow.configuration.SightingsInbox.FirstOrDefault(entry => entry.TerritoryTypeRowId == territoryTypeRowId
+        return mainWindow.configuration.SightingsInbox.FirstOrDefault(entry => entry.TerritoryTypeRowId == territoryTypeRowId
             && string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -454,7 +448,7 @@ internal sealed class SightingsService
         float progressPercent,
         long timeRemainingSeconds)
     {
-        if (!this.mainWindow.configuration.EnableSightingsInbox || territoryTypeRowId == 0 || string.IsNullOrWhiteSpace(fateName))
+        if (!mainWindow.configuration.EnableSightingsInbox || territoryTypeRowId == 0 || string.IsNullOrWhiteSpace(fateName))
         {
             return;
         }
@@ -467,12 +461,12 @@ internal sealed class SightingsService
             var relayUrgencyLabel = this.BuildRelayUrgencyLabel(territoryTypeRowId, progressPercent, timeRemainingSeconds, FateDisplayHelpers.IsLikelyBossFate(fateName), stateLabel);
             var newRecord = new FateSightingRecord
             {
-                Key = this.mainWindow.BuildRelaySightingKey(territoryTypeRowId, fateName),
+                Key = mainWindow.BuildRelaySightingKey(territoryTypeRowId, fateName),
                 TerritoryTypeRowId = territoryTypeRowId,
                 MapId = mapId,
                 Name = fateName,
                 ZoneName = zoneName,
-                Source = this.mainWindow.GetSightingSourceLabel(hasLocalObservation: false, hasRelayIntel: true),
+                Source = mainWindow.GetSightingSourceLabel(hasLocalObservation: false, hasRelayIntel: true),
                 DetailLabel = detailLabel,
                 UrgencyLabel = relayUrgencyLabel,
                 StateLabel = stateLabel,
@@ -490,7 +484,7 @@ internal sealed class SightingsService
                 FirstSeenUtc = now,
                 LastSeenUtc = now,
             };
-            this.mainWindow.configuration.SightingsInbox.Add(newRecord);
+            mainWindow.configuration.SightingsInbox.Add(newRecord);
             record = newRecord;
             if (this.IsFreshPreparationSighting(newRecord))
             {
@@ -517,7 +511,7 @@ internal sealed class SightingsService
             record.MapId = mapId != 0 ? mapId : record.MapId;
             record.Name = fateName;
             record.ZoneName = zoneName;
-            record.Source = this.mainWindow.GetSightingSourceLabel(hasLocalObservation: record.HasLocalObservation, hasRelayIntel: true);
+            record.Source = mainWindow.GetSightingSourceLabel(hasLocalObservation: record.HasLocalObservation, hasRelayIntel: true);
             record.DetailLabel = detailLabel;
             record.UrgencyLabel = this.BuildRelayUrgencyLabel(territoryTypeRowId, nextProgress, nextTimeRemaining, record.IsLikelyBoss || FateDisplayHelpers.IsLikelyBossFate(fateName), stateLabel);
             record.StateLabel = stateLabel;
@@ -545,59 +539,27 @@ internal sealed class SightingsService
 
         this.TrimAndPersistSightingsInbox(now, ref changed);
 
-        // Publish relay sighting to collector (queued, batched, background flush)
-        if (changed && this.mainWindow.configuration.EnableSightingsTelemetry && this.mainWindow.sightingsTelemetryService is { } svc)
-        {
-            var payload = new SightingsTelemetryService.SightingPayload
-            {
-                ClientId = this.mainWindow.configuration.PresenceTelemetryInstallationId,
-                TimestampUtc = now,
-                Source = record.Source,
-                Sender = string.Empty,
-                FateName = fateName,
-                FateKey = record.Key,
-                TerritoryTypeRowId = territoryTypeRowId,
-                ZoneName = zoneName,
-                MapId = mapId,
-                MapX = mapX,
-                MapY = mapY,
-                DetailLabel = detailLabel,
-                StateLabel = stateLabel,
-                ProgressPercent = progressPercent,
-                TimeRemainingSeconds = timeRemainingSeconds,
-            };
-
-            try
-            {
-                svc.EnqueueSighting(payload);
-            }
-            catch (Exception ex)
-            {
-                this.mainWindow.pluginLog.Warning(ex, "Failed to enqueue sighting payload: {Message}", ex.Message);
-            }
-        }
-
     }
 
     internal void TrimAndPersistSightingsInbox(DateTime now, ref bool changed)
     {
         var cutoff = now.AddHours(-6);
-        var beforeTrim = this.mainWindow.configuration.SightingsInbox.Count;
-        this.mainWindow.configuration.SightingsInbox = this.mainWindow.configuration.SightingsInbox
+        var beforeTrim = mainWindow.configuration.SightingsInbox.Count;
+        mainWindow.configuration.SightingsInbox = mainWindow.configuration.SightingsInbox
             .Where(entry => !string.IsNullOrWhiteSpace(entry.Key) && entry.LastSeenUtc >= cutoff)
             .OrderByDescending(entry => entry.LastSeenUtc)
-            .Take(Math.Clamp(this.mainWindow.configuration.SightingsInboxLimit, 12, 72))
+            .Take(Math.Clamp(mainWindow.configuration.SightingsInboxLimit, 12, 72))
             .ToList();
 
-        if (this.mainWindow.configuration.SightingsInbox.Count != beforeTrim)
+        if (mainWindow.configuration.SightingsInbox.Count != beforeTrim)
         {
             changed = true;
         }
 
-        if (changed && (now - this.mainWindow.lastHistoryPersistUtc).TotalSeconds >= 15)
+        if (changed && (now - mainWindow.lastHistoryPersistUtc).TotalSeconds >= 15)
         {
-            this.mainWindow.configuration.Save();
-            this.mainWindow.lastHistoryPersistUtc = now;
+            mainWindow.configuration.Save();
+            mainWindow.lastHistoryPersistUtc = now;
         }
     }
 
@@ -605,14 +567,14 @@ internal sealed class SightingsService
     {
         if (IsPreparationState(stateLabel))
         {
-            return territoryTypeRowId == this.mainWindow.clientState.TerritoryType || isLikelyBoss
+            return territoryTypeRowId == mainWindow.clientState.TerritoryType || isLikelyBoss
                 ? "Hot"
                 : "Active";
         }
 
         var effectiveTimeRemaining = timeRemainingSeconds > 0 ? timeRemainingSeconds : 600;
         var effectiveProgress = progressPercent > 0f ? progressPercent : 25f;
-        var distanceHint = territoryTypeRowId == this.mainWindow.clientState.TerritoryType ? 900f : 2200f;
+        var distanceHint = territoryTypeRowId == mainWindow.clientState.TerritoryType ? 900f : 2200f;
         var farmPriority = FateDisplayHelpers.IsFarmPriority(false, distanceHint, effectiveProgress, effectiveTimeRemaining, isLikelyBoss);
         var priorityScore = FateDisplayHelpers.ComputePriorityScore(
             hasBonus: false,
@@ -621,9 +583,9 @@ internal sealed class SightingsService
             effectiveTimeRemaining,
             isLikelyBoss,
             farmPriority,
-            this.mainWindow.configuration.PreferFarmPrioritySorting,
-            this.mainWindow.configuration.EnablePartyAwareRouting,
-            this.mainWindow.GetPartySize());
+            mainWindow.configuration.PreferFarmPrioritySorting,
+            mainWindow.configuration.EnablePartyAwareRouting,
+            mainWindow.GetPartySize());
         return FateDisplayHelpers.GetUrgencyLabel(priorityScore, effectiveTimeRemaining, effectiveProgress, hasBonus: false);
     }
 
@@ -647,25 +609,25 @@ internal sealed class SightingsService
 
     internal void MaybeShowPreparationAlert(FateSightingRecord record)
     {
-        if (!this.mainWindow.configuration.EnablePreparationAlerts || !record.HasRelayIntel || !this.IsFreshPreparationSighting(record))
+        if (!mainWindow.configuration.EnablePreparationAlerts || !record.HasRelayIntel || !this.IsFreshPreparationSighting(record))
         {
             return;
         }
 
         var alertKey = string.IsNullOrWhiteSpace(record.Key)
-            ? this.mainWindow.BuildRelaySightingKey(record.TerritoryTypeRowId, record.Name)
+            ? mainWindow.BuildRelaySightingKey(record.TerritoryTypeRowId, record.Name)
             : record.Key;
-        if (this.mainWindow.preparationAlertShownUtc.TryGetValue(alertKey, out var previousAlertUtc)
+        if (mainWindow.preparationAlertShownUtc.TryGetValue(alertKey, out var previousAlertUtc)
             && DateTime.UtcNow - previousAlertUtc < MainWindow.PreparationAlertCooldown)
         {
             return;
         }
 
-        this.mainWindow.preparationAlertShownUtc[alertKey] = DateTime.UtcNow;
-        var zoneLabel = record.TerritoryTypeRowId == this.mainWindow.clientState.TerritoryType
+        mainWindow.preparationAlertShownUtc[alertKey] = DateTime.UtcNow;
+        var zoneLabel = record.TerritoryTypeRowId == mainWindow.clientState.TerritoryType
             ? "your current zone"
             : record.ZoneName;
-        this.mainWindow.ShowToast($"Prep alert: {record.Name} is forming in {zoneLabel}. Move before it goes live.", 4200, new Vector4(0.95f, 0.82f, 0.42f, 1f));
+        mainWindow.ShowToast($"Prep alert: {record.Name} is forming in {zoneLabel}. Move before it goes live.", 4200, new Vector4(0.95f, 0.82f, 0.42f, 1f));
     }
 
 }

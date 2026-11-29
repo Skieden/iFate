@@ -3,6 +3,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Fates;
 using iFate;
+using iFate.Services;
 using iFate.Services.Combat;
 
 namespace iFate.Windows;
@@ -11,6 +12,24 @@ public sealed partial class MainWindow
 {
     private const double CombatDialogOpenBypassSeconds = 2d;
     private DateTime lastCombatBackendCompatibilityLogUtc = DateTime.MinValue;
+    private DateTime lastBackendStatusRefreshUtc = DateTime.MinValue;
+    private string? cachedBackendNativeProfile;
+    private IReadOnlyList<CombatBackendStatus> cachedBackendStatuses = [];
+
+    private IReadOnlyList<CombatBackendStatus> GetCachedCombatBackendStatuses()
+    {
+        var profile = this.GetCurrentNativeCombatProfile();
+        var label = profile?.Label;
+        var now = DateTime.UtcNow;
+        if (this.cachedBackendStatuses.Count == 0 || label != this.cachedBackendNativeProfile
+            || now - this.lastBackendStatusRefreshUtc >= TimeSpan.FromSeconds(3))
+        {
+            this.cachedBackendNativeProfile = label;
+            this.cachedBackendStatuses = this.combatBackendCompatibility.GetBackendStatuses(profile is not null, label);
+            this.lastBackendStatusRefreshUtc = now;
+        }
+        return this.cachedBackendStatuses;
+    }
 
     internal bool ShouldRetainFateInteractionState()
         => this.configuration.AutoAcceptFateDialogs
@@ -110,6 +129,8 @@ public sealed partial class MainWindow
         }
 
         this.configuration.CombatEngine = nextEngine;
+        if (this.activeFateInteraction is { } changed) { changed.RecoveryEngineOverride = null; changed.CombatRecovery.Reset(); }
+        this.lastBackendStatusRefreshUtc = DateTime.MinValue;
         this.configuration.EnableBossModCombatEngine = nextEngine == CombatEngineKind.BossModReborn;
         this.configuration.Save();
 
@@ -124,9 +145,48 @@ public sealed partial class MainWindow
 
     internal bool TryActivateConfiguredCombatEngine(FateInteractionState interaction, IFate? liveFate, bool preferNpcInteraction, bool force = false)
     {
+        // A force request or legacy dialog-bypass rule cannot overtake owned NPC dialogue.
+        if (interaction.NpcDialogue.Active || this.IsAnyFateDialogOpen()) return false;
+        var engine = this.EffectiveCombatEngine(interaction);
+        var now = DateTime.UtcNow;
+        if (this.configuration.FarmingRun.AutoRecoverCombat && !interaction.CombatRecovery.CanAttempt(now)) return false;
+
         if (liveFate is null)
         {
             this.pluginLog?.Information("TryActivateConfiguredCombatEngine: no live FATE for {FateName}", interaction.FateName);
+            return false;
+        }
+
+        var syncPlayer = this.objectTable.LocalPlayer;
+        if (syncPlayer is null || !this.IsFateSyncConfirmed(liveFate))
+        {
+            interaction.LevelSyncCompleted = false;
+            this.SetRouteActionStatus($"Waiting for confirmed level sync at {interaction.FateName}.", new Vector4(.95f, .82f, .42f, 1));
+            return false;
+        }
+        interaction.LevelSyncCompleted = true;
+
+        if (!force && this.IsConfiguredCombatEngineAttemptCoolingDown(interaction, engine, now))
+        {
+            return false;
+        }
+
+        interaction.LastConfiguredCombatEngineAttemptUtc = now;
+        interaction.LastCombatActivationBlockReason = CombatActivationBlockReason.None;
+
+        if (this.IsMountedOrMounting() || this.IsInFlight() || this.IsDiving())
+        {
+            this.EnsureStopMovement("MainWindow.CombatEngine.TryActivateConfiguredCombatEngine (mounted guard)");
+            _ = this.TryDismount();
+            this.SetRouteActionStatus(
+                $"Waiting to dismount before handing {interaction.FateName} to combat.",
+                new Vector4(0.84f, 0.76f, 0.50f, 1f));
+            this.pluginLog?.Information(
+                "TryActivateConfiguredCombatEngine: blocked while mounted/in flight for {FateName}; mounted={Mounted}, inFlight={InFlight}, diving={Diving}",
+                interaction.FateName,
+                this.IsMountedOrMounting(),
+                this.IsInFlight(),
+                this.IsDiving());
             return false;
         }
 
@@ -148,8 +208,6 @@ public sealed partial class MainWindow
             return false;
         }
 
-        var engine = this.configuration.CombatEngine;
-
         // Record chosen engine and attempt activation; log result for diagnostics.
         this.pluginLog?.Information(
             "TryActivateConfiguredCombatEngine: attempting engine {Engine} for {FateName} ({FateKey})",
@@ -163,22 +221,33 @@ public sealed partial class MainWindow
             this.ShouldHoldLeaseFreeCombatActivation(interaction, CombatEngineKind.BossModReborn),
             this.ShouldHoldLeaseFreeCombatActivation(interaction, CombatEngineKind.RotationSolverReborn));
 
-        var result = this.combatActivationExecution.ExecuteConfiguredActivationPlan(
+        bool result;
+        try { result = this.combatActivationExecution.ExecuteConfiguredActivationPlan(
             activationPlan,
             activateAdaptive: () => this.TryActivateAdaptiveCombat(interaction, liveFate, preferNpcInteraction, force),
             activateBackendSequence: sequence => this.TryActivateBackendSequence(interaction, liveFate, preferNpcInteraction, sequence),
             handleLearningHold: engineName => this.LogCombatLearningHold(
-                interaction,
-                engineName ?? this.GetCombatEngineDisplayName(engine)) && false);
-
-        if (!result)
+                interaction, engineName ?? this.GetCombatEngineDisplayName(engine)) && false); }
+        catch (Exception ex)
         {
-            this.pluginLog?.Information(
-                "TryActivateConfiguredCombatEngine: engine {Engine} failed to activate for {FateName} ({FateKey})",
-                engine,
-                interaction.FateName,
-                interaction.FateKey);
-            if ((DateTime.UtcNow - this.lastCombatBackendCompatibilityLogUtc).TotalSeconds >= 2d)
+            if (!this.RecoverCombatActivation(interaction, engine, "Activation exception: " + ex.GetBaseException().Message)) throw;
+            this.pluginLog?.Warning(ex, "Combat activation failed; recovery scheduled."); return false;
+        }
+
+        if (!result && interaction.LastCombatActivationBlockReason == CombatActivationBlockReason.None)
+        {
+            if (this.RecoverCombatActivation(interaction, engine, "Provider unavailable, incompatible with the current job, or rejected activation.")) return false;
+            if ((now - interaction.LastConfiguredCombatEngineFailureLogUtc).TotalSeconds >= this.GetConfiguredCombatEngineRetrySeconds(engine))
+            {
+                interaction.LastConfiguredCombatEngineFailureLogUtc = now;
+                this.pluginLog?.Information(
+                    "TryActivateConfiguredCombatEngine: engine {Engine} failed to activate for {FateName} ({FateKey})",
+                    engine,
+                    interaction.FateName,
+                    interaction.FateKey);
+            }
+
+            if ((DateTime.UtcNow - this.lastCombatBackendCompatibilityLogUtc).TotalSeconds >= 15d)
             {
                 this.lastCombatBackendCompatibilityLogUtc = DateTime.UtcNow;
                 this.LogCombatBackendCompatibilitySnapshot(engine, interaction.FateName);
@@ -187,6 +256,16 @@ public sealed partial class MainWindow
 
         return result;
     }
+
+    private bool IsConfiguredCombatEngineAttemptCoolingDown(FateInteractionState interaction, CombatEngineKind engine, DateTime now)
+        => (now - interaction.LastConfiguredCombatEngineAttemptUtc).TotalSeconds < this.GetConfiguredCombatEngineRetrySeconds(engine);
+
+    private double GetConfiguredCombatEngineRetrySeconds(CombatEngineKind engine)
+        => engine switch
+        {
+            CombatEngineKind.InternalTactical => NativeCombatService.NativeCombatRetrySeconds,
+            _ => 2d,
+        };
 
     private CombatBackendActivationAdapter BuildCombatBackendActivationAdapter(
         FateInteractionState interaction,
@@ -257,17 +336,25 @@ public sealed partial class MainWindow
             return false;
         }
 
-        return this.GetNearbyFateBattleTargets(liveFate, playerPosition).Count > 0;
+        return this.GetNearbyFateBattleTargets(interaction, liveFate, playerPosition).Count > 0;
     }
 
     internal void ProcessActiveCombatSession(FateInteractionState interaction, IFate? liveFate)
     {
-        this.combatCoordinator.RouteActiveBackend(
+        if (this.TryRecoverStalledCombat(interaction, liveFate)) return;
+        var wasBossMod = interaction.BossModCombatActive;
+        try { this.combatCoordinator.RouteActiveBackend(
             this.BuildCombatSessionSnapshot(interaction),
             onRotationSolver: () => this.ProcessRotationSolverCombatSession(interaction, liveFate),
             onWrathCombo: () => this.ProcessWrathComboCombatSession(interaction, liveFate),
             onBossMod: () => this.ProcessBossModCombatSession(interaction, liveFate),
-            onInternal: () => this.ProcessNativeCombatSession(interaction, liveFate));
+            onInternal: () => this.ProcessNativeCombatSession(interaction, liveFate)); }
+        catch (Exception ex)
+        {
+            if (!this.RecoverCombatProvider(interaction, wasBossMod ? RecoverableCombatProvider.BossMod : RecoverableCombatProvider.RotationSolver,
+                "Combat dispatch exception: " + ex.GetBaseException().Message)) throw;
+            this.pluginLog.Warning(ex, "Combat dispatch failed; recovery scheduled.");
+        }
     }
 
     internal void StopAnyCombatSession(FateInteractionState interaction, string? statusMessage, bool clearInteraction)
@@ -388,6 +475,8 @@ public sealed partial class MainWindow
             return false;
         }
 
+        interaction.LastCombatActivationBlockReason = gate.BlockReason;
+
         var shouldLog = this.combatActivationBlockFormatting.TryBuildMessage(
             gate.BlockReason,
             engineName,
@@ -430,8 +519,7 @@ public sealed partial class MainWindow
 
     private void LogCombatBackendCompatibilitySnapshot(CombatEngineKind engine, string fateName)
     {
-        var nativeProfile = this.GetCurrentNativeCombatProfile();
-        var statuses = this.combatBackendCompatibility.GetBackendStatuses(nativeProfile is not null, nativeProfile?.Label);
+        var statuses = this.GetCachedCombatBackendStatuses();
         if (statuses.Count == 0)
         {
             return;
@@ -452,45 +540,62 @@ public sealed partial class MainWindow
             summary);
     }
 
+    private CombatBackendKind? inspectedCombatBackend;
+    private bool combatMatrixReadyOnly;
+    private long combatMatrixDrawFrames;
+
     private void DrawCombatBackendCompatibilitySummary()
     {
-        if (!ImGui.CollapsingHeader("Backend compatibility"))
+        this.combatMatrixDrawFrames++;
+        var statuses = this.GetCachedCombatBackendStatuses();
+        var ready = statuses.Count(s => s.Available);
+        ImGui.Spacing();
+        ImGui.TextColored(DashboardAccent, "Combat matrix");
+        ImGui.TextWrapped($"{ready} / {statuses.Count} backends ready. Configured engine: {this.GetCombatEngineDisplayName(this.configuration.CombatEngine)}");
+        ImGui.TextWrapped("Readiness checks integration availability; it does not mean a backend is currently fighting.");
+        ImGui.Checkbox("Ready only##combatMatrix", ref this.combatMatrixReadyOnly);
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Refresh##combatMatrix")) this.lastBackendStatusRefreshUtc = DateTime.MinValue;
+        var visible = statuses.Where(s => !this.combatMatrixReadyOnly || s.Available).ToArray();
+        if (visible.Length == 0)
         {
+            ImGui.TextWrapped("No ready backends. Clear Ready only to inspect installation and integration details.");
             return;
         }
-
-        var nativeProfile = this.GetCurrentNativeCombatProfile();
-        var statuses = this.combatBackendCompatibility.GetBackendStatuses(nativeProfile is not null, nativeProfile?.Label);
-        foreach (var status in statuses)
+        if (!visible.Any(s => s.Kind == this.inspectedCombatBackend)) this.inspectedCombatBackend = visible[0].Kind;
+        if (ImGui.BeginTable("combatMatrix", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.SizingStretchProp))
         {
-            var statusColor = status.Available
-                ? new Vector4(0.44f, 0.86f, 0.58f, 1f)
-                : status.Installation is not null
-                    ? new Vector4(0.95f, 0.78f, 0.34f, 1f)
-                    : new Vector4(0.92f, 0.42f, 0.42f, 1f);
-            var stateLabel = status.Available
-                ? "ready"
-                : status.Installation is not null
-                    ? "installed"
-                    : "missing";
-            ImGui.TextColored(statusColor, $"{status.DisplayName}: {stateLabel} | {status.Summary}");
-
-            if (status.Installation is { } installation)
+            try
             {
-                ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), $"Plugin: {installation.DisplayName} {installation.EffectiveVersion}");
+                ImGui.TableSetupColumn("Backend", ImGuiTableColumnFlags.WidthStretch, 1.4f);
+                ImGui.TableSetupColumn("Readiness", ImGuiTableColumnFlags.WidthFixed, 100f);
+                ImGui.TableSetupColumn("Version", ImGuiTableColumnFlags.WidthStretch, 1f);
+                ImGui.TableHeadersRow();
+                foreach (var status in visible)
+                {
+                    ImGui.PushID((int)status.Kind);
+                    ImGui.TableNextRow( ImGuiTableRowFlags.None, 32f);
+                    ImGui.TableSetColumnIndex(0);
+                    if (ImGui.Selectable(status.DisplayName, this.inspectedCombatBackend == status.Kind)) this.inspectedCombatBackend = status.Kind;
+                    ImGui.TableSetColumnIndex(1);
+                    ImGui.TextColored(status.Available ? new Vector4(.44f,.86f,.58f,1) : DashboardMuted,
+                        status.Available ? "Ready" : status.Installation is not null ? "Not ready" : "Unavailable");
+                    ImGui.TableSetColumnIndex(2);
+                    ImGui.TextUnformatted(status.Installation?.EffectiveVersion?.ToString() ?? (status.Kind == CombatBackendKind.InternalTactical ? "Built in" : "Not detected"));
+                    ImGui.PopID();
+                }
             }
-
-            var capabilities = CombatBackendCompatibilityService.FormatCapabilities(status.Capabilities);
-            if (!string.IsNullOrWhiteSpace(capabilities))
-            {
-                ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), $"Capabilities: {capabilities}");
-            }
-
-            foreach (var note in status.Notes)
-            {
-                ImGui.BulletText(note);
-            }
+            finally { ImGui.EndTable(); }
         }
+        var selected = visible.First(s => s.Kind == this.inspectedCombatBackend);
+        ImGui.Spacing();
+        ImGui.TextColored(DashboardAccent, selected.DisplayName);
+        ImGui.TextWrapped(selected.Summary);
+        var capabilities = CombatBackendCompatibilityService.FormatCapabilities(selected.Capabilities);
+        if (!string.IsNullOrWhiteSpace(capabilities)) ImGui.TextWrapped($"Capabilities: {capabilities}");
+        if (selected.Installation is { } installation) ImGui.TextWrapped($"Installation: {installation.DisplayName} {installation.EffectiveVersion}");
+        foreach (var note in selected.Notes) ImGui.TextWrapped($"• {note}");
+        ImGui.TextColored(DashboardMuted, "Choose the combat backend above to change the configured engine.");
     }
 
     private CombatSessionSnapshot BuildCombatSessionSnapshot(FateInteractionState interaction)

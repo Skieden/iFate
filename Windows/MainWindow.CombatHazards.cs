@@ -1,22 +1,26 @@
-using System.Numerics;
+﻿using System.Numerics;
 using Dalamud.Game.ClientState.Fates;
 using Dalamud.Game.ClientState.Objects.Types;
-using CharacterStruct = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 using iFate.Services;
 using iFate.Services.Combat;
+using CharacterStruct = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
 namespace iFate.Windows;
 
 public sealed partial class MainWindow
 {
-    private const float CombatHazardMinimumEffectRange = 3f;
-    private const float CombatHazardRectangleMinimumWidth = 3f;
+    private const float CombatHazardMinimumEffectRange = .1f;
+    private const float CombatHazardRectangleMinimumWidth = .1f;
     private const float CombatHazardSafetyBuffer = 1.25f;
     private const float CombatHazardMaximumLeadSeconds = 3.5f;
     private const float CombatHazardMinimumCommitRatio = 0.18f;
+    private readonly List<CombatHazardSnapshot> activeCombatHazards = [];
+    private DateTime lastCombatHazardScanUtc = DateTime.MinValue;
 
     private CombatHazardSnapshot? ResolveSharedCombatHazard(IGameObject localPlayer, IReadOnlyList<IBattleChara> nearbyTargets)
     {
+        this.activeCombatHazards.Clear();
+        this.lastCombatHazardScanUtc = DateTime.UtcNow;
         CombatHazardSnapshot? best = null;
         var bestScore = float.NegativeInfinity;
 
@@ -27,6 +31,7 @@ public sealed partial class MainWindow
             {
                 continue;
             }
+            this.activeCombatHazards.Add(resolved);
 
             var overlap = this.GetCombatHazardOverlap(localPlayer.Position, resolved);
             if (overlap <= 0f)
@@ -83,7 +88,7 @@ public sealed partial class MainWindow
         var actionLabel = this.GetNativeCombatActionLabel(source.CastActionId);
         var sourceName = source.Name.ToString();
 
-        if (this.TryResolveRectangularCombatHazard(
+        if ((action.CastType is 4 or 8 or 12) && this.TryResolveRectangularCombatHazard(
             source,
             targetObject,
             targetLocation,
@@ -95,7 +100,7 @@ public sealed partial class MainWindow
             remainingSeconds,
             out var lineHazard))
         {
-            return lineHazard;
+            return lineHazard with { SourceId = source.GameObjectId, ActionId = source.CastActionId, CastElapsed = source.CurrentCastTime };
         }
 
         if (this.TryResolveCircularCombatHazard(
@@ -110,7 +115,7 @@ public sealed partial class MainWindow
             remainingSeconds,
             out var circleHazard))
         {
-            return circleHazard;
+            return circleHazard with { SourceId = source.GameObjectId, ActionId = source.CastActionId, CastElapsed = source.CurrentCastTime };
         }
 
         return null;
@@ -129,12 +134,7 @@ public sealed partial class MainWindow
         out CombatHazardSnapshot hazard)
     {
         hazard = default;
-        if (width < CombatHazardRectangleMinimumWidth)
-        {
-            return false;
-        }
-
-        if (targetObject is null && !hasTargetLocation)
+        if (width <= 0)
         {
             return false;
         }
@@ -143,16 +143,9 @@ public sealed partial class MainWindow
         var aimPoint = ToWorldVector2(targetObject?.Position ?? targetLocation);
         var aimVector = aimPoint - sourcePoint;
         var aimDistance = aimVector.Length();
-        if (aimDistance < MathF.Max(6f, width * 1.5f))
-        {
-            return false;
-        }
-
-        var length = MathF.Max(effectRange, aimDistance);
-        if (length < width * 1.5f)
-        {
-            return false;
-        }
+        if (aimDistance < .01f) aimVector = new Vector2(MathF.Sin(source.Rotation), MathF.Cos(source.Rotation));
+        // Installed BossMod AIHintsBuilder uses EffectRange + hitbox and XAxisModifier / 2.
+        var length = MathF.Max(effectRange + source.HitboxRadius, .1f);
 
         hazard = new CombatHazardSnapshot(
             CombatHazardShape.Capsule,
@@ -162,7 +155,7 @@ public sealed partial class MainWindow
             source.Position,
             Vector2.Normalize(aimVector),
             length,
-            MathF.Max(1.5f, width),
+            width * .5f,
             remainingSeconds);
         return true;
     }
@@ -193,7 +186,7 @@ public sealed partial class MainWindow
         var radius = effectRange;
         if (Vector2.Distance(ToWorldVector2(center), ToWorldVector2(source.Position)) <= 1f)
         {
-            radius += MathF.Min(3f, source.HitboxRadius);
+            radius += source.HitboxRadius;
         }
 
         hazard = new CombatHazardSnapshot(
@@ -223,6 +216,29 @@ public sealed partial class MainWindow
 
     private bool IsPlayerInsideCombatHazard(Vector3 playerPosition, CombatHazardSnapshot hazard)
         => this.GetCombatHazardOverlap(playerPosition, hazard) > 0f;
+
+    private float CombatHazardEdgeDistance(Vector3 point, CombatHazardSnapshot hazard)
+        => new DodgeArea(ToWorldVector2(hazard.AnchorPosition),
+            hazard.Shape == CombatHazardShape.Capsule ? ToWorldVector2(hazard.AnchorPosition) + hazard.Direction * hazard.Length : ToWorldVector2(hazard.AnchorPosition),
+            hazard.Radius).EdgeDistance(ToWorldVector2(point));
+
+    private Vector3? ResolveLateralDodgePoint(IFate? fate, Vector3 player, Vector3 target, CombatHazardSnapshot hazard, float clearance)
+    {
+        clearance += this.objectTable.LocalPlayer?.HitboxRadius ?? 0;
+        var areas = this.activeCombatHazards.Select(h => new DodgeArea(ToWorldVector2(h.AnchorPosition),
+            h.Shape == CombatHazardShape.Capsule ? ToWorldVector2(h.AnchorPosition) + h.Direction * h.Length : ToWorldVector2(h.AnchorPosition), h.Radius)).ToArray();
+        var forward = hazard.Shape == CombatHazardShape.Capsule ? hazard.Direction : ToWorldVector2(target) - ToWorldVector2(player);
+        foreach (var point in SidestepPolicy.Candidates(ToWorldVector2(player), forward, areas, clearance))
+        {
+            var proposed = new Vector3(point.X, player.Y, point.Y);
+            if (fate is not null && Vector2.Distance(point, ToWorldVector2(fate.Position)) >= fate.Radius - .5f) continue;
+            var floor = this.movementIpc.PointOnFloor(proposed, allowUnlandable: false, verticalSearch: 1);
+            if (floor is not { } candidate || !FateRuntimePolicy.IsFinite(candidate)
+                || areas.Any(a => a.EdgeDistance(ToWorldVector2(candidate)) < clearance - .1f)) continue;
+            return candidate;
+        }
+        return null;
+    }
 
     private float GetCombatHazardOverlap(Vector3 playerPosition, CombatHazardSnapshot hazard)
     {
@@ -329,6 +345,14 @@ public sealed partial class MainWindow
 
     private float ScoreCombatHazardCandidate(Vector3 candidate, Vector3 playerPosition, Vector3 focusTargetPosition, float desiredRange, CombatHazardSnapshot hazard, IFate liveFate, Vector3 destination)
     {
+        if (this.configuration.StandAndFightAfterRoundup)
+        {
+            var overlap = MathF.Max(0, this.GetCombatHazardOverlap(candidate, hazard));
+            foreach (var other in this.activeCombatHazards) overlap = MathF.Max(overlap, this.GetCombatHazardOverlap(candidate, other));
+            return CombatHoldPolicy.EscapeScore(overlap, Vector2.Distance(ToWorldVector2(candidate), ToWorldVector2(playerPosition)),
+                MathF.Abs(Vector2.Distance(ToWorldVector2(candidate), ToWorldVector2(focusTargetPosition)) - desiredRange),
+                this.GetCombatMobilityOutOfBoundsPenalty(candidate, liveFate, destination) > 0);
+        }
         var overlapPenalty = MathF.Max(0f, this.GetCombatHazardOverlap(candidate, hazard)) * 100f;
         var desiredCombatDistance = Math.Clamp(desiredRange, NativeCombatService.NativeCombatMeleeRange, CombatMobilityMaximumDesiredRange);
         var focusPenalty = MathF.Abs(Vector2.Distance(ToWorldVector2(candidate), ToWorldVector2(focusTargetPosition)) - desiredCombatDistance);
@@ -369,6 +393,7 @@ public sealed partial class MainWindow
 
     private static bool ShouldConsiderCombatHazard(Lumina.Excel.Sheets.Action action, IBattleChara source, IGameObject localPlayer, float effectRange, float width)
     {
+        if (!CombatHoldPolicy.IsAreaAttack(action.CastType, action.TargetArea, action.AffectsPosition)) return false;
         if (effectRange < CombatHazardMinimumEffectRange && width < CombatHazardRectangleMinimumWidth)
         {
             return false;
@@ -384,7 +409,7 @@ public sealed partial class MainWindow
             return effectRange >= CombatHazardMinimumEffectRange;
         }
 
-        return effectRange >= 6f;
+        return effectRange >= CombatHazardMinimumEffectRange || width >= CombatHazardRectangleMinimumWidth;
     }
 
     private static bool HasMeaningfulCombatHazardLocation(Vector3 targetLocation)
@@ -424,7 +449,10 @@ public sealed partial class MainWindow
         Vector2 Direction,
         float Length,
         float Radius,
-        float RemainingSeconds);
+        float RemainingSeconds,
+        ulong SourceId = 0,
+        uint ActionId = 0,
+        float CastElapsed = 0);
 
     // === NEW AVOIDANCE SYSTEM ===
     // These methods implement the redesigned predictive, multi-hazard-aware avoidance system
@@ -435,6 +463,11 @@ public sealed partial class MainWindow
     private const float AvoidancePositionTolerance = 1.5f; // Increased from implicit ~0.5f
     private DateTime lastAvoidanceMoveUtc = DateTime.MinValue;
     private const double AvoidanceMoveCooldownSeconds = 1.5d; // Minimum time between moves
+    private const double HumanizedAvoidanceMinimumCommitSeconds = 0.65d;
+    private const double HumanizedAvoidanceMaximumCommitSeconds = 1.45d;
+    private const float HumanizedAvoidanceHardDangerThreshold = 95f;
+    private readonly HumanizedAvoidanceState humanizedAvoidance = new();
+    private HumanizedAvoidanceEngine? humanizedAvoidanceEngine;
 
     /// <summary>
     /// Finds the optimal safe position using the new hazard field system.
@@ -449,87 +482,54 @@ public sealed partial class MainWindow
         float desiredRange,
         bool isMelee)
     {
+        var useHumanizedAvoidance = this.configuration.EnableHumanizedCombatAvoidance;
+
         // Check cooldown to prevent jitter
         var timeSinceLastMove = (DateTime.UtcNow - this.lastAvoidanceMoveUtc).TotalSeconds;
-        if (timeSinceLastMove < AvoidanceMoveCooldownSeconds)
+        var moveCooldownSeconds = useHumanizedAvoidance
+            ? this.ResolveHumanizedAvoidanceMoveCooldown(isMelee)
+            : AvoidanceMoveCooldownSeconds;
+        if (timeSinceLastMove < moveCooldownSeconds)
         {
             return null; // Still in cooldown, don't move
         }
 
         this.InitializeAvoidanceSystem();
-        if (this.hazardField == null || this.safeZoneCache == null)
+        if (this.hazardField is null || this.safeZoneCache is null)
             return null;
 
         // Update cache invalidation
         this.safeZoneCache.Update(playerPosition);
 
-        // Get prediction window based on job
-        var predictionWindow = HazardField.GetPredictionWindow(isMelee);
+        var predictionWindow = this.ResolveAvoidancePredictionWindow(isMelee, useHumanizedAvoidance);
 
         // Collect all hazards
         var hazards = this.hazardField.CollectHazards(playerPosition, nearbyTargets, predictionWindow);
         if (hazards.Count == 0)
+        {
+            this.humanizedAvoidance.Reset();
             return null; // No hazards to avoid
+        }
 
-        // Check if current position is safe enough (increased threshold from 25f to 40f)
-        if (this.safeZoneCache.TryGetDangerValue(playerPosition, out var currentDanger) && currentDanger < 40f)
+        var currentDanger = this.hazardField.ComputeDangerAt(playerPosition, hazards);
+        this.safeZoneCache.CacheDangerValue(playerPosition, currentDanger);
+        if (currentDanger < this.ResolveCurrentPositionDangerTolerance(isMelee, useHumanizedAvoidance)
+            && !hazards.Any(hazard => hazard.IsTargetingPlayer && hazard.TimeRemaining <= 0.9f))
         {
             // Current position is safe enough, don't move
             return null;
         }
 
-        // Find safe candidates
-        var aggressiveness = this.configuration.AvoidanceAggressiveness;
-        var minRadius = isMelee ? 2f : 5f;
-        var maxRadius = isMelee ? 6f : 15f;
-        var candidateCount = isMelee ? 8 : 12;
-
-        var candidates = this.hazardField.FindSafeCandidates(
-            playerPosition,
-            focusTargetPosition,
-            minRadius,
-            maxRadius,
-            candidateCount,
-            hazards,
-            aggressiveness,
-            isMelee);
+        var candidates = this.BuildAvoidanceCandidates(playerPosition, focusTargetPosition, hazards, isMelee, useHumanizedAvoidance);
 
         if (candidates.Count == 0)
             return null;
 
-        // Score and select best candidate
-        AvoidanceCandidate? bestCandidate = null;
-        var bestScore = float.NegativeInfinity;
+        var bestCandidate = useHumanizedAvoidance
+            ? this.SelectHumanizedAvoidanceCandidate(candidates, liveFate, destination, playerPosition, focusTargetPosition, desiredRange, hazards, isMelee, currentDanger)
+            : this.SelectBestAvoidanceCandidate(candidates, liveFate, destination, playerPosition, focusTargetPosition, desiredRange, hazards);
 
-        foreach (var candidate in candidates)
-        {
-            if (!candidate.IsViable)
-                continue;
-
-            var score = this.hazardField.ScoreCandidate(
-                candidate,
-                focusTargetPosition,
-                desiredRange,
-                hazards,
-                aggressiveness);
-
-            // Add bounds penalty
-            var boundsPenalty = this.GetCombatMobilityOutOfBoundsPenalty(candidate.Position, liveFate, destination);
-            score -= boundsPenalty;
-
-            // Hysteresis: prefer positions closer to current position to reduce jitter
-            var distanceFromCurrent = Vector3.Distance(candidate.Position, playerPosition);
-            var hysteresisBonus = distanceFromCurrent < 2.0f ? 50f : 0f; // Bonus for staying close
-            score += hysteresisBonus;
-
-            if (score > bestScore)
-            {
-                bestScore = score;
-                bestCandidate = candidate;
-            }
-        }
-
-        if (bestCandidate == null)
+        if (bestCandidate is null)
             return null;
 
         // Only move if the new position is significantly better (increased from 1.0f to 1.5f)
@@ -544,28 +544,303 @@ public sealed partial class MainWindow
         // Cache the result
         this.safeZoneCache.CacheDangerValue(bestCandidate.Value.Position, bestCandidate.Value.DangerScore);
 
-        return this.ResolvePreferredCombatMobilityPoint(liveFate, destination, bestCandidate.Value.Position);
+        var resolved = this.ResolvePreferredCombatMobilityPoint(liveFate, destination, bestCandidate.Value.Position);
+        return FateRuntimePolicy.IsFinite(resolved)
+            && this.hazardField.ComputeDangerAt(resolved, hazards) < MathF.Min(currentDanger, 40f)
+            ? resolved : null;
     }
+
+    private IReadOnlyList<AvoidanceCandidate> BuildAvoidanceCandidates(
+        Vector3 playerPosition,
+        Vector3 focusTargetPosition,
+        IReadOnlyList<HazardSnapshot> hazards,
+        bool isMelee,
+        bool humanized)
+    {
+        var aggressiveness = this.configuration.AvoidanceAggressiveness;
+        var minRadius = isMelee ? 2f : 5f;
+        var maxRadius = isMelee ? 6f : 15f;
+        var candidateCount = isMelee ? 8 : 12;
+        if (humanized)
+        {
+            minRadius += isMelee ? 0.35f : 0.75f;
+            maxRadius *= isMelee ? 0.92f : 0.88f;
+            candidateCount += isMelee ? 4 : 6;
+        }
+
+        return this.hazardField?.FindSafeCandidates(
+            playerPosition,
+            focusTargetPosition,
+            minRadius,
+            maxRadius,
+            candidateCount,
+            hazards,
+            aggressiveness,
+            isMelee) ?? [];
+    }
+
+    private AvoidanceCandidate? SelectBestAvoidanceCandidate(
+        IReadOnlyList<AvoidanceCandidate> candidates,
+        IFate liveFate,
+        Vector3 destination,
+        Vector3 playerPosition,
+        Vector3 focusTargetPosition,
+        float desiredRange,
+        IReadOnlyList<HazardSnapshot> hazards)
+    {
+        AvoidanceCandidate? bestCandidate = null;
+        var bestScore = float.NegativeInfinity;
+
+        foreach (var candidate in candidates)
+        {
+            if (!candidate.IsViable)
+            {
+                continue;
+            }
+
+            var score = this.ScoreAvoidanceCandidate(candidate, liveFate, destination, playerPosition, focusTargetPosition, desiredRange, hazards, humanized: false);
+            if (score <= bestScore)
+            {
+                continue;
+            }
+
+            bestScore = score;
+            bestCandidate = candidate;
+        }
+
+        return bestCandidate;
+    }
+
+    private AvoidanceCandidate? SelectHumanizedAvoidanceCandidate(
+        IReadOnlyList<AvoidanceCandidate> candidates,
+        IFate liveFate,
+        Vector3 destination,
+        Vector3 playerPosition,
+        Vector3 focusTargetPosition,
+        float desiredRange,
+        IReadOnlyList<HazardSnapshot> hazards,
+        bool isMelee,
+        float currentDanger)
+    {
+        var now = DateTime.UtcNow;
+        var fingerprint = BuildHumanizedAvoidanceFingerprint(hazards);
+        if (!string.Equals(this.humanizedAvoidance.HazardFingerprint, fingerprint, StringComparison.Ordinal))
+        {
+            this.humanizedAvoidance.HazardFingerprint = fingerprint;
+            this.humanizedAvoidance.FirstSeenUtc = now;
+            this.humanizedAvoidance.ReactionDelaySeconds = this.RollHumanizedAvoidanceReactionDelay(hazards, isMelee, currentDanger);
+            this.humanizedAvoidance.SideBias = Random.Shared.Next(0, 2) == 0 ? -1f : 1f;
+            this.humanizedAvoidance.CommittedUntilUtc = DateTime.MinValue;
+            this.humanizedAvoidance.CommittedPosition = Vector3.Zero;
+        }
+
+        var earliestHazard = hazards.Min(hazard => hazard.TimeRemaining);
+        var reactionElapsed = (now - this.humanizedAvoidance.FirstSeenUtc).TotalSeconds;
+        if (reactionElapsed < this.humanizedAvoidance.ReactionDelaySeconds
+            && currentDanger < HumanizedAvoidanceHardDangerThreshold
+            && earliestHazard > 0.35f)
+        {
+            return null;
+        }
+
+        if (now < this.humanizedAvoidance.CommittedUntilUtc
+            && this.humanizedAvoidance.CommittedPosition != Vector3.Zero
+            && Vector3.DistanceSquared(playerPosition, this.humanizedAvoidance.CommittedPosition) > AvoidancePositionTolerance * AvoidancePositionTolerance
+            && this.hazardField?.ComputeDangerAt(this.humanizedAvoidance.CommittedPosition, hazards) < HumanizedAvoidanceHardDangerThreshold)
+        {
+            return new AvoidanceCandidate(
+                this.humanizedAvoidance.CommittedPosition,
+                this.hazardField.ComputeDangerAt(this.humanizedAvoidance.CommittedPosition, hazards),
+                Vector3.Distance(this.humanizedAvoidance.CommittedPosition, focusTargetPosition),
+                Vector3.Distance(this.humanizedAvoidance.CommittedPosition, playerPosition),
+                this.GetCombatMobilityOutOfBoundsPenalty(this.humanizedAvoidance.CommittedPosition, liveFate, destination),
+                1f);
+        }
+
+        var ranked = candidates
+            .Where(candidate => candidate.IsViable)
+            .Select(candidate => new
+            {
+                Candidate = candidate,
+                Score = this.ScoreAvoidanceCandidate(candidate, liveFate, destination, playerPosition, focusTargetPosition, desiredRange, hazards, humanized: true),
+            })
+            .OrderByDescending(entry => entry.Score)
+            .Take(4)
+            .ToArray();
+
+        if (ranked.Length == 0)
+        {
+            return null;
+        }
+
+        var selected = ranked.Length == 1 || earliestHazard < 0.55f || currentDanger >= HumanizedAvoidanceHardDangerThreshold
+            ? ranked[0].Candidate
+            : ranked[Math.Min(ranked.Length - 1, Random.Shared.Next(0, Math.Min(3, ranked.Length)))].Candidate;
+
+        selected = this.ApplyHumanizedAvoidancePositionVariation(selected, playerPosition, focusTargetPosition, hazards);
+        this.humanizedAvoidance.CommittedPosition = selected.Position;
+        this.humanizedAvoidance.CommittedUntilUtc = now.AddSeconds(Random.Shared.NextSingle() * (HumanizedAvoidanceMaximumCommitSeconds - HumanizedAvoidanceMinimumCommitSeconds) + HumanizedAvoidanceMinimumCommitSeconds);
+        this.humanizedAvoidance.LastDecisionUtc = now;
+        return selected;
+    }
+
+    private AvoidanceCandidate ApplyHumanizedAvoidancePositionVariation(
+        AvoidanceCandidate candidate,
+        Vector3 playerPosition,
+        Vector3 focusTargetPosition,
+        IReadOnlyList<HazardSnapshot> hazards)
+    {
+        var toTarget = focusTargetPosition.ToVector2() - playerPosition.ToVector2();
+        if (toTarget.LengthSquared() <= 0.01f)
+        {
+            return candidate;
+        }
+
+        toTarget = Vector2.Normalize(toTarget);
+        var lateral = new Vector2(-toTarget.Y, toTarget.X) * this.humanizedAvoidance.SideBias;
+        var forwardNudge = (Random.Shared.NextSingle() - 0.5f) * 0.55f;
+        var lateralNudge = 0.35f + (Random.Shared.NextSingle() * 0.85f);
+        var nudged = candidate.Position + new Vector3(
+            (lateral.X * lateralNudge) + (toTarget.X * forwardNudge),
+            0f,
+            (lateral.Y * lateralNudge) + (toTarget.Y * forwardNudge));
+        var danger = this.hazardField?.ComputeDangerAt(nudged, hazards) ?? candidate.DangerScore;
+        if (danger > candidate.DangerScore + 12f)
+        {
+            return candidate;
+        }
+
+        return candidate with
+        {
+            Position = nudged,
+            DangerScore = danger,
+            DistanceToTarget = Vector3.Distance(nudged, focusTargetPosition),
+            DistanceToCurrent = Vector3.Distance(nudged, playerPosition),
+        };
+    }
+
+    private float ScoreAvoidanceCandidate(
+        AvoidanceCandidate candidate,
+        IFate liveFate,
+        Vector3 destination,
+        Vector3 playerPosition,
+        Vector3 focusTargetPosition,
+        float desiredRange,
+        IReadOnlyList<HazardSnapshot> hazards,
+        bool humanized)
+    {
+        var aggressiveness = this.configuration.AvoidanceAggressiveness;
+        var score = this.hazardField?.ScoreCandidate(candidate, focusTargetPosition, desiredRange, hazards, aggressiveness) ?? candidate.TotalScore;
+        var boundsPenalty = this.GetCombatMobilityOutOfBoundsPenalty(candidate.Position, liveFate, destination);
+        score -= boundsPenalty;
+
+        var distanceFromCurrent = Vector3.Distance(candidate.Position, playerPosition);
+        score += distanceFromCurrent < 2.0f ? 50f : 0f;
+        if (!humanized)
+        {
+            return score;
+        }
+
+        var toTarget = focusTargetPosition.ToVector2() - playerPosition.ToVector2();
+        var toCandidate = candidate.Position.ToVector2() - playerPosition.ToVector2();
+        if (toTarget.LengthSquared() > 0.01f && toCandidate.LengthSquared() > 0.01f)
+        {
+            var lateral = new Vector2(-toTarget.Y, toTarget.X) * this.humanizedAvoidance.SideBias;
+            score += Vector2.Dot(Vector2.Normalize(toCandidate), Vector2.Normalize(lateral)) * 14f;
+        }
+
+        var comfortableMove = Math.Clamp(distanceFromCurrent, 2.5f, 7.5f);
+        score -= MathF.Abs(distanceFromCurrent - comfortableMove) * 3.5f;
+        score += (Random.Shared.NextSingle() - 0.5f) * 6f;
+        return score;
+    }
+
+    private float ResolveAvoidancePredictionWindow(bool isMelee, bool humanized)
+    {
+        var baseWindow = MathF.Max(HazardField.GetPredictionWindow(isMelee), Math.Clamp(this.configuration.AvoidancePredictionSeconds, 0.5f, 5f));
+        return humanized
+            ? Math.Clamp(baseWindow * (isMelee ? 0.82f : 0.9f), 0.65f, 3.5f)
+            : baseWindow;
+    }
+
+    private float ResolveCurrentPositionDangerTolerance(bool isMelee, bool humanized)
+    {
+        if (!humanized)
+        {
+            return 40f;
+        }
+
+        return this.configuration.AvoidanceAggressiveness switch
+        {
+            CombatAvoidanceAggressiveness.Conservative => isMelee ? 30f : 24f,
+            CombatAvoidanceAggressiveness.Aggressive => isMelee ? 68f : 58f,
+            _ => isMelee ? 52f : 42f,
+        };
+    }
+
+    private double ResolveHumanizedAvoidanceMoveCooldown(bool isMelee)
+        => isMelee
+            ? 0.75d + (Random.Shared.NextDouble() * 0.25d)
+            : 0.95d + (Random.Shared.NextDouble() * 0.35d);
+
+    private double RollHumanizedAvoidanceReactionDelay(IReadOnlyList<HazardSnapshot> hazards, bool isMelee, float currentDanger)
+    {
+        var earliestHazard = hazards.Min(hazard => hazard.TimeRemaining);
+        if (currentDanger >= HumanizedAvoidanceHardDangerThreshold || earliestHazard <= 0.55f)
+        {
+            return 0.04d + (Random.Shared.NextDouble() * 0.12d);
+        }
+
+        var baseDelay = isMelee ? 0.22d : 0.30d;
+        var spread = isMelee ? 0.22d : 0.34d;
+        if (this.configuration.AvoidanceAggressiveness == CombatAvoidanceAggressiveness.Conservative)
+        {
+            baseDelay *= 0.65d;
+            spread *= 0.75d;
+        }
+        else if (this.configuration.AvoidanceAggressiveness == CombatAvoidanceAggressiveness.Aggressive)
+        {
+            baseDelay *= 1.25d;
+            spread *= 1.2d;
+        }
+
+        return Math.Min(Math.Max(0.06d, earliestHazard - 0.45d), baseDelay + (Random.Shared.NextDouble() * spread));
+    }
+
+    private static string BuildHumanizedAvoidanceFingerprint(IReadOnlyList<HazardSnapshot> hazards)
+        => string.Join(
+            "|",
+            hazards
+                .OrderBy(hazard => hazard.SourceId)
+                .ThenBy(hazard => hazard.ActionId)
+                .Take(4)
+                .Select(hazard => $"{hazard.SourceId}:{hazard.ActionId}:{hazard.Shape}:{MathF.Round(hazard.Radius)}"));
 
     /// <summary>
     /// Determines if the new avoidance system should be used.
     /// </summary>
     private bool ShouldUseNewAvoidanceSystem()
-        => this.configuration.UseNewAvoidanceSystem && this.configuration.EnableCombatAvoidance;
+        => this.configuration.EnableCombatAvoidance
+            && (this.configuration.UseNewAvoidanceSystem || this.configuration.EnableHumanizedCombatAvoidance);
 
     /// <summary>
     /// Initializes the hazard field and safe zone cache if needed.
     /// </summary>
     private void InitializeAvoidanceSystem()
     {
-        if (this.hazardField == null)
+        if (this.hazardField is null)
         {
             this.hazardField = new HazardField(this.objectTable, this.clientState, this.condition);
         }
 
-        if (this.safeZoneCache == null)
+        if (this.safeZoneCache is null)
         {
             this.safeZoneCache = new SafeZoneCache(cellSize: 2.0f, entryLifetimeSeconds: 0.5f);
+        }
+
+        if (this.humanizedAvoidanceEngine is null)
+        {
+            this.humanizedAvoidanceEngine = new HumanizedAvoidanceEngine();
         }
     }
 
@@ -577,11 +852,39 @@ public sealed partial class MainWindow
         if (!this.ShouldUseNewAvoidanceSystem())
             return "New avoidance system disabled";
 
-        if (this.safeZoneCache == null)
+        if (this.safeZoneCache is null)
             return "Cache not initialized";
 
         var stats = this.safeZoneCache.GetStatistics();
         return stats.ToString();
+    }
+
+    private sealed class HumanizedAvoidanceState
+    {
+        public string HazardFingerprint { get; set; } = string.Empty;
+
+        public DateTime FirstSeenUtc { get; set; } = DateTime.MinValue;
+
+        public DateTime LastDecisionUtc { get; set; } = DateTime.MinValue;
+
+        public DateTime CommittedUntilUtc { get; set; } = DateTime.MinValue;
+
+        public Vector3 CommittedPosition { get; set; } = Vector3.Zero;
+
+        public float SideBias { get; set; } = 1f;
+
+        public double ReactionDelaySeconds { get; set; }
+
+        public void Reset()
+        {
+            this.HazardFingerprint = string.Empty;
+            this.FirstSeenUtc = DateTime.MinValue;
+            this.LastDecisionUtc = DateTime.MinValue;
+            this.CommittedUntilUtc = DateTime.MinValue;
+            this.CommittedPosition = Vector3.Zero;
+            this.SideBias = 1f;
+            this.ReactionDelaySeconds = 0d;
+        }
     }
 
     // === LEGACY METHODS (kept for backward compatibility) ===

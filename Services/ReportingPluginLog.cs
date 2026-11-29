@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 using Dalamud.Plugin.Services;
 using Serilog;
@@ -40,13 +40,19 @@ public sealed class ReportingPluginLog : IPluginLog
         => this.inner.Verbose(messageTemplate, propertyValues);
 
     public void Verbose(Exception? exception, string messageTemplate, params object[] propertyValues)
-        => this.inner.Verbose(exception, messageTemplate, propertyValues);
+    {
+        this.inner.Verbose(exception, messageTemplate, propertyValues);
+        if (exception is not null) this.diagnostics.ReportWarning(this.source, FormatMessageTemplate(messageTemplate, propertyValues), exception);
+    }
 
     public void Debug(string messageTemplate, params object[] propertyValues)
         => this.inner.Debug(messageTemplate, propertyValues);
 
     public void Debug(Exception? exception, string messageTemplate, params object[] propertyValues)
-        => this.inner.Debug(exception, messageTemplate, propertyValues);
+    {
+        this.inner.Debug(exception, messageTemplate, propertyValues);
+        if (exception is not null) this.diagnostics.ReportWarning(this.source, FormatMessageTemplate(messageTemplate, propertyValues), exception);
+    }
 
     public void Info(string messageTemplate, params object[] propertyValues)
     {
@@ -57,6 +63,7 @@ public sealed class ReportingPluginLog : IPluginLog
     public void Info(Exception? exception, string messageTemplate, params object[] propertyValues)
     {
         this.inner.Info(exception, messageTemplate, propertyValues);
+        if (exception is not null) this.diagnostics.ReportWarning(this.source, FormatMessageTemplate(messageTemplate, propertyValues), exception);
         this.MirrorTrace(FormatMessageTemplate(messageTemplate, propertyValues));
     }
 
@@ -69,6 +76,7 @@ public sealed class ReportingPluginLog : IPluginLog
     public void Information(Exception? exception, string messageTemplate, params object[] propertyValues)
     {
         this.inner.Information(exception, messageTemplate, propertyValues);
+        if (exception is not null) this.diagnostics.ReportWarning(this.source, FormatMessageTemplate(messageTemplate, propertyValues), exception);
         this.MirrorTrace(FormatMessageTemplate(messageTemplate, propertyValues));
     }
 
@@ -118,7 +126,7 @@ public sealed class ReportingPluginLog : IPluginLog
             return;
         }
 
-        if (level >= LogEventLevel.Warning)
+        if (level >= LogEventLevel.Warning || exception is not null)
         {
             this.diagnostics.ReportWarning(this.source, FormatMessageTemplate(messageTemplate, propertyValues), exception);
         }

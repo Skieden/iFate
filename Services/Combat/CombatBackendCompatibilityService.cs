@@ -4,7 +4,6 @@ internal sealed class CombatBackendCompatibilityService
 {
     private static readonly string[] InstallationLookupNames =
     [
-        "BossModReborn",
         "BossMod",
         "RotationSolver",
         "WrathCombo",
@@ -34,18 +33,17 @@ internal sealed class CombatBackendCompatibilityService
     {
         var installations = this.GetInstallations();
 
-        var bossModRebornInstallation = PickLatestInstallation(installations, "BossModReborn");
         var legacyBossModInstallation = PickLatestInstallation(installations, "BossMod");
-        var bossModInstallation = bossModRebornInstallation ?? legacyBossModInstallation;
+        var bossModInstallation = legacyBossModInstallation;
         var bossModCapabilities = CombatBackendCapability.None;
         if (this.bossModIpc.SupportsPresetControl())
         {
             bossModCapabilities |= CombatBackendCapability.PresetSelection;
         }
 
-        if (this.bossModIpc.SupportsAiPresetControl())
+        if (this.bossModIpc.SupportsRotationPresetControl())
         {
-            bossModCapabilities |= CombatBackendCapability.AiPresetSelection;
+            bossModCapabilities |= CombatBackendCapability.RotationPresetSelection;
         }
 
         if (this.bossModIpc.SupportsActiveModuleQueries())
@@ -54,16 +52,7 @@ internal sealed class CombatBackendCompatibilityService
         }
 
         var bossModAvailable = this.bossModIpc.IsAvailable();
-        var bossModNotes = new List<string>();
-        if (bossModRebornInstallation is not null && legacyBossModInstallation is not null)
-        {
-            bossModNotes.Add($"Legacy BossMod {legacyBossModInstallation.EffectiveVersion} is also installed.");
-        }
-        else if (bossModRebornInstallation is null && legacyBossModInstallation is not null)
-        {
-            bossModNotes.Add($"Only legacy BossMod {legacyBossModInstallation.EffectiveVersion} was detected.");
-        }
-
+        List<string> bossModNotes = [];
         if (!bossModAvailable && bossModInstallation is not null)
         {
             bossModNotes.Add("Preset or module IPC channels were not ready during the latest probe.");
@@ -88,7 +77,7 @@ internal sealed class CombatBackendCompatibilityService
 
         var wrathAvailable = this.wrathComboIpc.IsAvailable();
         _ = this.wrathComboIpc.TryIsCurrentJobAutoRotationReady(out _);
-        var wrathNotes = new List<string>();
+        List<string> wrathNotes = [];
         if (!wrathAvailable && wrathInstallation is not null)
         {
             wrathNotes.Add("Lease or autorotation IPC channels were not ready during the latest probe.");
@@ -102,7 +91,7 @@ internal sealed class CombatBackendCompatibilityService
         }
 
         var rotationAvailable = this.rotationSolverIpc.IsAvailable();
-        var rotationNotes = new List<string>();
+        List<string> rotationNotes = [];
         if (rotationAvailable && !this.rotationSolverIpc.SupportsModeSwitching())
         {
             rotationNotes.Add("Availability fell back to a probe channel; operating-mode control was not confirmed.");
@@ -112,21 +101,22 @@ internal sealed class CombatBackendCompatibilityService
             rotationNotes.Add("Rotation Solver is installed, but its IPC channels were not ready during the latest probe.");
         }
 
-        var nativeCapabilities = CombatBackendCapability.NativeRotation
+        nativeAvailable = rotationAvailable || wrathAvailable || bossModAvailable;
+        var nativeCapabilities = CombatBackendCapability.None
             | CombatBackendCapability.SharedMobility
             | CombatBackendCapability.HazardAvoidance
             | CombatBackendCapability.SurvivalActions;
-        var nativeNotes = new List<string>();
+        List<string> nativeNotes = ["Internal delegates skills to RSR, Wrath or BossMod; level sync and provider job configuration determine usable skills."];
         if (!nativeAvailable)
         {
-            nativeNotes.Add("No internal action profile is available for the current job.");
+            nativeNotes.Add("No external full-rotation provider is ready; starter-attack fallback is disabled.");
         }
 
         return
         [
             new CombatBackendStatus(
                 CombatBackendKind.BossModReborn,
-                "BossMod Reborn",
+                "BossMod",
                 bossModAvailable,
                 bossModCapabilities,
                 bossModInstallation,
@@ -157,8 +147,8 @@ internal sealed class CombatBackendCompatibilityService
                 nativeCapabilities,
                 null,
                 nativeAvailable
-                    ? $"profile {nativeProfileLabel?.Trim() ?? "available"}"
-                    : "no internal profile for the current job",
+                    ? "Full rotation delegation available"
+                    : "No full rotation provider available",
                 nativeNotes),
         ];
     }
@@ -170,9 +160,9 @@ internal sealed class CombatBackendCompatibilityService
             return string.Empty;
         }
 
-        var labels = new List<string>(8);
+        List<string> labels = [];
         AppendCapabilityLabel(labels, capabilities, CombatBackendCapability.PresetSelection, "preset selection");
-        AppendCapabilityLabel(labels, capabilities, CombatBackendCapability.AiPresetSelection, "AI preset selection");
+        AppendCapabilityLabel(labels, capabilities, CombatBackendCapability.RotationPresetSelection, "Rotation preset selection");
         AppendCapabilityLabel(labels, capabilities, CombatBackendCapability.ActiveModuleQuery, "module query");
         AppendCapabilityLabel(labels, capabilities, CombatBackendCapability.LeaseControl, "lease control");
         AppendCapabilityLabel(labels, capabilities, CombatBackendCapability.AutoRotationControl, "autorotation control");

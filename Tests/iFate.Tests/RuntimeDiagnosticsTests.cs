@@ -1,5 +1,5 @@
+﻿using iFate.Services;
 using Xunit;
-using iFate.Services;
 
 namespace iFate.Tests;
 

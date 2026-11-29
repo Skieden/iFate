@@ -1,4 +1,4 @@
-namespace iFate.Services.Combat.Backends;
+﻿namespace iFate.Services.Combat.Backends;
 
 internal sealed class NativeCombatStartHandler
 {

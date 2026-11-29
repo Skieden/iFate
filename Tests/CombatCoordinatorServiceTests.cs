@@ -73,7 +73,6 @@ public sealed class CombatCoordinatorServiceTests
 
         Assert.Collection(
             sequence,
-            step => Assert.Equal(CombatBackendInvocationKind.InternalTactical, step.Kind),
             step => Assert.Equal(CombatBackendInvocationKind.WrathCombo, step.Kind));
     }
 
@@ -86,7 +85,6 @@ public sealed class CombatCoordinatorServiceTests
 
         Assert.Collection(
             sequence,
-            step => Assert.Equal(CombatBackendInvocationKind.InternalTactical, step.Kind),
             step => Assert.Equal(CombatBackendInvocationKind.RotationSolverReborn, step.Kind),
             step => Assert.Equal(CombatBackendInvocationKind.WrathCombo, step.Kind));
     }
@@ -106,7 +104,6 @@ public sealed class CombatCoordinatorServiceTests
         Assert.Equal(CombatConfiguredActivationExecutionKind.BackendSequence, plan.ExecutionKind);
         Assert.Collection(
             plan.BackendSequence,
-            step => Assert.Equal(CombatBackendInvocationKind.InternalTactical, step.Kind),
             step => Assert.Equal(CombatBackendInvocationKind.RotationSolverReborn, step.Kind),
             step => Assert.Equal(CombatBackendInvocationKind.WrathCombo, step.Kind));
     }

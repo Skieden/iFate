@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using iFate.Services;
 
@@ -16,12 +16,6 @@ public sealed partial class MainWindow
     private bool overlayLogShowErrors = true;
     private readonly object overlayLogLock = new();
 
-    private void AppendOverlayActionLog(ActivityJournalOrigin origin, string area, string action, string? detail = null)
-    {
-        var title = string.IsNullOrWhiteSpace(area) ? action : $"{area}: {action}";
-        this.AppendOverlayLogCore(origin, OverlayLogSeverity.Info, title, detail);
-    }
-
     private void AppendOverlayDiagnosticLog(RuntimeDiagnosticSeverity severity, string source, string message, string? detail = null)
     {
         var resolvedSeverity = severity switch
@@ -33,9 +27,6 @@ public sealed partial class MainWindow
         var title = string.IsNullOrWhiteSpace(source) ? message : $"{source}: {message}";
         this.AppendOverlayLogCore(ActivityJournalOrigin.System, resolvedSeverity, title, detail);
     }
-
-    private void AppendOverlayRouteStatusLog(string message)
-        => this.AppendOverlayLogCore(this.GetCurrentActivityOrigin(), OverlayLogSeverity.Info, $"Route: {message}", null);
 
     private void AppendOverlayLogCore(ActivityJournalOrigin origin, OverlayLogSeverity severity, string title, string? detail)
     {

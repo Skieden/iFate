@@ -1,4 +1,4 @@
-namespace iFate.Services.Combat;
+﻿namespace iFate.Services.Combat;
 
 internal readonly record struct CombatActivationGateContext(
     bool HasLiveFate,

@@ -11,6 +11,9 @@ public sealed partial class MainWindow
     private const float CombatRadarAnchorBlendWeight = 0.35f;
     private const float CombatRadarObservableTrustRadius = 36f;
     private const float CombatRadarTankAnchorBlendWeight = 0.6f;
+    private FateInteractionState? observedRadarInteraction;
+    private DateTime observedRadarAfter;
+    private IReadOnlyList<IBattleChara> observedRadarTargets = [];
 
     internal readonly record struct CombatRadarContact(
         IBattleChara Target,
@@ -43,24 +46,37 @@ public sealed partial class MainWindow
         CombatRadarFocusSelection? Focus,
         string Summary);
 
-    private IReadOnlyList<IBattleChara> GetCombatRadarTargets(IFate liveFate, Vector3 playerPosition)
-        => this.objectTable
+    private IReadOnlyList<IBattleChara> GetCombatRadarTargets(FateInteractionState interaction, IFate liveFate, Vector3 playerPosition)
+    {
+        if (ReferenceEquals(this.observedRadarInteraction, interaction) && DateTime.UtcNow < this.observedRadarAfter)
+            return this.observedRadarTargets.Where(t => t.Address != IntPtr.Zero && t.CurrentHp > 0 && t.IsTargetable
+                && !this.IsFateInteractionNpc(t, liveFate)).ToArray();
+        this.observedRadarInteraction = interaction;
+        this.observedRadarAfter = DateTime.UtcNow.AddMilliseconds(250);
+        this.RefreshFateBattleTargetProfile(interaction, liveFate);
+
+        return this.observedRadarTargets = this.objectTable
             .OfType<IBattleChara>()
             .Where(candidate => candidate.Address != IntPtr.Zero
+                && !this.IsFateInteractionNpc(candidate, liveFate)
                 && candidate.IsTargetable
                 && candidate.CurrentHp > 0
-                // Fast spatial/visibility checks first to avoid expensive interop calls
-                && IsWithinLiveFateCombatBounds(candidate.Position, liveFate)
-                && this.IsCombatRadarTrackableTarget(candidate, playerPosition)
-                // Only ask the client for the object's FateId after cheap filters pass
-                && this.IsFateBattleNpcObject(candidate, liveFate))
+                && (this.IsSelectedFateForlorn(candidate, liveFate)
+                    || (IsBattleNpcObject(candidate) && IsHostileBattleNpcObject(candidate)
+                    && !this.IsKnownFriendlyBattleNpc(candidate)
+                    && (candidate.TargetObjectId == this.objectTable.LocalPlayer?.GameObjectId
+                        || candidate.CastTargetObjectId == this.objectTable.LocalPlayer?.GameObjectId
+                        || interaction.Retaliation.Tracks(candidate.GameObjectId)))
+                    || this.IsFateBattleNpcObject(candidate, liveFate, interaction)))
             .ToList();
+    }
 
     internal CombatRadarSnapshot BuildCombatRadarSnapshot(FateInteractionState interaction, IFate liveFate, Vector3 playerPosition)
     {
-        var targets = this.GetCombatRadarTargets(liveFate, playerPosition);
+        var targets = this.GetCombatRadarTargets(interaction, liveFate, playerPosition);
         if (targets.Count == 0)
         {
+            interaction.EngagedFateMobIds.Clear(); interaction.EngagedFateMobCount = 0; interaction.UnengagedFateMobCount = 0;
             return new CombatRadarSnapshot(
                 Array.Empty<CombatRadarContact>(),
                 Array.Empty<CombatRadarCluster>(),
@@ -83,6 +99,28 @@ public sealed partial class MainWindow
             .OrderBy(contact => contact.DistanceToPlayer)
             .ToArray();
 
+        var retaliationTarget = interaction.Retaliation.Select(contacts.Select(c => c.Target.GameObjectId).ToArray(),
+            contacts.Where(c => c.IsTargetingPlayer).Select(c => c.Target.GameObjectId), this.targetManager.Target?.GameObjectId ?? 0);
+        interaction.EngagedFateMobIds.Clear();
+        foreach (var contact in contacts.Where(c => c.IsTargetingPlayer)) interaction.EngagedFateMobIds.Add(contact.Target.GameObjectId);
+        interaction.EngagedFateMobCount = interaction.EngagedFateMobIds.Count;
+        interaction.UnengagedFateMobCount = contacts.Length - interaction.EngagedFateMobCount;
+        var player = this.objectTable.LocalPlayer;
+        var hp = player is { MaxHp: > 0 } ? (float)player.CurrentHp / player.MaxHp : 1;
+        var forlornTarget = CombatPriorityPolicy.ForlornTarget(contacts.Select(c => (c.Target.GameObjectId, c.Target.NameId)).ToArray(),
+            this.targetManager.Target?.GameObjectId ?? 0);
+        interaction.PriorityForlornId = forlornTarget;
+        var gatheringTarget = interaction.Gathering.Observe(contacts.Select(c => new GatheringEnemy(c.Target.GameObjectId,
+            c.IsTargetingPlayer || interaction.Retaliation.Tracks(c.Target.GameObjectId), c.DistanceToPlayer,
+            this.IsFateBattleNpcObject(c.Target, liveFate, interaction))).ToArray(), forlornTarget == 0 && player?.ClassJob.Value.Role == 1 && !this.HasPendingCollectionTurnIn(interaction)
+                && FarmingComparisonPolicies.AllowPull(liveFate.Progress, this.configuration.FarmingRun.PullStopAtProgress),
+            FateDisplayMath.IsBossObjectiveIcon(liveFate.GameData.ValueNullable?.Icon ?? 0), hp,
+            this.configuration.FarmingRun.PullStopHp / 100f, this.configuration.FarmingRun.PullResumeHp / 100f, DateTime.UtcNow,
+            this.configuration.FarmingRun.LimitGatherDistance ? Math.Clamp(this.configuration.FarmingRun.PullReach, 1, 300) : 0,
+            this.configuration.FarmingRun.LimitGatherCount ? Math.Clamp(this.configuration.FarmingRun.PullMaximum, 1, 30) : 0);
+        var eligibleIds = contacts.Where(c => CombatPriorityPolicy.EligibleDespitePathFailure(c.Target.NameId,
+            interaction.Gathering.IsExcluded(c.Target.GameObjectId, DateTime.UtcNow))).Select(c => c.Target.GameObjectId).ToHashSet();
+        if (eligibleIds.Count == 0) return new CombatRadarSnapshot(contacts, [], null, null, "All observed targets are temporarily unreachable");
         var clusters = this.BuildCombatRadarClusters(interaction, liveFate, contacts);
         var primaryCluster = clusters
             .OrderByDescending(cluster => cluster.Score)
@@ -90,14 +128,41 @@ public sealed partial class MainWindow
         var focus = primaryCluster is null
             ? null
             : this.ResolveCombatRadarFocusSelection(interaction, primaryCluster);
-        var summary = this.BuildCombatRadarSummary(interaction, contacts.Length, clusters.Count, focus);
+        // Preserve the player's valid FATE target across score/cluster changes and
+        // backend handoffs. Reacquire only after it leaves the eligible live set.
+        var externalAttacker = contacts.Where(c => eligibleIds.Contains(c.Target.GameObjectId) && interaction.Retaliation.Tracks(c.Target.GameObjectId)
+            && !this.IsFateBattleNpcObject(c.Target, liveFate, interaction)).Select(c => c.Target.GameObjectId).FirstOrDefault();
+        var priorityTarget = CombatPriorityPolicy.HighestEligibleTarget(eligibleIds, forlornTarget, externalAttacker, gatheringTarget, retaliationTarget);
+        if (priorityTarget == 0 && this.configuration.FarmingRun.PreferPartyFateTargets)
+        {
+            foreach (var member in this.partyList)
+            {
+                var partyTarget = member.GameObject?.TargetObjectId ?? 0;
+                if (member.ContentId != this.playerState.ContentId && eligibleIds.Contains(partyTarget))
+                { priorityTarget = partyTarget; break; }
+            }
+        }
+        var retainedId = priorityTarget != 0 ? priorityTarget : CombatTargetRetentionPolicy.Select(eligibleIds,
+            this.targetManager.Target?.GameObjectId ?? 0, interaction.LockedCombatTargetId,
+            eligibleIds.Contains(focus?.Target.GameObjectId ?? 0) ? focus!.Value.Target.GameObjectId : eligibleIds.First());
+        var selected = contacts.First(c => c.Target.GameObjectId == retainedId);
+        interaction.LockedCombatTargetId = retainedId;
+        primaryCluster = clusters.FirstOrDefault(c => c.Contacts.Any(t => t.Target.GameObjectId == retainedId));
+        focus = new CombatRadarFocusSelection(selected.Target, 100, primaryCluster?.Contacts.Count ?? 1,
+            primaryCluster?.CenterPosition ?? selected.Target.Position, selected.DistanceToPlayer);
+        var summary = forlornTarget != 0 ? $"FORLORN PRIORITY: {selected.Target.Name}; gathering suspended"
+            : externalAttacker != 0 ? $"Retaliating against outside attacker {selected.Target.Name}; gathering suspended"
+            : gatheringTarget != 0 ? $"Gathering FATE pack: {interaction.Gathering.Engaged}/{interaction.Gathering.Total}; pulling {selected.Target.Name}"
+            : interaction.Gathering.Phase == TankPullPhase.Burning ? $"Holding pack for job AoE; {interaction.Gathering.Engaged} engaged"
+            : retaliationTarget != 0 ? $"Retaliating against {selected.Target.Name} until it dies"
+            : this.BuildCombatRadarSummary(interaction, contacts.Length, clusters.Count, focus);
         return new CombatRadarSnapshot(contacts, clusters, primaryCluster, focus, summary);
     }
 
     private IReadOnlyList<CombatRadarCluster> BuildCombatRadarClusters(FateInteractionState interaction, IFate liveFate, IReadOnlyList<CombatRadarContact> contacts)
     {
         var remainingIndices = new HashSet<int>(Enumerable.Range(0, contacts.Count));
-        var clusters = new List<CombatRadarCluster>();
+        List<CombatRadarCluster> clusters = [];
 
         while (remainingIndices.Count > 0)
         {
@@ -105,7 +170,7 @@ public sealed partial class MainWindow
                 .OrderBy(index => contacts[index].DistanceToPlayer)
                 .First();
             var queue = new Queue<int>();
-            var clusterIndices = new List<int>();
+            List<int> clusterIndices = [];
             queue.Enqueue(seedIndex);
             remainingIndices.Remove(seedIndex);
 
@@ -186,6 +251,21 @@ public sealed partial class MainWindow
             bestScore = score;
         }
 
+        // Keep a healthy, reachable target unless a replacement is materially better.
+        // Small distance/cluster fluctuations otherwise cause visible target thrashing.
+        var incumbent = primaryCluster.Contacts.FirstOrDefault(contact => contact.IsCurrentTarget || contact.IsTrackedTarget);
+        if (bestContact is not null
+            && incumbent.Target is not null
+            && incumbent.Target.Address != bestContact.Value.Target.Address)
+        {
+            var incumbentScore = this.ScoreCombatRadarContact(interaction, incumbent, primaryCluster.Contacts.Count, primaryCluster.Score);
+            if (incumbent.DistanceToPlayer <= 25f && incumbentScore >= bestScore - 22f)
+            {
+                bestContact = incumbent;
+                bestScore = incumbentScore;
+            }
+        }
+
         return bestContact is null
             ? null
             : new CombatRadarFocusSelection(
@@ -262,6 +342,8 @@ public sealed partial class MainWindow
             return Vector3.Zero;
         }
 
+        if (this.configuration.StandAndFightAfterRoundup) return focus.Target.Position;
+
         if (radar.PrimaryCluster is not { Contacts.Count: > 1 } primaryCluster)
         {
             return focus.Target.Position;
@@ -306,6 +388,10 @@ public sealed partial class MainWindow
                 : $"{contactCount} contact(s) on scan.";
         }
 
+        if (this.configuration.StandAndFightAfterRoundup)
+            return $"Gathering: {interaction.EngagedFateMobCount}/{contactCount} eligible enemies engaged; {interaction.Gathering.Unreachable} unreachable; "
+                + (this.ShouldUseTankCombatRoundup(interaction, contactCount) ? "gathering toward " : "holding ") + selectedFocus.Target.Name;
+
         if (this.ShouldUseTankCombatRoundup(interaction, selectedFocus.ClusterSize))
         {
             return $"{contactCount} contact(s) in {clusterCount} pack(s); rounding up a {selectedFocus.ClusterSize}-mob pack around {selectedFocus.Target.Name} at {selectedFocus.DistanceToPlayer:0.#}y";
@@ -318,14 +404,12 @@ public sealed partial class MainWindow
 
     internal bool ShouldUseTankCombatRoundup(FateInteractionState interaction, int clusterSize)
     {
-        if (clusterSize < 2 || !IsTankJob(this.objectTable.LocalPlayer?.ClassJob.RowId ?? 0))
-        {
-            return false;
-        }
-
-        return interaction.Behavior is FateBehaviorType.GenericCombat or FateBehaviorType.DefenseObjective;
+        return interaction.Gathering.Target != 0 && !interaction.Gathering.Emergency
+            && interaction.LockedCombatTargetId == interaction.Gathering.Target
+            && this.objectTable.LocalPlayer?.ClassJob.Value.Role == 1
+            && !this.HasPendingCollectionTurnIn(interaction);
     }
-
     private static bool IsTankJob(uint jobId)
         => jobId is 1u or 19u or 3u or 21u or 32u or 37u;
 }
+

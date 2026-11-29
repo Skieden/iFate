@@ -8,6 +8,26 @@ namespace iFate.Services;
 
 internal static unsafe class ClientInterop
 {
+    public static bool IsTeleportRequestActive()
+    {
+        var telepo = FFXIVClientStructs.FFXIV.Client.Game.UI.Telepo.Instance();
+        return telepo != null && telepo->ActiveTeleportRequest;
+    }
+    public static bool TryTeleportToAetheryte(uint aetheryteId)
+        => TryTeleportToAetheryte(aetheryteId, out _);
+
+    public static bool TryTeleportToAetheryte(uint aetheryteId, out bool nativeAvailable)
+    {
+        nativeAvailable = false;
+        if (aetheryteId == 0) return false;
+        var telepo = FFXIVClientStructs.FFXIV.Client.Game.UI.Telepo.Instance();
+        if (telepo == null) return false;
+        nativeAvailable = true;
+        if (telepo->ActiveTeleportRequest) return false;
+        telepo->UpdateAetheryteList();
+        return telepo->Teleport(aetheryteId, 0);
+    }
+
     public static bool TryExecuteGameCommand(string command)
     {
         if (string.IsNullOrWhiteSpace(command) || !command.StartsWith('/'))
@@ -16,7 +36,7 @@ internal static unsafe class ClientInterop
         }
 
         var uiModule = UIModule.Instance();
-        if (uiModule == null)
+        if (uiModule is null)
         {
             return false;
         }
@@ -34,12 +54,42 @@ internal static unsafe class ClientInterop
         }
         finally
         {
-            if (payload != null)
+            if (payload is not null)
             {
                 payload->Dtor();
                 IMemorySpace.Free<Utf8String>(payload);
             }
         }
+    }
+
+    /// <summary>Resets the client's idle timers (what real input does); no chat command or status change.</summary>
+    public static bool ResetAfkTimers()
+    {
+        var ui = FFXIVClientStructs.FFXIV.Client.UI.UIModule.Instance();
+        if (ui == null) return false;
+        var timers = ui->GetInputTimerModule();
+        if (timers == null) return false;
+        timers->AfkTimer = 0; timers->ContentInputTimer = 0; timers->InputTimer = 0;
+        return true;
+    }
+
+    public static (uint Current, uint Synced) GetFateSyncState()
+    {
+        var manager = FFXIVClientStructs.FFXIV.Client.Game.Fate.FateManager.Instance();
+        return manager is null ? default : (manager->GetCurrentFateId(), manager->SyncedFateId);
+    }
+
+    public static bool TrySyncToFate(uint expectedFate)
+    {
+        var manager = FFXIVClientStructs.FFXIV.Client.Game.Fate.FateManager.Instance();
+        if (manager is null || expectedFate == 0 || manager->GetCurrentFateId() != expectedFate) return false;
+        return manager->LevelSync() is not null;
+    }
+
+    public static bool TryRevive(bool acceptRaise)
+    {
+        try { GameMain.ExecuteCommand(200, acceptRaise ? 5 : 8); return true; }
+        catch { return false; }
     }
 
     public static int GetCurrentTerritoryIntendedUseId()
@@ -94,6 +144,17 @@ internal static unsafe class ClientInterop
         var playerState = FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState.Instance();
         if (playerState is null) return false;
         return playerState->IsMountUnlocked(mountId);
+    }
+
+    public static bool TryGetGil(out uint balance)
+    {
+        balance = 0;
+        unsafe
+        {
+            var inventory = FFXIVClientStructs.FFXIV.Client.Game.InventoryManager.Instance();
+            if (inventory is null) return false;
+            try { balance = (uint)inventory->GetGil(); return true; } catch { return false; }
+        }
     }
 
     public static uint GetGil()

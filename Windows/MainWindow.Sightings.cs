@@ -1,11 +1,11 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Game.Text.SeStringHandling.Payloads;
-using iFate.Services;
 using Dalamud.Utility;
+using iFate.Services;
 using static iFate.Windows.FateDisplayHelpers;
 
 namespace iFate.Windows;

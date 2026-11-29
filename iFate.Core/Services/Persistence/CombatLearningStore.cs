@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using iFate;
 
 namespace iFate.Services.Persistence;
@@ -67,13 +67,14 @@ public sealed class CombatLearningStore
 
             if (sourceRecords.Count == 0)
             {
-                this.records = new List<FateLearningRecord>();
+                this.records = [];
                 return;
             }
 
             this.records = sourceRecords
-                .Where(record => !string.IsNullOrWhiteSpace(record.FateKey))
+                .Where(record => record is not null && !string.IsNullOrWhiteSpace(record.FateKey))
                 .ToList();
+            Normalize(this.records);
             this.Persist(this.records);
             onMigrated?.Invoke();
         }
@@ -83,29 +84,33 @@ public sealed class CombatLearningStore
     {
         if (!File.Exists(this.filePath))
         {
-            return new List<FateLearningRecord>();
+            return [];
         }
 
-        try
+        // A damaged or inaccessible store must not turn into an empty successful load:
+        // the next save would otherwise destroy the only copy of learned encounters.
+        var json = File.ReadAllText(this.filePath);
+        var loaded = JsonSerializer.Deserialize<List<FateLearningRecord>>(json, SerializerOptions)
+            ?? throw new InvalidDataException("Combat learning store contains null instead of a record list.");
+        Normalize(loaded);
+        return loaded;
+    }
+
+    private static void Normalize(List<FateLearningRecord> data)
+    {
+        data.RemoveAll(record => record is null);
+        foreach (var record in data)
         {
-            var json = File.ReadAllText(this.filePath);
-            return JsonSerializer.Deserialize<List<FateLearningRecord>>(json, SerializerOptions) ?? new List<FateLearningRecord>();
-        }
-        catch
-        {
-            return new List<FateLearningRecord>();
+            record.History ??= [];
+            record.MobProfiles ??= [];
+            record.History.RemoveAll(attempt => attempt is null);
+            record.MobProfiles.RemoveAll(profile => profile is null);
         }
     }
 
     private void Persist(List<FateLearningRecord> data)
     {
-        try
-        {
-            var json = JsonSerializer.Serialize(data, SerializerOptions);
-            File.WriteAllText(this.filePath, json);
-        }
-        catch
-        {
-        }
+        var json = JsonSerializer.Serialize(data, SerializerOptions);
+        AtomicFile.WriteAllText(this.filePath, json);
     }
 }

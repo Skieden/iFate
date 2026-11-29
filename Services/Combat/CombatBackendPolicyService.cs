@@ -6,6 +6,7 @@ internal sealed class CombatBackendPolicyService
 {
     public bool ShouldUseBackend(CombatEngineKind configuredEngine, CombatBackendKind backendKind, FateBehaviorType behavior, bool allowOverride = false)
     {
+        if (backendKind == CombatBackendKind.InternalTactical) return false;
         if (!allowOverride && !IsBackendConfigured(configuredEngine, backendKind))
         {
             return false;
@@ -21,8 +22,7 @@ internal sealed class CombatBackendPolicyService
     {
         if (suppressBossModForCurrentEncounter && configuredEngine == CombatEngineKind.BossModReborn)
         {
-            return backendKind is CombatBackendKind.InternalTactical
-                or CombatBackendKind.RotationSolverReborn
+            return backendKind is CombatBackendKind.RotationSolverReborn
                 or CombatBackendKind.WrathCombo;
         }
 
@@ -32,10 +32,10 @@ internal sealed class CombatBackendPolicyService
     public bool IsBackendConfigured(CombatEngineKind configuredEngine, CombatBackendKind backendKind)
         => backendKind switch
         {
-            CombatBackendKind.BossModReborn => configuredEngine is CombatEngineKind.BossModReborn or CombatEngineKind.AdaptiveHybrid,
-            CombatBackendKind.WrathCombo => configuredEngine is CombatEngineKind.WrathCombo or CombatEngineKind.AdaptiveHybrid,
-            CombatBackendKind.RotationSolverReborn => configuredEngine is CombatEngineKind.RotationSolverReborn or CombatEngineKind.AdaptiveHybrid,
-            CombatBackendKind.InternalTactical => configuredEngine is CombatEngineKind.InternalTactical or CombatEngineKind.AdaptiveHybrid,
+            CombatBackendKind.BossModReborn => configuredEngine is CombatEngineKind.BossModReborn or CombatEngineKind.AdaptiveHybrid or CombatEngineKind.InternalTactical,
+            CombatBackendKind.WrathCombo => configuredEngine is CombatEngineKind.WrathCombo or CombatEngineKind.AdaptiveHybrid or CombatEngineKind.InternalTactical,
+            CombatBackendKind.RotationSolverReborn => configuredEngine is CombatEngineKind.RotationSolverReborn or CombatEngineKind.AdaptiveHybrid or CombatEngineKind.InternalTactical,
+            CombatBackendKind.InternalTactical => false,
             _ => false,
         };
 
@@ -45,8 +45,7 @@ internal sealed class CombatBackendPolicyService
 
     public bool ShouldDelayForLevelSync(bool autoLevelSyncAtFates, bool levelSyncCompleted, int levelSyncAttempts, int maxAttempts)
         => autoLevelSyncAtFates
-            && !levelSyncCompleted
-            && levelSyncAttempts < maxAttempts;
+            && !levelSyncCompleted;
 
     public bool ShouldDelayForNpcInteraction(
         bool preferNpcInteraction,

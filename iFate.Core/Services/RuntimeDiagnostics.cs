@@ -1,4 +1,4 @@
-namespace iFate.Services;
+﻿namespace iFate.Services;
 
 public enum RuntimeDiagnosticSeverity
 {
@@ -216,6 +216,7 @@ public sealed class RuntimeDiagnostics : IDisposable
             if (enqueueToast && (entry.Count == 1 || (now - entry.LastToastUtc).TotalSeconds >= ToastDeduplicationSeconds))
             {
                 entry.LastToastUtc = now;
+                while (this.toastQueue.Count >= MaxEntries) this.toastQueue.Dequeue();
                 this.toastQueue.Enqueue(entry);
             }
 

@@ -6,6 +6,16 @@ namespace iFate.Tests;
 public sealed class WrathComboCombatStartHandlerTests
 {
     [Fact]
+    public void MissingJobRotationReleasesLeaseInsteadOfPretendingCombatIsReady()
+    {
+        var released=false;
+        var handler=new WrathComboCombatStartHandler(()=> (true,Guid.NewGuid()),(_,_,_)=>true,(_,_)=>true,
+            ()=> (true,true),_=>false,_=>{released=true;return true;});
+        Assert.False(handler.TryStart(false,false).Started);
+        Assert.True(released);
+    }
+
+    [Fact]
     public void TryStart_ReturnsFailureMessage_WhenLeaseNotGranted()
     {
         var handler = new WrathComboCombatStartHandler(

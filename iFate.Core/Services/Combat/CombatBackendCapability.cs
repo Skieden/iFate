@@ -5,7 +5,7 @@ public enum CombatBackendCapability
 {
     None = 0,
     PresetSelection = 1 << 0,
-    AiPresetSelection = 1 << 1,
+    RotationPresetSelection = 1 << 1,
     ActiveModuleQuery = 1 << 2,
     LeaseControl = 1 << 3,
     AutoRotationControl = 1 << 4,

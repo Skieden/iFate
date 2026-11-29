@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 namespace iFate.Tests.IpcMocks
 {
     // Minimal fake implementations of ICallGateSubscriber interfaces used by IpcSubscriberHelper tests.

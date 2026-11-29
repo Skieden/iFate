@@ -1,4 +1,4 @@
-namespace iFate.Tests.IpcMocks
+﻿namespace iFate.Tests.IpcMocks
 {
     // Minimal local interfaces that mimic the Dalamud ICallGateSubscriber shapes used by tests.
     public interface ICallGateSubscriber<TResult>

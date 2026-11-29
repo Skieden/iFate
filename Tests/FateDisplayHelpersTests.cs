@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using iFate.Services;
 using Xunit;
 
@@ -81,5 +81,15 @@ public sealed class FateDisplayHelpersTests
     public void NormalizeLookupText_RemovesSpacingAndDashes(string input, string expected)
     {
         Assert.Equal(expected, FateDisplayMath.NormalizeLookupText(input));
+    }
+
+    [Fact]
+    public void BuildFateKey_WhenFateIdExists_UsesStableApiIdentity()
+    {
+        var first = FateDisplayMath.BuildFateKey(959, "Localized Name", 84, new Vector3(10.4f, 2f, 20.4f), 1234);
+        var moved = FateDisplayMath.BuildFateKey(959, "Different Locale", 90, new Vector3(900f, 2f, -300f), 1234);
+
+        Assert.Equal("959:fate:1234", first);
+        Assert.Equal(first, moved);
     }
 }

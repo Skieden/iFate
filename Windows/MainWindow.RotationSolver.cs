@@ -4,6 +4,7 @@ using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Fates;
 using iFate;
 using iFate.Services.Combat;
+using iFate.Services;
 
 namespace iFate.Windows;
 
@@ -17,7 +18,8 @@ public sealed partial class MainWindow
         var releasePolicy = this.configuration.RotationSolverKeepAutoAfterRelease
             ? "leaves Auto on after a normal handoff release"
             : "sends Off when the handoff clears";
-        return $"Rotation Solver Reborn handoff on (switches to Auto during a FATE, then {releasePolicy}).";
+        var mode = "Auto";
+        return $"Rotation Solver Reborn handoff on ({mode} during a FATE, then {releasePolicy}).";
     }
 
     private void DrawRotationSolverEngineSettings()
@@ -62,9 +64,9 @@ public sealed partial class MainWindow
 
     private bool ShouldUseRotationSolverCombatEngine(FateInteractionState interaction, IFate? liveFate, bool allowOverride = false)
         => (this.combatBackendPolicy.ShouldUseBackend(
-                this.configuration.CombatEngine,
+                this.EffectiveCombatEngine(interaction),
                 CombatBackendKind.RotationSolverReborn,
-                interaction.Behavior,
+                interaction.PriorityForlornId != 0 ? FateBehaviorType.GenericCombat : interaction.Behavior,
                 allowOverride)
             || this.HasRotationSolverCombatEvidence(interaction, liveFate));
 
@@ -81,8 +83,8 @@ public sealed partial class MainWindow
             return false;
         }
 
-        return this.GetCurrentFateBattleTarget(liveFate) is not null
-            || this.GetNearbyFateBattleTargets(liveFate, localPlayer.Position).Count > 0;
+        return this.GetCurrentFateBattleTarget(interaction, liveFate) is not null
+            || this.GetNearbyFateBattleTargets(interaction, liveFate, localPlayer.Position).Count > 0;
     }
 
     private bool TryActivateRotationSolverCombat(FateInteractionState interaction, IFate? liveFate, bool preferNpcInteraction, bool allowOverride = false)
@@ -115,9 +117,20 @@ public sealed partial class MainWindow
 
     private bool TryStartRotationSolverCombatSession(FateInteractionState interaction, IFate? liveFate)
     {
-        if (!this.rotationSolverCombatStart.TryStart())
+        if (!this.rotationSolverIpc.IsRotationReadyForJob(this.objectTable.LocalPlayer?.ClassJob.RowId ?? 0, out var reason))
         {
-            this.AppendCombatBackendTelemetry(interaction, "RotationSolver", "Start", success: false, detail: "Auto mode rejected");
+            this.LogRotationSolverStatus(interaction, reason, warning: true);
+            return false;
+        }
+        if (this.bossModIpc.IsAvailable()
+            && (!this.bossModIpc.TryGetActivePreset(out var bossPreset) || !string.IsNullOrWhiteSpace(bossPreset))
+            && !this.bossModIpc.TryClearActivePreset())
+        {
+            this.LogRotationSolverStatus(interaction, "BossMod did not release its preset; RSR handoff is waiting to avoid competing rotations.", true);
+            return false;
+        }
+        if (!(this.rotationSolverIpc.TrySetAutoMode()))
+        {
             return false;
         }
 
@@ -128,7 +141,9 @@ public sealed partial class MainWindow
             applyState: startTimes =>
             {
                 interaction.RotationSolverCombatActive = true;
+                interaction.RotationSolverJobId = this.objectTable.LocalPlayer?.ClassJob.RowId ?? 0;
                 interaction.RotationSolverActivatedUtc = startTimes.ActivatedUtc;
+                interaction.RotationSolverModeRestorePending = false;
                 interaction.LastRotationSolverLiveFateUtc = startTimes.LastLiveFateUtc;
                 interaction.LastRotationSolverStatusUtc = DateTime.MinValue;
             });
@@ -137,7 +152,6 @@ public sealed partial class MainWindow
             $"Rotation Solver Reborn is handling combat for {interaction.FateName} in Auto mode.",
             "Rotation Solver Reborn handoff armed for {FateName}.",
             interaction.FateName);
-        this.AppendCombatBackendTelemetry(interaction, "RotationSolver", "Start", success: true);
         return true;
     }
 
@@ -147,20 +161,49 @@ public sealed partial class MainWindow
         {
             return;
         }
-
-        if (!this.combatBackendPolicy.ShouldMaintainBackend(
-            this.configuration.CombatEngine,
-            CombatBackendKind.RotationSolverReborn,
-            interaction.SuppressBossModForCurrentEncounter))
+        if (DateTime.UtcNow - interaction.LastRotationSolverDecisionUtc < TimeSpan.FromMilliseconds(250)) return;
+        interaction.LastRotationSolverDecisionUtc = DateTime.UtcNow;
+        if (liveFate is null || liveFate.Progress >= 100)
         {
-            this.StopRotationSolverCombatSession(interaction, "Rotation Solver Reborn combat handoff released.", clearInteraction: false);
+            _ = this.rotationSolverIpc.TrySetOffMode();
+            if (this.targetManager.Target?.GameObjectId == interaction.LockedCombatTargetId) this.targetManager.Target = null;
+            this.StopRotationSolverCombatSession(interaction, "FATE ended; combat resources released.", clearInteraction: true);
             return;
         }
-
+        if (!this.combatBackendPolicy.ShouldMaintainBackend(this.EffectiveCombatEngine(interaction),
+                CombatBackendKind.RotationSolverReborn, interaction.SuppressBossModForCurrentEncounter))
+        {
+            this.StopRotationSolverCombatSession(interaction, "Rotation Solver combat handoff released.", clearInteraction: false);
+            return;
+        }
         if (!this.rotationSolverIpc.IsAvailable())
         {
-            this.StopRotationSolverCombatSession(interaction, "Rotation Solver Reborn became unavailable; combat handoff released.", clearInteraction: false);
+            if (!this.RecoverCombatProvider(interaction, RecoverableCombatProvider.RotationSolver, "RSR became unavailable."))
+                this.StopRotationSolverCombatSession(interaction, "RSR unavailable; handoff released.", false);
             return;
+        }
+        if (!this.rotationSolverIpc.IsRotationReadyForJob(this.objectTable.LocalPlayer?.ClassJob.RowId ?? 0, out var rotationReason))
+        {
+            if (this.rotationSolverIpc.TryGetAutorotationActive(out var enabled) && enabled) _ = this.rotationSolverIpc.TrySetOffMode();
+            this.ResetSharedCombatMobility(interaction, stopMovement: true);
+            this.LogRotationSolverStatus(interaction, rotationReason, warning: true);
+            this.RecoverCombatProvider(interaction, RecoverableCombatProvider.RotationSolver, rotationReason);
+            return;
+        }
+        if (DateTime.UtcNow - interaction.LastRotationSolverModeCheckUtc >= TimeSpan.FromSeconds(2))
+        {
+            interaction.LastRotationSolverModeCheckUtc = DateTime.UtcNow;
+            if (this.rotationSolverIpc.HasAutoModeOwnership() == false
+                || this.rotationSolverIpc.TryGetAutorotationActive(out var active) && !active)
+            {
+                var accepted = this.rotationSolverIpc.TrySetAutoMode();
+                var confirmed = this.rotationSolverIpc.HasAutoModeOwnership() != false
+                    && (!this.rotationSolverIpc.TryGetAutorotationActive(out var restoredActive) || restoredActive);
+                if (!accepted || interaction.RotationSolverModeRestorePending && !confirmed)
+                { this.RecoverCombatProvider(interaction, RecoverableCombatProvider.RotationSolver, "RSR lost Auto mode and did not restore it."); return; }
+                interaction.RotationSolverModeRestorePending = !confirmed;
+            }
+            else interaction.RotationSolverModeRestorePending = false;
         }
 
         if (this.configuration.AutoAcceptFateDialogs && liveFate is not null)
@@ -168,8 +211,8 @@ public sealed partial class MainWindow
             var localPlayer = this.objectTable.LocalPlayer;
             if (localPlayer is not null)
             {
-                _ = this.TryHandleFateYesNoPrompt(localPlayer.Position)
-                    || this.TryHandleFateSelectStringPrompt(localPlayer.Position)
+                _ = this.TryHandleFateSelectStringPrompt(localPlayer.Position)
+                    || this.TryHandleFateYesNoPrompt(localPlayer.Position)
                     || this.TryHandleFateSelectIconStringPrompt(localPlayer.Position)
                     || this.TryHandleFateTalkPrompt(localPlayer.Position);
             }
@@ -178,7 +221,26 @@ public sealed partial class MainWindow
         if (liveFate is not null)
         {
             interaction.LastRotationSolverLiveFateUtc = DateTime.UtcNow;
-            this.ProcessSharedCombatMobility(interaction, liveFate, CombatEngineKind.RotationSolverReborn);
+            var player = this.objectTable.LocalPlayer;
+            var needsPlan = this.configuration.EnableJobAwareCombatPlanning && (interaction.DetectedCombatJobId != player?.ClassJob.RowId
+                || DateTime.UtcNow - interaction.LastJobCombatPlanUtc >= TimeSpan.FromMilliseconds(250));
+            if (player is not null)
+            {
+                var radar = this.BuildCombatRadarSnapshot(interaction, liveFate, player.Position);
+                // Target ownership must not depend on whether movement assistance is enabled.
+                if (radar.Focus is { } focus)
+                {
+                    if (this.targetManager.Target?.Address != focus.Target.Address)
+                        _ = this.NativeCombat.TrySetNativeCombatTarget(focus.Target);
+
+                    // RSR can turn itself off on a job change while our session remains armed.
+                    if (interaction.RotationSolverJobId != player.ClassJob.RowId && this.rotationSolverIpc.TrySetAutoMode())
+                        interaction.RotationSolverJobId = player.ClassJob.RowId;
+
+                }
+                this.ProcessSharedCombatMobility(interaction, liveFate, CombatEngineKind.RotationSolverReborn, radar: radar);
+                this.ProcessJobCombatPlan(interaction, liveFate, radar);
+            }
         }
         else if (!this.condition[ConditionFlag.InCombat]
             && !this.IsAnyFateDialogOpen()
@@ -218,12 +280,11 @@ public sealed partial class MainWindow
         }
 
         interaction.RotationSolverCombatActive = false;
+        interaction.RotationSolverJobId = 0;
         interaction.RotationSolverActivatedUtc = DateTime.MinValue;
         interaction.LastRotationSolverStatusUtc = DateTime.MinValue;
         interaction.LastRotationSolverLiveFateUtc = DateTime.MinValue;
         this.ResetSharedCombatMobility(interaction, stopMovement: true);
-        this.AppendCombatBackendStopTelemetry(interaction, "RotationSolver", activatedUtc, clearInteraction, statusMessage);
-
         if (!string.IsNullOrWhiteSpace(statusMessage))
         {
             this.SetRouteActionStatus(statusMessage, new Vector4(0.84f, 0.76f, 0.50f, 1f));
@@ -245,7 +306,8 @@ public sealed partial class MainWindow
         var learningSuffix = string.IsNullOrWhiteSpace(interaction.LearnedCombatLabel)
             ? string.Empty
             : $" Read so far: {interaction.LearnedCombatLabel}. {interaction.LearnedCombatDetail}";
-        return $"Rotation Solver is taking point for {interaction.FateName} in Auto. {releasePolicy}{learningSuffix}{this.BuildSharedCombatMobilityDetailSuffix(interaction)}";
+        var mode = "Auto";
+        return $"Rotation Solver is taking point for {interaction.FateName} in {mode}. {releasePolicy}{learningSuffix}{this.BuildSharedCombatMobilityDetailSuffix(interaction)}";
     }
 
     private bool ShouldDisableRotationSolverOnRelease(bool clearInteraction)
@@ -269,3 +331,4 @@ public sealed partial class MainWindow
         interaction.LastRotationSolverStatusUtc = DateTime.UtcNow;
     }
 }
+

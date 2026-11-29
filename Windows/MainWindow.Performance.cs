@@ -7,32 +7,33 @@ namespace iFate.Windows;
 
 public sealed partial class MainWindow
 {
-    private static readonly TimeSpan FateCacheRefreshInterval = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan FateCacheRefreshInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan PendingCompletionProcessInterval = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan ContinuousAutomationInterval = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan UiHitchReportCooldown = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan FateProgressRegressionHoldDuration = TimeSpan.FromMilliseconds(1250);
+    private static readonly TimeSpan StartupRuntimeResumeDelay = TimeSpan.FromMilliseconds(2500);
     private const double UiFrameHitchThresholdMs = 100d;
     private const double UiPhaseHotThresholdMs = 25d;
 
     private readonly List<FateViewModel> cachedAllFates = [];
     private DateTime lastFullFateRefreshUtc = DateTime.MinValue;
     private uint lastFullFateRefreshTerritory;
+    private uint lastFullFateRefreshInstance = uint.MaxValue;
+    private bool runtimeLogoutHandled;
     private DateTime lastUiHitchReportUtc = DateTime.MinValue;
-    private int lastRuntimeUiFrame = -1;
+    private DateTime lastPendingCompletionProcessUtc = DateTime.MinValue;
+    private DateTime lastContinuousAutomationMaintainUtc = DateTime.MinValue;
+    private DateTime lastGemstoneCapCheckUtc = DateTime.MinValue;
 
     private readonly record struct UiPhaseTiming(string Name, double Milliseconds);
 
+    private sealed record FateProgressRegressionHold(float LiveProgress, DateTime FirstSeenUtc);
+
     private bool ShouldRebuildFateCache(uint territory)
     {
-        if (this.cachedAllFates.Count == 0)
-        {
-            return true;
-        }
-
-        if (this.lastFullFateRefreshTerritory != territory)
-        {
-            return true;
-        }
-
-        return (DateTime.UtcNow - this.lastFullFateRefreshUtc) >= FateCacheRefreshInterval;
+        return FateRuntimePolicy.RefreshDue(this.lastFullFateRefreshUtc, this.lastFullFateRefreshTerritory,
+            this.lastFullFateRefreshInstance, territory, this.clientState.Instance, DateTime.UtcNow, FateCacheRefreshInterval);
     }
 
     private void RecordUiPhase(List<UiPhaseTiming> phases, string name, Action action)
@@ -45,26 +46,117 @@ public sealed partial class MainWindow
         this.RecordRuntimeFunctionSample($"UI.{name}", elapsedMs, UiPhaseHotThresholdMs, "UiBuilder phase timing.", reportWarning: false);
     }
 
-    private void TickRuntimeForCurrentUiFrame(List<UiPhaseTiming>? phases = null)
+    private void TickRuntimeForFrameworkUpdate()
     {
-        var frameCount = ImGui.GetFrameCount();
-        if (this.lastRuntimeUiFrame == frameCount)
+        // Status/install bridge must remain available at the title screen too.
+        this.RunRuntimeUiPhase(null, "CliControl", this.TickCliControl);
+        // Use the existing framework update; no polling timer or new native hook.
+        var teleportPending = true;
+        this.RunRuntimeUiPhase(null, "TeleportHandoff", () => teleportPending = this.TickTeleportHandoff());
+        if (teleportPending) return;
+        if (!this.clientState.IsLoggedIn)
         {
+            if (!this.runtimeLogoutHandled)
+            {
+                this.runtimeLogoutHandled = true;
+                var wasArmed = this.farmingRun is not null || this.configuration.EnableContinuousFateAutomation;
+                this.farmingRun = null;
+                this.configuration.ManagedFarmingRunWasActive = false;
+                this.configuration.EnableContinuousFateAutomation = false;
+                this.RunRuntimeUiPhase(null, "LogoutOwnedWork", this.CancelFarmingOwnedWork);
+                this.RunRuntimeUiPhase(null, "LogoutCombat", this.MovementAutomation.ForceStopAllCombatEngines);
+                this.RunRuntimeUiPhase(null, "LogoutMovement", () => this.MovementAutomation.StopMovementInternal(clearRoute: true));
+                this.cachedAllFates.Clear(); this.visibleFates.Clear(); this.ResetFateDetectionState();
+                if (wasArmed) this.RunRuntimeUiPhase(null, "LogoutSave", this.configuration.Save);
+            }
+            return;
+        }
+        if (this.runtimeLogoutHandled && this.configuration.FarmingRun.ShowOnLogin) this.IsOpen = true;
+        this.runtimeLogoutHandled = false;
+        var player = this.objectTable.LocalPlayer;
+        if (player is null || player.IsDead
+            || this.condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas]
+            || this.condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51]) this.StopTransitRetaliation();
+        this.ObserveFarmingDeath();
+        if (this.playerState.IsLoaded && player is not null
+            && !this.condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas]
+            && !this.condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51]
+            && this.TickFarmingRevive()) return;
+        if (!FateRuntimePolicy.CanTick(true, this.playerState.IsLoaded, player is not null,
+            this.condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas]
+                || this.condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51], player?.IsDead ?? false)) return;
+
+        if (this.IsWithinStartupRuntimeResumeDelay())
+        {
+            this.RunRuntimeUiPhase(null, "ProcessRealtimeDiagnostics", this.ProcessRealtimeDiagnostics);
             return;
         }
 
-        this.lastRuntimeUiFrame = frameCount;
-        this.RunRuntimeUiPhase(phases, "RefreshFates", this.RefreshFates);
-        this.RunRuntimeUiPhase(phases, "TryProcessManualTeleport", this.TryProcessManualTeleport);
-        this.RunRuntimeUiPhase(phases, "TryProcessPostFateMount", this.TryProcessPostFateMount);
-        this.RunRuntimeUiPhase(phases, "TryContinuePendingFateChain", this.TryContinuePendingFateChain);
-        this.RunRuntimeUiPhase(phases, "TryAutoTrackVisibleFates", this.TryAutoTrackVisibleFates);
-        this.RunRuntimeUiPhase(phases, "ScanChatLogs", this.ScanChatLogs);
-        this.RunRuntimeUiPhase(phases, "TryProcessPendingFateCompletions", this.TryProcessPendingFateCompletions);
-        this.RunRuntimeUiPhase(phases, "TryMaintainContinuousFateAutomation", this.TryMaintainContinuousFateAutomation);
-        this.RunRuntimeUiPhase(phases, "UpdateMovementController", this.UpdateMovementController);
-        this.RunRuntimeUiPhase(phases, "ProcessRealtimeDiagnostics", this.ProcessRealtimeDiagnostics);
-        this.RunRuntimeUiPhase(phases, "UpdatePresenceTelemetrySnapshot", this.UpdatePresenceTelemetrySnapshot);
+        this.RunRuntimeUiPhase(null, "RefreshFates", this.RefreshFates);
+        if (this.ShouldRunRuntimePhase(ref this.lastGilObservationUtc, TimeSpan.FromMilliseconds(500)))
+            this.RunRuntimeUiPhase(null, "ObserveGilSession", this.ObserveGilSession);
+        this.RunRuntimeUiPhase(null, "FarmingOwnership", () => this.YieldFarmingToExternalController());
+        this.RunRuntimeUiPhase(null, "CharacterFarmingProfile", this.ApplyPendingCharacterFarmingProfile);
+        this.RunRuntimeUiPhase(null, "TextAdvance", this.MaintainTextAdvanceScope);
+        var handlingCollectionDialogue = false;
+        this.RunRuntimeUiPhase(null, "CollectionNpcDialogue", () => handlingCollectionDialogue = this.TryProcessCollectionNpcDialogue());
+        if (handlingCollectionDialogue)
+        {
+            this.RunRuntimeUiPhase(null, "ProcessRealtimeDiagnostics", this.ProcessRealtimeDiagnostics);
+            return;
+        }
+        this.RunRuntimeUiPhase(null, "FarmingRun", this.TickFarmingRun);
+        this.RunRuntimeUiPhase(null, "ProgressWatchdog", this.TickProgressWatchdog);
+        if (this.teleportHandoff.IsPending) return;
+        this.RunRuntimeUiPhase(null, "CombatAdoption", this.AdoptCurrentFateWhenAttacked);
+
+        var defending = false;
+        this.RunRuntimeUiPhase(null, "TransitRetaliation", () => defending = this.TickTransitRetaliation());
+        if (defending)
+        {
+            this.RunRuntimeUiPhase(null, "ChocoboCompanion", this.TickChocoboCompanion);
+            this.RunRuntimeUiPhase(null, "ProcessRealtimeDiagnostics", this.ProcessRealtimeDiagnostics);
+            return;
+        }
+
+        this.RunRuntimeUiPhase(null, "ChocoboCompanion", this.TickChocoboCompanion);
+        this.RunRuntimeUiPhase(null, "TryProcessManualTeleport", this.TryProcessManualTeleport);
+        this.RunRuntimeUiPhase(null, "TryProcessPostFateMount", this.TryProcessPostFateMount);
+        this.RunRuntimeUiPhase(null, "TryContinuePendingFateChain", this.TryContinuePendingFateChain);
+        this.RunRuntimeUiPhase(null, "TryAutoTrackVisibleFates", this.TryAutoTrackVisibleFates);
+        if (this.ShouldRunRuntimePhase(ref this.lastGemstoneCapCheckUtc, TimeSpan.FromSeconds(1)))
+        {
+            this.RunRuntimeUiPhase(null, "CheckGemstoneCap", this.TryHandleGemstoneCap);
+        }
+        if (this.configuration.AutoApplyMappedCompletions
+            && this.ShouldRunRuntimePhase(ref this.lastPendingCompletionProcessUtc, PendingCompletionProcessInterval))
+        {
+            this.RunRuntimeUiPhase(null, "TryProcessPendingFateCompletions", this.TryProcessPendingFateCompletions);
+        }
+
+        if (this.configuration.EnableContinuousFateAutomation
+            && this.ShouldRunRuntimePhase(ref this.lastContinuousAutomationMaintainUtc, ContinuousAutomationInterval))
+        {
+            this.RunRuntimeUiPhase(null, "TryMaintainContinuousFateAutomation", this.TryMaintainContinuousFateAutomation);
+        }
+
+        this.RunRuntimeUiPhase(null, "UpdateMovementController", this.UpdateMovementController);
+        this.RunRuntimeUiPhase(null, "ProcessRealtimeDiagnostics", this.ProcessRealtimeDiagnostics);
+    }
+
+    private bool IsWithinStartupRuntimeResumeDelay()
+        => DateTime.UtcNow - this.loadedUtc < StartupRuntimeResumeDelay;
+
+    private bool ShouldRunRuntimePhase(ref DateTime lastRunUtc, TimeSpan interval)
+    {
+        var now = DateTime.UtcNow;
+        if ((now - lastRunUtc) < interval)
+        {
+            return false;
+        }
+
+        lastRunUtc = now;
+        return true;
     }
 
     private void RunRuntimeUiPhase(List<UiPhaseTiming>? phases, string name, Action action)
@@ -82,6 +174,7 @@ public sealed partial class MainWindow
         catch (Exception ex)
         {
             this.ReportRuntimeError("UI", $"{name} failed.", ex);
+            this.OnFarmingRuntimeFailure(name);
         }
     }
 
@@ -115,12 +208,19 @@ public sealed partial class MainWindow
     private void RebuildFateCache(uint territory)
     {
         using var scope = this.ProfileRuntimeFunction(10d, $"territory={territory}");
+        if (this.lastFullFateRefreshTerritory != 0 && (this.lastFullFateRefreshTerritory != territory
+            || this.lastFullFateRefreshInstance != this.clientState.Instance))
+        {
+            this.ResetFateDetectionState();
+        }
+
         this.cachedAllFates.Clear();
 
         var localPlayer = this.objectTable.LocalPlayer;
         var localPosition = localPlayer?.Position ?? Vector3.Zero;
         var hasLocalPosition = localPlayer is not null;
         var refreshUtc = DateTime.UtcNow;
+        var zoneName = this.GetZoneName(territory) ?? $"Territory {territory}";
 
         using (this.ProfileRuntimeScope("RebuildFateCache.ScanFates", 6d, $"territory={territory}", reportWarning: false))
         {
@@ -137,28 +237,32 @@ public sealed partial class MainWindow
                 }
 
                 var distance = hasLocalPosition ? Vector3.Distance(localPosition, fate.Position) : float.MaxValue;
-                var zone = fate.TerritoryType.ValueNullable;
-                var zoneName = zone?.PlaceName.ValueNullable?.Name.ToString() ?? $"Territory {fate.TerritoryType.RowId}";
                 var name = fate.Name.ToString();
-                var timeRemainingSeconds = Math.Max(0L, fate.TimeRemaining);
-                var stateLabel = NormalizeFateStateLabel(fate.State.ToString(), fate.Progress, timeRemainingSeconds);
-                var isLikelyBoss = IsLikelyBossFate(name);
-                var isFarmPriority = IsFarmPriority(fate.HasBonus, distance, fate.Progress, timeRemainingSeconds, isLikelyBoss);
-                var priorityScore = ComputePriorityScore(fate.HasBonus, distance, fate.Progress, timeRemainingSeconds, isLikelyBoss, isFarmPriority, this.configuration.PreferFarmPrioritySorting, this.configuration.EnablePartyAwareRouting, this.GetPartySize());
-                var urgencyLabel = GetUrgencyLabel(priorityScore, timeRemainingSeconds, fate.Progress, fate.HasBonus);
+                var preparing = (byte)fate.State == 3;
+                var timeRemainingSeconds = preparing ? 0 : Math.Max(0L, fate.TimeRemaining);
+                var key = BuildFateKey(fate);
+                var displayProgress = this.ResolveDisplayProgress(key, fate.Progress, timeRemainingSeconds);
+                var stateLabel = NormalizeFateStateLabel(fate.State.ToString(), displayProgress, timeRemainingSeconds);
+                var isLikelyBoss = FateDisplayMath.IsBossObjectiveIcon(fate.GameData.ValueNullable?.Icon ?? 0) || IsLikelyBossFate(name);
+                var isFarmPriority = IsFarmPriority(fate.HasBonus, distance, displayProgress, timeRemainingSeconds, isLikelyBoss);
+                var priorityScore = ComputePriorityScore(fate.HasBonus, distance, displayProgress, timeRemainingSeconds, isLikelyBoss, isFarmPriority, this.configuration.PreferFarmPrioritySorting, this.configuration.EnablePartyAwareRouting, this.GetPartySize());
+                var urgencyLabel = GetUrgencyLabel(priorityScore, timeRemainingSeconds, displayProgress, fate.HasBonus);
                 var moduleResolution = this.ResolveStableFateModule(fate.TerritoryType.RowId, name, isLikelyBoss);
+                var displayProgressRatio = timeRemainingSeconds > 0
+                    ? Math.Min(displayProgress / 100f, 0.98f)
+                    : displayProgress / 100f;
 
                 this.cachedAllFates.Add(new FateViewModel(
-                    BuildFateKey(fate),
+                    key,
                     fate.TerritoryType.RowId,
                     name,
                     zoneName,
                     moduleResolution.Hints.Behavior,
                     moduleResolution.DisplayName,
                     $"{fate.Level}-{fate.MaxLevel}",
-                    fate.Progress / 100f,
-                    $"{fate.Progress}%",
-                    FormatTimeRemaining(timeRemainingSeconds),
+                    displayProgressRatio,
+                    $"{displayProgress:0}%",
+                    FateLifecyclePolicy.TimerLabel(preparing, timeRemainingSeconds),
                     hasLocalPosition ? $"{distance:0}y" : "--",
                     stateLabel,
                     distance,
@@ -169,10 +273,11 @@ public sealed partial class MainWindow
                     urgencyLabel,
                     GetUrgencyColor(urgencyLabel),
                     timeRemainingSeconds,
-                    fate.Progress,
+                    displayProgress,
                     fate.Position,
                     false,
-                    fate.Level));
+                    fate.Level) { IsWaitingForStart = preparing, NativeState = (byte)fate.State,
+                        CanRoute = FateLifecyclePolicy.CanRoute((byte)fate.State, fate.Progress, timeRemainingSeconds) });
             }
         }
 
@@ -217,7 +322,7 @@ public sealed partial class MainWindow
                                     last.Name,
                                     last.Key);
                             }
-                            else if (last.ProgressPercent >= 95f || last.TimeRemainingSeconds <= 10)
+                            else if (this.HasDisappearanceCompletionEvidence(last))
                             {
                                 var rec = new FateCompletionRecord
                                 {
@@ -240,6 +345,7 @@ public sealed partial class MainWindow
 
                         this.lastSeenFates.Remove(key);
                         this.liveFateFirstSeenUtc.Remove(key);
+                        this.fateProgressRegressionHolds.Remove(key);
                     }
                 }
 
@@ -273,5 +379,101 @@ public sealed partial class MainWindow
 
         this.lastFullFateRefreshUtc = refreshUtc;
         this.lastFullFateRefreshTerritory = territory;
+        this.lastFullFateRefreshInstance = this.clientState.Instance;
     }
+
+    private bool HasDisappearanceCompletionEvidence(FateViewModel fate)
+    {
+        if (fate.TerritoryTypeRowId != this.clientState.TerritoryType
+            || !FateLifecyclePolicy.CanInferDisappearanceSuccess(fate.NativeState, fate.ProgressPercent))
+        {
+            return false;
+        }
+
+        var activeInteraction = this.activeFateInteraction ?? this.fateContext.ActiveInteraction;
+        if (activeInteraction is null || !string.Equals(activeInteraction.FateKey, fate.Key, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return !this.configuration.FateCompletions.Any(completion =>
+            string.Equals(completion.Key, fate.Key, StringComparison.Ordinal)
+            && Math.Abs((DateTime.UtcNow - completion.CompletedUtc).TotalMinutes) < 5d);
+    }
+
+    private void ResetFateDetectionState()
+    {
+        this.lastSeenFates.Clear();
+        this.liveFateFirstSeenUtc.Clear();
+        this.fateProgressRegressionHolds.Clear();
+        this.battleNpcNamePlateKinds.Clear();
+        this.lastFullFateRefreshTerritory = 0;
+        this.lastFullFateRefreshInstance = uint.MaxValue;
+        this.lastFullFateRefreshUtc = DateTime.MinValue;
+    }
+
+    private float ResolveDisplayProgress(string key, float liveProgress, long timeRemainingSeconds)
+    {
+        var clampedLiveProgress = Math.Clamp(liveProgress, 0f, 100f);
+        var now = DateTime.UtcNow;
+        if (timeRemainingSeconds <= 0)
+        {
+            this.fateProgressRegressionHolds.Remove(key);
+            return clampedLiveProgress;
+        }
+
+        // The client can expose 99.5-100% while the FATE is still live, and the
+        // previous rounded label displayed that as complete before the game did.
+        // Reserve 100% for an ended/removed FATE.
+        clampedLiveProgress = Math.Min(clampedLiveProgress, 99f);
+
+        if (this.IsLiveProgressTrustedForFate(key))
+        {
+            this.fateProgressRegressionHolds.Remove(key);
+            return clampedLiveProgress;
+        }
+
+        if (!this.lastSeenFates.TryGetValue(key, out var previous))
+        {
+            this.fateProgressRegressionHolds.Remove(key);
+            return clampedLiveProgress;
+        }
+
+        var previousProgress = Math.Clamp(previous.ProgressPercent, 0f, 100f);
+        if (previousProgress <= 0f || previousProgress >= 100f)
+        {
+            this.fateProgressRegressionHolds.Remove(key);
+            return clampedLiveProgress;
+        }
+
+        if (clampedLiveProgress + 0.5f < previousProgress)
+        {
+            if (!this.fateProgressRegressionHolds.TryGetValue(key, out var hold)
+                || Math.Abs(hold.LiveProgress - clampedLiveProgress) > 0.5f)
+            {
+                this.fateProgressRegressionHolds[key] = new FateProgressRegressionHold(clampedLiveProgress, now);
+                return previousProgress;
+            }
+
+            if (now - hold.FirstSeenUtc < FateProgressRegressionHoldDuration)
+            {
+                return previousProgress;
+            }
+
+            this.fateProgressRegressionHolds.Remove(key);
+            return clampedLiveProgress;
+        }
+
+        this.fateProgressRegressionHolds.Remove(key);
+        return clampedLiveProgress;
+    }
+
+    private bool IsLiveProgressTrustedForFate(string key)
+        => string.Equals(this.selectedFateKey, key, StringComparison.Ordinal)
+           || string.Equals(this.activeFateInteraction?.FateKey, key, StringComparison.Ordinal)
+           || string.Equals(this.MovementAutomation.activeRoute?.FateKey, key, StringComparison.Ordinal)
+           || string.Equals(this.MovementAutomation.activeArrival?.FateKey, key, StringComparison.Ordinal)
+           || string.Equals(this.pendingFateChainContinuation?.FateKey, key, StringComparison.Ordinal);
 }
+
+

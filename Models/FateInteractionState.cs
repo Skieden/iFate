@@ -1,11 +1,25 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using iFate.Services;
+using iFate.Services.Combat;
 
 namespace iFate.Windows;
 
 internal sealed class FateInteractionState
 {
+    public NpcApproachRecovery NpcApproach { get; } = new();
+    public NpcDialogueHandoff NpcDialogue { get; } = new();
+    public ulong CompletedStarterNpcId { get; set; }
+    public bool NpcDialogueManualContinuation { get; set; }
+    public CombatProgressWatchdog CombatProgress { get; } = new();
+    public DateTime LastCombatProgressDecisionUtc { get; set; }
+    public uint RotationProviderJobId { get; set; }
+    public bool RotationSolverModeRestorePending { get; set; }
+    public string BossModOwnedPreset { get; set; } = "";
+    public bool BossModMovementParked { get; set; }
+    public bool BossModCollectionFallback { get; set; }
+
     public required string FateKey { get; init; }
 
     public required string FateName { get; init; }
@@ -27,6 +41,21 @@ internal sealed class FateInteractionState
     public DateTime LastDebugLogUtc { get; set; }
 
     public DateTime LastLiveFateUtc { get; set; }
+
+    public bool FateBoundsRecoveryActive { get; set; }
+    public FateRecoveryPath BoundsRecoveryPath { get; } = new();
+
+    public DateTime LastFateBoundsRecoveryAttemptUtc { get; set; }
+
+    public Vector3 FateBoundsRecoveryDestination { get; set; }
+
+    public bool FateBoundsRecoverySyncPending { get; set; }
+
+    public DateTime LastConfiguredCombatEngineAttemptUtc { get; set; }
+
+    public DateTime LastConfiguredCombatEngineFailureLogUtc { get; set; }
+
+    internal CombatActivationBlockReason LastCombatActivationBlockReason { get; set; }
 
     public bool? LastDebugLive { get; set; }
 
@@ -62,6 +91,8 @@ internal sealed class FateInteractionState
 
     public Vector3 NpcFateActionTargetPosition { get; set; }
 
+    public Vector3 NpcFateActionPathTargetPosition { get; set; }
+
     public bool BossModCombatActive { get; set; }
 
     public bool SuppressBossModForCurrentEncounter { get; set; }
@@ -78,13 +109,13 @@ internal sealed class FateInteractionState
 
     public string BossModOriginalPresetName { get; set; } = string.Empty;
 
-    public bool BossModOriginalAiPresetKnown { get; set; }
+    public bool BossModOriginalRotationPresetKnown { get; set; }
 
-    public string BossModOriginalAiPresetName { get; set; } = string.Empty;
+    public string BossModOriginalRotationPresetName { get; set; } = string.Empty;
 
     public string BossModDesiredPresetName { get; set; } = string.Empty;
 
-    public string BossModDesiredAiPresetName { get; set; } = string.Empty;
+    public string BossModDesiredRotationPresetName { get; set; } = string.Empty;
 
     public bool WrathComboCombatActive { get; set; }
 
@@ -115,6 +146,35 @@ internal sealed class FateInteractionState
     public DateTime LastCombatMobilityRetargetUtc { get; set; }
 
     public bool CombatMobilityMoveActive { get; set; }
+    public HashSet<ulong> EngagedFateMobIds { get; } = [];
+    public int EngagedFateMobCount { get; set; }
+    public int UnengagedFateMobCount { get; set; }
+    public ulong LockedCombatTargetId { get; set; }
+    public ulong PriorityForlornId { get; set; }
+    public CombatRecoveryState CombatRecovery { get; } = new();
+    public TargetLifeEstimate TargetLife { get; } = new();
+    public NpcInteractionGate NpcOpening { get; } = new();
+    public CombatEngineKind? RecoveryEngineOverride { get; set; }
+    public TankGatheringController Gathering { get; } = new();
+    public RetaliationController Retaliation { get; } = new();
+    public Vector3 CombatDodgeDestination { get; set; }
+    public float CombatDodgeClearance { get; set; }
+    public DodgeClearanceCommitment DodgeClearance { get; } = new();
+    public DateTime LastSidestepDecisionUtc { get; set; }
+    public bool SidestepBlocking { get; set; }
+    public bool CombatDodgeCommitted { get; set; }
+    public FateRecoveryPath CombatPursuitProgress { get; } = new();
+    public DateTime LastRadarScanUtc { get; set; }
+    public DateTime LastRotationSolverDecisionUtc { get; set; }
+    public DateTime LastRotationSolverModeCheckUtc { get; set; }
+    public bool HoldingFightPosition { get; set; }
+    public JobCombatRequestGate JobCombatRequests { get; } = new();
+    public DateTime LastJobCombatPlanUtc { get; set; }
+    public float LastJobCombatHp { get; set; } = 1;
+    public uint DetectedCombatJobId { get; set; }
+    public uint RotationSolverJobId { get; set; }
+    public string JobCombatSummary { get; set; } = string.Empty;
+    public string JobCombatRequest { get; set; } = string.Empty;
 
     public IntPtr CombatMobilityTargetAddress { get; set; }
 
@@ -125,6 +185,16 @@ internal sealed class FateInteractionState
     public string CombatMobilityDirective { get; set; } = string.Empty;
 
     public string CombatRadarSummary { get; set; } = string.Empty;
+
+    public HashSet<uint> FateBattleTargetDataIds { get; } = [];
+
+    public Dictionary<uint, string> FateBattleTargetNamesByDataId { get; } = [];
+
+    public DateTime LastFateBattleTargetProfileRefreshUtc { get; set; }
+
+    public int LastFateBattleTargetProfileCandidateCount { get; set; }
+
+    public string FateBattleTargetProfileSummary { get; set; } = string.Empty;
 
     public DateTime LastCombatSurvivalActionAttemptUtc { get; set; }
 

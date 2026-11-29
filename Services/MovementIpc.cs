@@ -33,6 +33,9 @@ internal sealed class MovementIpc
     private object? subLifestreamExecute;
     private object? subLifestreamIsBusy;
     private object? subLifestreamAbort;
+    private object? subLifestreamTeleportByte;
+    private object? subLifestreamTeleportUint;
+    private object? subLifestreamTeleportInt;
 
     // Stop fallback caching
     private readonly object?[] subStops = new object?[5];
@@ -123,20 +126,20 @@ internal sealed class MovementIpc
         var waypointArray = waypointList.ToArray();
 
         this.subMoveToListBool ??= this.ipcProvider?.GetSubscriber("vnavmesh.Path.MoveTo", typeof(List<Vector3>), typeof(bool), typeof(Action));
-        if (IpcSubscriberHelper.TryInvokeActionObject(this.subMoveToListBool, waypointList, flying)) return true;
         if (IpcSubscriberHelper.TryInvokeObject<bool>(this.subMoveToListBool, out var moved, waypointList, flying)) return moved;
+        if (IpcSubscriberHelper.TryInvokeActionObject(this.subMoveToListBool, waypointList, flying)) return true;
 
         this.subMoveToArrayBool ??= this.ipcProvider?.GetSubscriber("vnavmesh.Path.MoveTo", typeof(Vector3[]), typeof(bool), typeof(Action));
-        if (IpcSubscriberHelper.TryInvokeActionObject(this.subMoveToArrayBool, waypointArray, flying)) return true;
         if (IpcSubscriberHelper.TryInvokeObject<bool>(this.subMoveToArrayBool, out moved, waypointArray, flying)) return moved;
+        if (IpcSubscriberHelper.TryInvokeActionObject(this.subMoveToArrayBool, waypointArray, flying)) return true;
 
         this.subMoveToList ??= this.ipcProvider?.GetSubscriber("vnavmesh.Path.MoveTo", typeof(List<Vector3>), typeof(Action));
-        if (IpcSubscriberHelper.TryInvokeActionObject(this.subMoveToList, waypointList)) return true;
         if (IpcSubscriberHelper.TryInvokeObject<bool>(this.subMoveToList, out moved, waypointList)) return moved;
+        if (IpcSubscriberHelper.TryInvokeActionObject(this.subMoveToList, waypointList)) return true;
 
         this.subMoveToArray ??= this.ipcProvider?.GetSubscriber("vnavmesh.Path.MoveTo", typeof(Vector3[]), typeof(Action));
-        if (IpcSubscriberHelper.TryInvokeActionObject(this.subMoveToArray, waypointArray)) return true;
         if (IpcSubscriberHelper.TryInvokeObject<bool>(this.subMoveToArray, out moved, waypointArray)) return moved;
+        if (IpcSubscriberHelper.TryInvokeActionObject(this.subMoveToArray, waypointArray)) return true;
 
         try
         {
@@ -178,7 +181,7 @@ internal sealed class MovementIpc
                         continue;
                     }
 
-                    IpcSubscriberHelper.TryInvokeActionObject(subscriber);
+                    if (!IpcSubscriberHelper.TryInvokeActionObject(subscriber)) continue;
                     try { this.pluginLog?.Information("MovementIpc.StopPath: invoked {0} successfully", label); } catch (Exception ex) { this.pluginLog?.Warning(ex, "MovementIpc.StopPath: log throw"); }
                     return true;
                 }
@@ -223,11 +226,19 @@ internal sealed class MovementIpc
         }
 
         this.subPathfindAndMoveToTwoArg ??= this.ipcProvider?.GetSubscriber("vnavmesh.SimpleMove.PathfindAndMoveTo", typeof(Vector3), typeof(bool), typeof(bool));
-        if (IpcSubscriberHelper.TryInvokeObject<bool>(this.subPathfindAndMoveToTwoArg, out var moved, destination, flying)) return moved;
+        if (IpcSubscriberHelper.TryInvokeObject<bool>(this.subPathfindAndMoveToTwoArg, out var moved, destination, flying))
+        {
+            if (!moved) this.pluginLog?.Warning("MovementIpc.PathfindAndMoveTo: provider rejected destination={Destination}, flying={Flying}", destination, flying);
+            return moved;
+        }
         if (IpcSubscriberHelper.TryInvokeActionObject(this.subPathfindAndMoveToTwoArg, destination, flying)) return true;
 
         this.subPathfindAndMoveToOneArg ??= this.ipcProvider?.GetSubscriber("vnavmesh.SimpleMove.PathfindAndMoveTo", typeof(Vector3), typeof(bool));
-        if (IpcSubscriberHelper.TryInvokeObject<bool>(this.subPathfindAndMoveToOneArg, out moved, destination)) return moved;
+        if (IpcSubscriberHelper.TryInvokeObject<bool>(this.subPathfindAndMoveToOneArg, out moved, destination))
+        {
+            if (!moved) this.pluginLog?.Warning("MovementIpc.PathfindAndMoveTo: provider rejected destination={Destination}", destination);
+            return moved;
+        }
         if (IpcSubscriberHelper.TryInvokeActionObject(this.subPathfindAndMoveToOneArg, destination)) return true;
 
         try
@@ -254,8 +265,8 @@ internal sealed class MovementIpc
     {
         this.subListWaypoints ??= this.ipcProvider?.GetSubscriber("vnavmesh.Path.ListWaypoints", typeof(List<Vector3>));
         return IpcSubscriberHelper.TryInvokeObject<List<Vector3>>(this.subListWaypoints, out var points)
-            ? points ?? new List<Vector3>()
-            : new List<Vector3>();
+            ? points ?? []
+            : [];
     }
 
     private static bool IsFinite(float f) => !(float.IsNaN(f) || float.IsInfinity(f));
@@ -281,8 +292,8 @@ internal sealed class MovementIpc
 
     public bool IsLifestreamBusy()
     {
-        this.subLifestreamIsBusy ??= IpcSubscriberHelper.GetSubscriber<bool>(this.ipcProvider, "Lifestream.IsBusy");
-        return IpcSubscriberHelper.TryInvoke(this.subLifestreamIsBusy as Dalamud.Plugin.Ipc.ICallGateSubscriber<bool>, out var busy) && busy;
+        this.subLifestreamIsBusy ??= this.ipcProvider?.GetSubscriber("Lifestream.IsBusy", typeof(bool));
+        return IpcSubscriberHelper.TryInvokeObject<bool>(this.subLifestreamIsBusy, out var busy) && busy;
     }
 
     public bool ExecuteLifestreamCommand(string command)
@@ -291,6 +302,48 @@ internal sealed class MovementIpc
 
         this.subLifestreamExecute ??= this.ipcProvider?.GetSubscriber("Lifestream.ExecuteCommand", typeof(string), typeof(Action));
         return IpcSubscriberHelper.TryInvokeActionObject(this.subLifestreamExecute, command);
+    }
+
+    public bool ExecuteLifestreamTeleport(uint aetheryteId, uint subIndex = 0)
+    {
+        if (aetheryteId == 0 || subIndex > byte.MaxValue || this.IsLifestreamBusy()) return false;
+        // Current Lifestream exposes Teleport(uint, byte). A rejected request must not be retried through another signature.
+        this.subLifestreamTeleportByte ??= this.ipcProvider?.GetSubscriber("Lifestream.Teleport", typeof(uint), typeof(byte), typeof(bool));
+        if (IpcSubscriberHelper.TryInvokeObject<bool>(this.subLifestreamTeleportByte, out var started, aetheryteId, (byte)subIndex)) return started;
+        this.subLifestreamTeleportUint ??= this.ipcProvider?.GetSubscriber("Lifestream.Teleport", typeof(uint), typeof(uint), typeof(bool));
+        if (IpcSubscriberHelper.TryInvokeObject<bool>(this.subLifestreamTeleportUint, out started, aetheryteId, subIndex)) return started;
+        if (aetheryteId > int.MaxValue) return false;
+        this.subLifestreamTeleportInt ??= this.ipcProvider?.GetSubscriber("Lifestream.Teleport", typeof(int), typeof(int), typeof(bool));
+        return IpcSubscriberHelper.TryInvokeObject<bool>(this.subLifestreamTeleportInt, out started, (int)aetheryteId, (int)subIndex) && started;
+    }
+
+    private bool TryLifestreamRead<T>(string label, out T value)
+    {
+        try { return IpcSubscriberHelper.TryInvokeObject<T>(this.ipcProvider?.GetSubscriber("Lifestream." + label, typeof(T)), out value); }
+        catch { value = default!; return false; }
+    }
+
+    public bool TryGetInstances(out int current, out int count)
+    {
+        current = count = 0;
+        return this.TryLifestreamRead("GetCurrentInstance", out current)
+            && this.TryLifestreamRead("GetNumberOfInstances", out count) && current > 0 && count > 1;
+    }
+
+    public bool TryChangeInstance(int instance)
+    {
+        if (!this.TryLifestreamRead<bool>("IsBusy", out var busy) || busy || !this.TryGetInstances(out var current, out var count)
+            || instance < 1 || instance > count || instance == current
+            || !this.TryLifestreamRead<bool>("CanChangeInstance", out var canChange) || !canChange) return false;
+        try { return IpcSubscriberHelper.TryInvokeActionObject(this.ipcProvider?.GetSubscriber("Lifestream.ChangeInstance", typeof(int), typeof(Action)), instance); }
+        catch { return false; }
+    }
+
+    public bool TryChangeWorld(uint worldId)
+    {
+        if (!this.TryLifestreamRead<bool>("IsBusy", out var busy) || busy || worldId == 0) return false;
+        try { return IpcSubscriberHelper.TryInvokeObject<bool>(this.ipcProvider?.GetSubscriber("Lifestream.ChangeWorldById", typeof(uint), typeof(bool)), out var accepted, worldId) && accepted; }
+        catch { return false; }
     }
 
     public bool AbortLifestream()

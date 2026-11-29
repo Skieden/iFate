@@ -1,9 +1,10 @@
-using System.Numerics;
+﻿using System.Numerics;
 
 namespace iFate.Services;
 
 public static class FateDisplayMath
 {
+    public static bool IsBossObjectiveIcon(uint iconId) => iconId == 60722;
     private static readonly HashSet<string> BossFateNameOverrides = new(StringComparer.OrdinalIgnoreCase)
     {
         "A Beast among Men",
@@ -214,8 +215,10 @@ public static class FateDisplayMath
         return "Running";
     }
 
-    public static string BuildFateKey(uint territoryTypeRowId, string name, byte level, Vector3 position)
-        => $"{territoryTypeRowId}:{name}:{level}:{position.X:0}:{position.Z:0}";
+    public static string BuildFateKey(uint territoryTypeRowId, string name, byte level, Vector3 position, uint fateId = 0)
+        => fateId != 0
+            ? $"{territoryTypeRowId}:fate:{fateId}"
+            : FormattableString.Invariant($"{territoryTypeRowId}:{name}:{level}:{position.X:0}:{position.Z:0}");
 
     public static string NormalizeLookupText(string text)
         => string.IsNullOrEmpty(text)

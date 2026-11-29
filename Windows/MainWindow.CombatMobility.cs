@@ -20,6 +20,7 @@ public sealed partial class MainWindow
 
     internal void ProcessSharedCombatMobility(FateInteractionState interaction, IFate? liveFate, CombatEngineKind engine, float? desiredRangeOverride = null, CombatRadarSnapshot? radar = null)
     {
+        if (this.TryProcessCombatSidestep(interaction, liveFate, this.targetManager.Target?.Position ?? interaction.Destination)) return;
         if (!this.configuration.EnableCombatMobility || liveFate is null)
         {
             this.ResetSharedCombatMobility(interaction, stopMovement: true);
@@ -27,7 +28,7 @@ public sealed partial class MainWindow
         }
 
         var localPlayer = this.objectTable.LocalPlayer;
-        if (localPlayer is null || this.condition[ConditionFlag.Casting])
+        if (localPlayer is null)
         {
             this.ResetSharedCombatMobility(interaction, stopMovement: true);
             return;
@@ -59,9 +60,20 @@ public sealed partial class MainWindow
         var focusTarget = radar.Focus?.Target
             ?? this.ResolveSharedCombatMobilityTarget(interaction, liveFate, localPlayer.Position, radar)
             ?? nearbyTargets[0];
-        var focusTargetName = focusTarget.Name.ToString();
+        if (focusTarget is null)
+        {
+            this.ResetSharedCombatMobility(interaction, stopMovement: true);
+            return;
+        }
 
-        if ((DateTime.UtcNow - interaction.LastCombatMobilityRetargetUtc).TotalSeconds >= NativeCombatService.NativeCombatRetargetCooldownSeconds)
+        var focusTargetName = focusTarget.Name.ToString();
+        interaction.CombatMobilityTargetAddress = focusTarget.Address;
+        interaction.CombatMobilityTargetName = focusTargetName;
+
+        if (FateCombatContinuity.ShouldRestoreTarget(this.targetManager.Target?.Address == focusTarget.Address,
+            this.targetManager.Target is IBattleChara { CurrentHp: > 0, IsTargetable: true } current
+                && radar.Contacts.Any(c => c.Target.GameObjectId == current.GameObjectId),
+            (DateTime.UtcNow-interaction.LastCombatMobilityRetargetUtc).TotalSeconds))
         {
             _ = this.NativeCombat.TrySetNativeCombatTarget(focusTarget);
             interaction.LastCombatMobilityRetargetUtc = DateTime.UtcNow;
@@ -69,9 +81,11 @@ public sealed partial class MainWindow
 
         var desiredRange = this.ResolveSharedCombatMobilityRange(desiredRangeOverride);
 
-        // NEW: Try new avoidance system first if enabled
+        // NEW: Humanized avoidance engine
         Vector3? newSystemTargetPoint = null;
-        if (this.ShouldUseNewAvoidanceSystem())
+        var standAndFight = this.configuration.StandAndFightAfterRoundup;
+        var newSystemEnabled = !standAndFight && this.ShouldUseNewAvoidanceSystem();
+        if (newSystemEnabled)
         {
             var isMelee = desiredRange < 10f;
             newSystemTargetPoint = this.FindOptimalPosition(
@@ -84,50 +98,111 @@ public sealed partial class MainWindow
                 isMelee);
         }
 
-        // LEGACY: Fall back to old hazard resolution if new system not available or disabled
-        var hazard = (newSystemTargetPoint == null && this.configuration.EnableCombatAvoidance)
+        // LEGACY: Fall back to old hazard resolution only when new system is NOT enabled.
+        var hazard = (!newSystemEnabled && (standAndFight ? this.configuration.DodgeAreaAttacksWhileHolding : this.configuration.EnableCombatAvoidance))
             ? this.ResolveSharedCombatHazard(localPlayer, nearbyTargets)
             : null;
+        if (interaction.CombatDodgeCommitted && this.activeCombatHazards.Count > 0)
+        {
+            var margin = interaction.CombatDodgeClearance + localPlayer.HitboxRadius;
+            var safe = this.activeCombatHazards.All(h => this.CombatHazardEdgeDistance(interaction.CombatDodgeDestination, h) >= margin - .1f);
+            if (safe)
+            {
+                var arrived = Vector2.Distance(ToWorldVector2(localPlayer.Position), ToWorldVector2(interaction.CombatDodgeDestination)) < .6f
+                    && this.activeCombatHazards.All(h => this.CombatHazardEdgeDistance(localPlayer.Position, h) >= margin - .1f);
+                if (arrived)
+                {
+                    if (interaction.CombatMobilityMoveActive) this.EnsureStopMovement("Sidestep reached safe position");
+                    interaction.CombatMobilityMoveActive = false;
+                    interaction.CombatMobilityDirective = $"Holding dodge position {interaction.CombatDodgeClearance:0.0}m beyond attack edge";
+                    return;
+                }
+                if (interaction.CombatMobilityMoveActive && this.IsCombatMovementPathActive())
+                {
+                    if (this.movementIpc.IsSimpleMovePathfindInProgress()
+                        || interaction.CombatPursuitProgress.ShouldContinue(true, interaction.CombatDodgeDestination, localPlayer.Position, DateTime.UtcNow)) return;
+                    this.EnsureStopMovement("Committed dodge stalled; seek another safe point");
+                    interaction.CombatMobilityMoveActive = false;
+                    interaction.CombatDodgeCommitted = false;
+                }
+                hazard ??= this.activeCombatHazards.OrderBy(h => h.RemainingSeconds).First();
+            }
+            else interaction.CombatDodgeCommitted = false;
+        }
+        else interaction.CombatDodgeCommitted = false;
+        if (this.condition[ConditionFlag.Casting] && hazard is null)
+        {
+            this.ResetSharedCombatMobility(interaction, stopMovement: true);
+            return;
+        }
         var survival = this.EvaluateSharedCombatSurvival(interaction, localPlayer, nearbyTargets, hazard, desiredRange);
         var effectiveDesiredRange = survival.DesiredRange;
         var shouldDodgeHazard = hazard is not null;
         var activeHazard = hazard.GetValueOrDefault();
         var packSize = radar.PrimaryCluster?.Contacts.Count ?? 0;
-        var isTankRoundup = !survival.ShouldEmergencyRetreat && !shouldDodgeHazard && this.ShouldUseTankCombatRoundup(interaction, packSize);
-        var focusAnchorPosition = radar.Focus is not null
-            ? this.ResolveCombatRadarApproachAnchor(interaction, radar, effectiveDesiredRange)
-            : focusTarget.Position;
+        var isTankRoundup = !CombatPriorityPolicy.IsForlorn(focusTarget.NameId) && focusTarget.GameObjectId == interaction.Gathering.Target
+            && !survival.ShouldEmergencyRetreat && !shouldDodgeHazard && this.ShouldUseTankCombatRoundup(interaction, packSize);
+        var focusAnchorPosition = focusTarget.Position;
+
+        if (standAndFight && hazard is null && !isTankRoundup)
+        {
+            var distance = Vector3.Distance(localPlayer.Position, focusTarget.Position);
+            if (CombatHoldPolicy.HoldPosition(distance, desiredRange, focusTarget.HitboxRadius, interaction.HoldingFightPosition))
+            {
+                interaction.HoldingFightPosition = true;
+                if (interaction.CombatMobilityMoveActive) this.EnsureStopMovement("MainWindow.CombatMobility (stand and fight)");
+                interaction.CombatMobilityMoveActive = false;
+                interaction.CombatMobilityDestination = Vector3.Zero;
+                interaction.CombatMobilityDirective = $"Stand and fight {focusTargetName}; {interaction.EngagedFateMobCount} engaged";
+                this.SetRouteActionStatus(interaction.CombatMobilityDirective, new Vector4(.44f, .86f, .58f, 1));
+                return;
+            }
+            interaction.HoldingFightPosition = false;
+        }
 
         // Determine target point: new system > legacy hazard dodge > spacing > approach
         Vector3 targetPoint;
         bool usingNewSystem = false;
         bool shouldUseSpacing = false;
 
-        if (newSystemTargetPoint.HasValue)
+        if (newSystemTargetPoint.HasValue && !survival.ShouldEmergencyRetreat)
         {
             targetPoint = newSystemTargetPoint.Value;
             usingNewSystem = true;
         }
         else
         {
-            shouldUseSpacing = survival.ShouldEmergencyRetreat
+            shouldUseSpacing = !standAndFight && (survival.ShouldEmergencyRetreat
                 || (!shouldDodgeHazard
                     && this.configuration.EnableCombatAvoidance
-                    && this.ShouldUseSharedCombatAvoidance(localPlayer.Position, focusAnchorPosition, nearbyTargets, effectiveDesiredRange));
+                    && this.ShouldUseSharedCombatAvoidance(localPlayer.Position, focusAnchorPosition, nearbyTargets, effectiveDesiredRange)));
             targetPoint = shouldDodgeHazard
                 ? this.ResolveCombatHazardAvoidancePoint(liveFate, interaction.Destination, localPlayer.Position, focusAnchorPosition, activeHazard, effectiveDesiredRange)
                 : shouldUseSpacing
                     ? this.ResolveSharedCombatAvoidancePoint(liveFate, interaction.Destination, localPlayer.Position, focusAnchorPosition, nearbyTargets, effectiveDesiredRange)
-                    : this.NativeCombat.ResolveNativeCombatApproachPoint(localPlayer.Position, focusAnchorPosition, effectiveDesiredRange);
+                    : this.NativeCombat.ResolveNativeCombatApproachPoint(localPlayer.Position, focusAnchorPosition,
+                        effectiveDesiredRange + focusTarget.HitboxRadius);
         }
 
-        var alreadyPositioned = usingNewSystem
+        if (!FateRuntimePolicy.IsFinite(targetPoint))
+        {
+            this.ResetSharedCombatMobility(interaction, stopMovement: true);
+            return;
+        }
+        if (liveFate.Radius > CombatMobilityFateBoundsPadding)
+            targetPoint = FateCombatContinuity.InteriorDestination(targetPoint, liveFate.Position, liveFate.Radius);
+
+
+        var alreadyPositioned = standAndFight && !shouldDodgeHazard
+            ? CombatHoldPolicy.HoldPosition(Vector3.Distance(localPlayer.Position, focusTarget.Position), desiredRange, focusTarget.HitboxRadius, interaction.HoldingFightPosition)
+            : usingNewSystem
             ? Vector3.DistanceSquared(localPlayer.Position, targetPoint) < CombatMobilityPathRefreshDistance * CombatMobilityPathRefreshDistance
             : shouldDodgeHazard
                 ? !this.IsPlayerInsideCombatHazard(localPlayer.Position, activeHazard)
                 : shouldUseSpacing
                     ? this.IsSharedCombatAvoidanceSatisfied(localPlayer.Position, focusAnchorPosition, nearbyTargets, effectiveDesiredRange)
-                : this.NativeCombat.IsTargetWithinNativeCombatRange(localPlayer.Position, focusAnchorPosition, effectiveDesiredRange);
+                : CombatHoldPolicy.HoldPosition(Vector3.Distance(localPlayer.Position, focusTarget.Position),
+                    effectiveDesiredRange, focusTarget.HitboxRadius, interaction.HoldingFightPosition);
         var directive = survival.ShouldEmergencyRetreat
             ? shouldDodgeHazard
                 ? $"Emergency retreat at {survival.HpRatio * 100f:F0}% HP while dodging {activeHazard.ActionLabel} from {activeHazard.SourceName}"
@@ -138,13 +213,15 @@ public sealed partial class MainWindow
                 ? $"Avoidance repositioning around {focusTargetName} (new system)"
             : BuildCombatMobilityDirective(hazard, shouldUseSpacing, focusTargetName);
 
-        if (this.IsCombatMovementPathActive()
-            && (!string.Equals(interaction.CombatMobilityDirective, directive, StringComparison.Ordinal)
-                || this.HasCombatMovementDestinationChanged(interaction.CombatMobilityDestination, targetPoint, CombatMobilityPathRefreshDistance)))
+        if (FateRuntimePolicy.ShouldReplaceCombatPath(interaction.CombatMobilityMoveActive,
+            this.IsCombatMovementPathActive(), interaction.CombatMobilityDestination, targetPoint,
+            shouldDodgeHazard || survival.ShouldEmergencyRetreat))
         {
             this.EnsureStopMovement("MainWindow.CombatMobility");
 
             interaction.CombatMobilityMoveActive = false;
+            interaction.CombatDodgeCommitted = false;
+            interaction.CombatPursuitProgress.Reset();
             interaction.LastCombatMobilityMoveAttemptUtc = DateTime.MinValue;
             interaction.CombatMobilityDestination = Vector3.Zero;
         }
@@ -155,7 +232,8 @@ public sealed partial class MainWindow
 
         if (alreadyPositioned)
         {
-            if (this.IsCombatMovementPathActive())
+            interaction.HoldingFightPosition = true;
+            if (interaction.CombatMobilityMoveActive && this.IsCombatMovementPathActive())
             {
                 this.EnsureStopMovement("MainWindow.CombatMobility");
             }
@@ -166,9 +244,42 @@ public sealed partial class MainWindow
             return;
         }
 
+        if (!shouldDodgeHazard && !survival.ShouldEmergencyRetreat
+            && Vector2.Distance(ToWorldVector2(localPlayer.Position), ToWorldVector2(targetPoint)) < .75f)
+        {
+            if (CombatHoldPolicy.HoldPosition(Vector3.Distance(localPlayer.Position, focusTarget.Position),
+                desiredRange, focusTarget.HitboxRadius, alreadyHolding: true))
+            {
+                if (interaction.CombatMobilityMoveActive) this.EnsureStopMovement("Combat hold: already at approach point");
+                interaction.CombatMobilityMoveActive = false;
+                interaction.HoldingFightPosition = true;
+                interaction.CombatMobilityDirective = "Holding attack position";
+                return;
+            }
+            interaction.Gathering.Failed(focusTarget.GameObjectId, DateTime.UtcNow);
+            interaction.LockedCombatTargetId = 0;
+            interaction.CombatMobilityDirective = "Approach mesh point cannot reach attack range; target temporarily excluded";
+            return;
+        }
+
         if (this.IsCombatMovementPathActive())
         {
-            interaction.CombatMobilityMoveActive = true;
+            if (interaction.CombatMobilityMoveActive && !this.movementIpc.IsSimpleMovePathfindInProgress()
+                && !interaction.CombatPursuitProgress.ShouldContinue(true, targetPoint, localPlayer.Position, DateTime.UtcNow))
+            {
+                this.EnsureStopMovement("MainWindow.CombatMobility (confirmed pursuit stall)");
+                interaction.Gathering.Failed(focusTarget.GameObjectId, DateTime.UtcNow);
+                interaction.CombatMobilityMoveActive = false;
+                interaction.LockedCombatTargetId = 0;
+                this.pluginLog.Warning("Combat pursuit stalled for {Target}; excluding target and replanning.", focusTarget.Name.ToString());
+            }
+            // Do not adopt or stop a route started by another controller.
+            return;
+        }
+
+        if (!this.movementIpc.IsVnavmeshReady())
+        {
+            interaction.CombatMobilityDirective = "Waiting for vnavmesh readiness";
             return;
         }
 
@@ -178,8 +289,25 @@ public sealed partial class MainWindow
         }
 
         interaction.LastCombatMobilityMoveAttemptUtc = DateTime.UtcNow;
+        if (shouldDodgeHazard)
+        {
+            var clearance = SidestepPolicy.Clearance(Random.Shared.NextSingle());
+            var sideways = this.ResolveLateralDodgePoint(liveFate, localPlayer.Position, focusTarget.Position, activeHazard, clearance);
+            if (sideways is not { } safePoint)
+            {
+                interaction.CombatMobilityDirective = "No safe lateral dodge point; checking alternate safe escape";
+            }
+            else
+            {
+                targetPoint = safePoint;
+                interaction.CombatDodgeDestination = safePoint;
+                interaction.CombatDodgeClearance = clearance;
+                interaction.CombatDodgeCommitted = true;
+            }
+        }
         if (!this.MovementAutomation.movementIpc.PathfindAndMoveTo(targetPoint, flying: false))
         {
+            interaction.CombatDodgeCommitted = false;
             interaction.CombatMobilityMoveActive = false;
             interaction.CombatMobilityDestination = Vector3.Zero;
             this.LogSharedCombatMobilityStatus(
@@ -191,6 +319,7 @@ public sealed partial class MainWindow
 
         interaction.CombatMobilityMoveActive = true;
         interaction.CombatMobilityDestination = targetPoint;
+        interaction.CombatPursuitProgress.Started(targetPoint, localPlayer.Position, DateTime.UtcNow);
 
         // Determine status message based on which system is being used
         string statusMessage;
@@ -220,15 +349,15 @@ public sealed partial class MainWindow
 
     internal void ResetSharedCombatMobility(FateInteractionState interaction, bool stopMovement)
     {
-        if (stopMovement && (interaction.CombatMobilityMoveActive || this.MovementAutomation.movementIpc.IsPathRunning() || this.MovementAutomation.movementIpc.IsSimpleMovePathfindInProgress()))
+        if (stopMovement && interaction.CombatMobilityMoveActive)
         {
             this.EnsureStopMovement("MainWindow.CombatMobility (ResetShared)");
         }
 
         interaction.CombatMobilityMoveActive = false;
+        interaction.CombatDodgeCommitted = false;
+        interaction.CombatPursuitProgress.Reset();
         interaction.LastCombatMobilityMoveAttemptUtc = DateTime.MinValue;
-        interaction.LastCombatMobilityStatusUtc = DateTime.MinValue;
-        interaction.LastCombatMobilityRetargetUtc = DateTime.MinValue;
         interaction.CombatMobilityTargetAddress = IntPtr.Zero;
         interaction.CombatMobilityTargetName = string.Empty;
         interaction.CombatMobilityDestination = Vector3.Zero;
@@ -250,7 +379,7 @@ public sealed partial class MainWindow
             .FirstOrDefault();
     }
 
-    private float ResolveSharedCombatMobilityRange(float? desiredRangeOverride = null)
+    internal float ResolveSharedCombatMobilityRange(float? desiredRangeOverride = null)
     {
         if (desiredRangeOverride is { } explicitRange)
         {
@@ -263,12 +392,8 @@ public sealed partial class MainWindow
             return Math.Clamp(profile.PreferredRange, NativeCombatService.NativeCombatMeleeRange, CombatMobilityMaximumDesiredRange);
         }
 
-        var jobId = this.objectTable.LocalPlayer?.ClassJob.RowId ?? 0;
-        return jobId switch
-        {
-            5u or 23u or 31u or 38u or 6u or 24u or 28u or 33u or 40u or 7u or 25u or 26u or 27u or 35u or 36u or 42u => CombatMobilityMaximumDesiredRange,
-            _ => NativeCombatService.NativeCombatMeleeRange,
-        };
+        var role = this.objectTable.LocalPlayer?.ClassJob.Value.Role ?? 0;
+        return role is 3 or 4 ? CombatMobilityMaximumDesiredRange : NativeCombatService.NativeCombatMeleeRange;
     }
 
     internal bool IsCombatMovementPathActive()
@@ -279,6 +404,7 @@ public sealed partial class MainWindow
 
     private bool ShouldUseSharedCombatAvoidance(Vector3 playerPosition, Vector3 focusTargetPosition, IReadOnlyList<IBattleChara> nearbyTargets, float desiredRange)
     {
+        if (desiredRange < 10f) return false; // Area dodges remain active; melee jobs hold attack range.
         // NEW: Check if melee avoidance is enabled
         var isMelee = desiredRange < 10f;
         if (isMelee && !this.configuration.AvoidanceEnableMelee)

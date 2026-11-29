@@ -5,12 +5,12 @@
 1. Core unit tests (default)
    - Scope: deterministic logic in `iFate.Core` and runtime-free service behavior.
    - Requirement: must run in local dev and CI without Dalamud runtime assemblies.
-   - Examples: `SightingsQueueProcessorTests`.
+   - Examples: runtime-free catalog, routing, and IPC mock tests.
 
 2. Runtime integration tests (explicitly gated)
    - Scope: behavior that needs live Dalamud assembly/runtime resolution.
    - Requirement: must be explicitly marked and skipped by default when the host cannot load Dalamud.
-   - Current example: `DpapiAndQueueTests.FlushFailure_Requeues_WhenDalamudRuntimeAvailable`.
+   - Current example: `MainWindowStartupTests`.
 
 ## Guardrails
 

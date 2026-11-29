@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -74,7 +74,7 @@ public sealed class SightingsQueueProcessor<TPayload>
 
         try
         {
-            var batch = new List<QueueItem>();
+            List<QueueItem> batch = [];
             for (var i = 0; i < this.FlushThreshold; i++)
             {
                 if (!this.queue.TryDequeue(out var item))
@@ -86,10 +86,15 @@ public sealed class SightingsQueueProcessor<TPayload>
                 Interlocked.Decrement(ref this.queuedCount);
             }
 
-            foreach (var item in batch)
+            var next = 0;
+            try
             {
+            for (; next < batch.Count; next++)
+            {
+                var item = batch[next];
                 try
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var published = await this.publishAsync(item.Payload, cancellationToken).ConfigureAwait(false);
                     if (!published)
                     {
@@ -105,14 +110,19 @@ public sealed class SightingsQueueProcessor<TPayload>
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
-                    this.RequeueFailedItem(item);
                     throw;
                 }
                 catch (Exception ex)
                 {
-                    this.onItemError?.Invoke(ex);
+                    this.ReportItemError(ex);
                     this.RequeueFailedItem(item);
                 }
+            }
+            }
+            finally
+            {
+                // Cancellation leaves both the current item and the untouched tail owned by us.
+                for (; next < batch.Count; next++) this.RequeueFailedItem(batch[next]);
             }
         }
         finally
@@ -131,7 +141,9 @@ public sealed class SightingsQueueProcessor<TPayload>
             return;
         }
 
-        var persisted = this.persistPayload(queued.Payload);
+        (bool Persisted, string? FilePath, Exception? Error) persisted;
+        try { persisted = this.persistPayload(queued.Payload); }
+        catch (Exception ex) { persisted = (false, null, ex); }
         var requeued = persisted.Persisted
             ? new QueueItem(queued.Payload, persisted.FilePath)
             : queued;
@@ -139,12 +151,19 @@ public sealed class SightingsQueueProcessor<TPayload>
         if (persisted.Error is not null)
         {
             Interlocked.Increment(ref this.totalPersistFailures);
-            this.onItemError?.Invoke(persisted.Error);
+            this.ReportItemError(persisted.Error);
         }
 
         this.queue.Enqueue(requeued);
         Interlocked.Increment(ref this.queuedCount);
         Interlocked.Increment(ref this.totalRequeues);
+    }
+
+    private void ReportItemError(Exception error)
+    {
+        // A diagnostic callback must never take ownership of a queued payload.
+        try { this.onItemError?.Invoke(error); }
+        catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("Sightings error callback failed: {0}", ex.Message); }
     }
 
     private sealed class QueueItem

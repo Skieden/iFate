@@ -1,12 +1,12 @@
-﻿<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
-    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+    <GenerateAssemblyInfo Condition="'$(GenerateAssemblyInfo)' == ''">false</GenerateAssemblyInfo>
+    <GenerateTargetFrameworkAttribute Condition="'$(GenerateTargetFrameworkAttribute)' == ''">false</GenerateTargetFrameworkAttribute>
   </PropertyGroup>
   <PropertyGroup>
     <DalamudLibPath Condition="'$(DALAMUD_HOME)' != '' and Exists('$(DALAMUD_HOME)\Dalamud.dll')">$(DALAMUD_HOME)\</DalamudLibPath>
@@ -17,8 +17,13 @@
     <_DalamudDepsPresent Condition="'$(DalamudLibPath)' != '' and Exists('$(DalamudLibPath)Dalamud.dll') and Exists('$(DalamudLibPath)Dalamud.Common.dll') and Exists('$(DalamudLibPath)Dalamud.Bindings.ImGui.dll') and Exists('$(DalamudLibPath)Dalamud.Bindings.ImPlot.dll') and Exists('$(DalamudLibPath)Dalamud.Bindings.ImGuizmo.dll') and Exists('$(DalamudLibPath)FFXIVClientStructs.dll') and Exists('$(DalamudLibPath)InteropGenerator.Runtime.dll') and Exists('$(DalamudLibPath)Lumina.dll') and Exists('$(DalamudLibPath)Lumina.Excel.dll') and Exists('$(DalamudLibPath)Newtonsoft.Json.dll') and Exists('$(DalamudLibPath)Serilog.dll') and Exists('$(DalamudLibPath)Microsoft.Extensions.ObjectPool.dll')">true</_DalamudDepsPresent>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Update="DotNet.ReproducibleBuilds" Version="2.0.5" />
     <ProjectReference Include="..\iFate.Core\iFate.Core.csproj" />
   </ItemGroup>
+  <PropertyGroup>
+    <DebugType>embedded</DebugType>
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/..'))=\</PathMap>
+  </PropertyGroup>
   <ItemGroup Condition="'$(_DalamudDepsPresent)' == 'true'">
     <Reference Remove="Dalamud" />
     <Reference Remove="Dalamud.Common" />
@@ -82,6 +87,7 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+
     <Compile Remove="$(IntermediateOutputPath)**\*.AssemblyAttributes.cs" />
     <Compile Remove="$(BaseIntermediateOutputPath)**\*.AssemblyAttributes.cs" />
     <Compile Remove="obj\**\*.AssemblyAttributes.cs" />

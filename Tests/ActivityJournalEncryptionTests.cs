@@ -1,10 +1,10 @@
-using System;
+﻿using System;
 using System.IO;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Reflection;
-using Xunit;
 using iFate.Services;
+using Xunit;
 
 namespace iFate.Tests
 {
@@ -21,6 +21,35 @@ namespace iFate.Tests
         public void Dispose()
         {
             try { Directory.Delete(this.tempDir, recursive: true); } catch { }
+        }
+
+        [Fact]
+        public void RetentionAppliesEncryptionPolicyWithoutRequiringAnExpiredRecord()
+        {
+            var path = Path.Combine(this.tempDir, "activity-journal.jsonl");
+            File.WriteAllText(path, JsonSerializer.Serialize(new ActivityJournalEntry
+            { TimestampUtc = DateTime.UtcNow, Area = "Policy", Action = "Preserve me" }));
+            using (var encrypted = new ActivityJournal(this.tempDir, encryptActivityJournal: true))
+                encrypted.SetRetentionHours(1);
+            var ciphertext = Assert.Single(File.ReadAllLines(path));
+            Assert.False(ciphertext.StartsWith('{'));
+            using (var plaintext = new ActivityJournal(this.tempDir, encryptActivityJournal: false))
+                plaintext.SetRetentionHours(1);
+            using var entry = JsonDocument.Parse(Assert.Single(File.ReadAllLines(path)));
+            Assert.Equal("Preserve me", entry.RootElement.GetProperty("Action").GetString());
+        }
+
+        [Fact]
+        public void RetentionDoesNotReencryptExistingProtectedRecords()
+        {
+            var path = Path.Combine(this.tempDir, "activity-journal.jsonl");
+            File.WriteAllText(path, JsonSerializer.Serialize(new ActivityJournalEntry
+            { TimestampUtc = DateTime.UtcNow, Action = "Keep ciphertext" }));
+            using var journal = new ActivityJournal(this.tempDir, encryptActivityJournal: true);
+            journal.SetRetentionHours(1);
+            var original = File.ReadAllText(path);
+            journal.SetRetentionHours(1);
+            Assert.Equal(original, File.ReadAllText(path));
         }
 
         [Fact]

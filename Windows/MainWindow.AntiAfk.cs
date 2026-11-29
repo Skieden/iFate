@@ -4,14 +4,20 @@ namespace iFate.Windows;
 
 public sealed partial class MainWindow
 {
-    private const double AntiAfkCommandIntervalSeconds = 240d;
-    private static readonly string AntiAfkKeepAliveCommand = "/busy off";
+    private const double AntiAfkCommandIntervalSeconds = 60d;
 
     private DateTime lastAntiAfkCommandUtc = DateTime.MinValue;
     private DateTime lastAntiAfkFailureUtc = DateTime.MinValue;
 
     private void OnFrameworkUpdate(IFramework framework)
     {
+        if (!this.teleportHandoff.IsPending)
+        {
+            this.RunRuntimeUiPhase(null, "CombatTimeline", this.TickCombatTimeline);
+            this.RunRuntimeUiPhase(null, "OccultAssistance", this.TickOccultAssistance);
+        }
+        this.TickRuntimeForFrameworkUpdate();
+
         if (!this.ShouldIssueAntiAfkKeepAlive())
         {
             return;
@@ -23,11 +29,12 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (!this.TryExecuteGameCommand(AntiAfkKeepAliveCommand))
+        this.lastAntiAfkCommandUtc = now;
+        if (!ClientInterop.ResetAfkTimers())
         {
             if ((now - this.lastAntiAfkFailureUtc).TotalSeconds >= AntiAfkCommandIntervalSeconds)
             {
-                this.pluginLog?.Warning("Failed to dispatch the anti-AFK keepalive command while iFate automation was armed.");
+                this.pluginLog?.Warning("Could not reset the client idle timers while iFate automation was armed.");
                 this.lastAntiAfkFailureUtc = now;
             }
 

@@ -1,4 +1,4 @@
-using iFate.Services.Combat.Backends;
+﻿using iFate.Services.Combat.Backends;
 using Xunit;
 
 namespace iFate.Tests;

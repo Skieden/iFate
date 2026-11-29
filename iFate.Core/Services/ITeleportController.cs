@@ -1,4 +1,4 @@
-namespace iFate.Services;
+﻿namespace iFate.Services;
 
 public interface ITeleportController
 {

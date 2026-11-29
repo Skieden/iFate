@@ -1,16 +1,18 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Dalamud.Utility;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
-using System.Runtime.CompilerServices;
 
 namespace iFate.Services;
 
 internal static unsafe class AddonInterop
 {
     private static readonly Regex WhitespaceRegex = new("\\s+", RegexOptions.Compiled);
+    public static bool IsAddonVisibleAndReady(IntPtr addonAddress)
+        => addonAddress != IntPtr.Zero && ((AtkUnitBase*)addonAddress)->IsVisible && IsAddonFullyLoadedAndReady(addonAddress);
 
     public static bool IsAddonFullyLoadedAndReady(IntPtr addonAddress)
     {
@@ -25,14 +27,17 @@ internal static unsafe class AddonInterop
         var addon = (AddonSelectYesno*)addonAddress;
         try
         {
-            if (addon->PromptText != null)
+            if (addon->PromptText is not null)
             {
                 var raw = addon->PromptText->NodeText.ExtractText();
                 if (!string.IsNullOrWhiteSpace(raw))
                     return WhitespaceRegex.Replace(raw, " ").Trim();
             }
         }
-        catch { }
+        catch
+        {
+            // PromptText pointer may be stale if addon is mid-teardown
+        }
 
         return ReadAddonString(addonAddress, 0);
     }
@@ -41,7 +46,7 @@ internal static unsafe class AddonInterop
     {
         if (addonAddress == IntPtr.Zero) return null;
         var addon = (AtkUnitBase*)addonAddress;
-        if (addon == null || addon->AtkValues == null || index < 0 || index >= addon->AtkValuesCount)
+        if (addon is null || addon->AtkValues is null || index < 0 || index >= addon->AtkValuesCount)
             return null;
 
         try
@@ -55,10 +60,10 @@ internal static unsafe class AddonInterop
 
     public static List<string> ReadSelectStringChoices(IntPtr addonAddress)
     {
-        var choices = new List<string>();
+        List<string> choices = [];
         if (addonAddress == IntPtr.Zero) return choices;
         var addon = (AtkUnitBase*)addonAddress;
-        if (addon == null || addon->AtkValues == null) return choices;
+        if (addon is null || addon->AtkValues is null) return choices;
 
         for (var i = 7; i < addon->AtkValuesCount; i++)
         {
@@ -75,10 +80,10 @@ internal static unsafe class AddonInterop
 
     public static List<string> ReadSelectIconStringChoices(IntPtr addonAddress)
     {
-        var choices = new List<string>();
+        List<string> choices = [];
         if (addonAddress == IntPtr.Zero) return choices;
         var addon = (AtkUnitBase*)addonAddress;
-        if (addon == null || addon->AtkValues == null || addon->AtkValuesCount <= 5) return choices;
+        if (addon is null || addon->AtkValues is null || addon->AtkValuesCount <= 5) return choices;
 
         for (var i = 5; i < addon->AtkValuesCount; i++)
         {
@@ -93,17 +98,67 @@ internal static unsafe class AddonInterop
         return choices;
     }
 
-    public static int GetAtkValuesCount(IntPtr addonAddress)
+    public static List<string> ReadAllAddonStrings(IntPtr addonAddress)
     {
-        if (addonAddress == IntPtr.Zero) return 0;
+        List<string> values = [];
+        if (addonAddress == IntPtr.Zero) return values;
         var addon = (AtkUnitBase*)addonAddress;
-        try
+        if (addon is null || addon->AtkValues is null) return values;
+
+        for (var i = 0; i < addon->AtkValuesCount; i++)
         {
-            return addon->AtkValuesCount;
+            try
+            {
+                var text = addon->AtkValues[i].GetValueAsString();
+                if (!string.IsNullOrWhiteSpace(text)) values.Add(WhitespaceRegex.Replace(text, " ").Trim());
+            }
+            catch { }
         }
-        catch
+
+        return values;
+    }
+
+    public static List<SharedFateProgressDetector.PositionedText> ReadAllVisibleTextNodes(IntPtr addonAddress)
+    {
+        List<SharedFateProgressDetector.PositionedText> nodes = [];
+        if (addonAddress == IntPtr.Zero) return [];
+        var addon = (AtkUnitBase*)addonAddress;
+        if (addon is null || addon->UldManager.NodeList is null) return [];
+
+        HashSet<nint> visited = [];
+        CollectVisibleTextNodes(&addon->UldManager, nodes, visited);
+        return nodes;
+    }
+
+    private static void CollectVisibleTextNodes(
+        AtkUldManager* manager,
+        List<SharedFateProgressDetector.PositionedText> nodes,
+        HashSet<nint> visited)
+    {
+        if (manager is null || manager->NodeList is null) return;
+
+        for (var i = 0; i < manager->NodeListCount; i++)
         {
-            return 0;
+            try
+            {
+                var node = manager->NodeList[i];
+                if (node is null || !visited.Add((nint)node)) continue;
+                if (node->Type == NodeType.Text && node->IsVisible())
+                {
+                    var textNode = (AtkTextNode*)node;
+                    var text = textNode->NodeText.ExtractText();
+                    if (!string.IsNullOrWhiteSpace(text))
+                        nodes.Add(new(node->ScreenX, node->ScreenY, WhitespaceRegex.Replace(text, " ").Trim()));
+                }
+
+                if ((ushort)node->Type >= 1000)
+                {
+                    var componentNode = (AtkComponentNode*)node;
+                    if (componentNode->Component is not null)
+                        CollectVisibleTextNodes(&componentNode->Component->UldManager, nodes, visited);
+                }
+            }
+            catch { }
         }
     }
 
@@ -120,27 +175,7 @@ internal static unsafe class AddonInterop
 
     public static void ClickTalkAddon(IntPtr addonAddress)
     {
-        if (addonAddress == IntPtr.Zero) return;
-        var addon = (AtkUnitBase*)addonAddress;
-        try
-        {
-            AtkEvent* atkEvent = stackalloc AtkEvent[1];
-            *atkEvent = new AtkEvent
-            {
-                Listener = (AtkEventListener*)addon,
-                Target = &AtkStage.Instance()->AtkEventTarget,
-                Param = 0,
-                NextEvent = null,
-            };
-
-            AtkEventData* eventData = stackalloc AtkEventData[1];
-            Unsafe.InitBlockUnaligned(eventData, 0, (uint)Unsafe.SizeOf<AtkEventData>());
-
-            addon->ReceiveEvent((AtkEventType)3, 0, atkEvent, eventData);
-            addon->ReceiveEvent((AtkEventType)9, 0, atkEvent, eventData);
-            addon->ReceiveEvent((AtkEventType)4, 0, atkEvent, eventData);
-        }
-        catch { }
+        FireCallbackInt(addonAddress, 0);
     }
 
 }

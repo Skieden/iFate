@@ -5,8 +5,8 @@ using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
-using iFate.Windows;
 using iFate.Services.Combat;
+using iFate.Windows;
 
 namespace iFate.Services;
 
@@ -15,9 +15,9 @@ internal sealed class NativeCombatService
 {
     internal readonly MainWindow mainWindow;
 
-    public NativeCombatService(ServiceContainer services)
+    public NativeCombatService(MainWindow mainWindow)
     {
-        this.mainWindow = services.GetRequiredService<MainWindow>();
+        this.mainWindow = mainWindow;
     }
 
     private CombatBackendPolicyService combatBackendPolicy => this.mainWindow.combatBackendPolicy;
@@ -48,12 +48,6 @@ internal sealed class NativeCombatService
         Func<bool> activateBackend,
         string activationFailureMessage)
         => this.mainWindow.TryStartBackendActivation(isBackendAvailable, logStatus, unavailableMessage, activateBackend, activationFailureMessage);
-
-    private void AppendCombatBackendTelemetry(FateInteractionState interaction, string backend, string phase, bool success, string? detail = null)
-        => this.mainWindow.AppendCombatBackendTelemetry(interaction, backend, phase, success, detail);
-
-    private void AppendCombatBackendStopTelemetry(FateInteractionState interaction, string backend, DateTime activatedUtc, bool clearInteraction, string? detail)
-        => this.mainWindow.AppendCombatBackendStopTelemetry(interaction, backend, activatedUtc, clearInteraction, detail);
 
     private void ApplyNativeBackendStartState(FateInteractionState interaction, string movementContext, Action<CombatBackendStartTimes> applyState)
         => this.mainWindow.ApplyNativeBackendStartState(interaction, movementContext, applyState);
@@ -121,7 +115,7 @@ internal sealed class NativeCombatService
     internal const double NativeCombatRetrySeconds = 1d;
     internal const double NativeCombatReleaseDelaySeconds = 10d;
     internal const double NativeCombatStatusIntervalSeconds = 5d;
-    internal const double NativeCombatRetargetCooldownSeconds = 0.2d;
+    internal const double NativeCombatRetargetCooldownSeconds = 1.25d;
     internal const double NativeCombatActionRetrySeconds = 0.2d;
     internal const double NativeCombatMoveRetrySeconds = 1.25d;
     internal const float NativeCombatPathRefreshDistance = 3f;
@@ -211,7 +205,6 @@ internal sealed class NativeCombatService
         var startResult = this.nativeCombatStart.TryStart();
         if (!startResult.Started)
         {
-            this.AppendCombatBackendTelemetry(interaction, "Internal", "Start", success: false, detail: startResult.FailureMessage);
             return false;
         }
 
@@ -237,7 +230,6 @@ internal sealed class NativeCombatService
             "iFate Internal handoff armed for {FateName}; profile={Profile}",
             interaction.FateName,
             startResult.ProfileLabel);
-        this.AppendCombatBackendTelemetry(interaction, "Internal", "Start", success: true);
         return true;
     }
 
@@ -309,21 +301,13 @@ internal sealed class NativeCombatService
         interaction.NativeCombatLastNearbyClusterSize = focus.ClusterSize;
         interaction.NativeCombatLastTargetScore = focus.Score;
 
-        if ((DateTime.UtcNow - interaction.LastNativeCombatRetargetUtc).TotalSeconds >= NativeCombatRetargetCooldownSeconds)
+        if (FateCombatContinuity.ShouldRestoreTarget(this.mainWindow.targetManager.Target?.Address == focus.Target.Address,
+            this.mainWindow.targetManager.Target is IBattleChara { CurrentHp: > 0, IsTargetable: true },
+            (DateTime.UtcNow-interaction.LastNativeCombatRetargetUtc).TotalSeconds))
         {
             _ = this.TrySetNativeCombatTarget(focus.Target);
             interaction.LastNativeCombatRetargetUtc = DateTime.UtcNow;
         }
-
-        var holdingForCombatStart = interaction.LearnedOnlyAttackInCombat && !this.mainWindow.condition[ConditionFlag.InCombat];
-        // Disabled: Always attack on FATE arrival, regardless of adaptive learning.
-        // if (holdingForCombatStart)
-        // {
-        //     this.ResetSharedCombatMobility(interaction, stopMovement: true);
-        //     interaction.NativeCombatMoveActive = false;
-        //     this.LogNativeCombatStatus(interaction, $"iFate Internal is holding fire at {interaction.FateName} until combat starts.", warning: false);
-        //     return;
-        // }
 
         var actionChoice = this.ResolveNativeCombatActionChoice(interaction, profile, focus.Target, focus.ClusterSize, focus.DistanceToPlayer);
         var desiredRange = ResolveNativeCombatDesiredRange(profile, actionChoice);
@@ -352,28 +336,26 @@ internal sealed class NativeCombatService
 
         if (actionChoice is null)
         {
+            if (!interaction.CombatMobilityMoveActive && FateCombatContinuity.NeedsApproach(false,
+                this.IsTargetWithinNativeCombatRange(localPlayer.Position, focus.Target.Position, desiredRange + focus.Target.HitboxRadius)))
+                _ = this.TryMoveToNativeCombatTarget(interaction,localPlayer.Position,focus.Target.Position,desiredRange + focus.Target.HitboxRadius);
             this.LogNativeCombatStatus(interaction, $"iFate Internal has no ready GCD for {interaction.FateName} on the current job profile.", warning: false);
             return;
         }
 
-        if (interaction.CombatMobilityMoveActive)
-        {
-            return;
-        }
+        var instantAction = this.dataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault(actionChoice.Value.ActionId)?.Cast100ms == 0;
+        if (interaction.CombatMobilityMoveActive && !instantAction) return;
 
         var approachAnchorPosition = this.ResolveCombatRadarApproachAnchor(interaction, radar, desiredRange);
-        var inRange = this.IsTargetWithinNativeCombatRange(localPlayer.Position, approachAnchorPosition, desiredRange);
+        var inRange = this.IsTargetWithinNativeCombatRange(localPlayer.Position, focus.Target.Position, desiredRange + focus.Target.HitboxRadius);
         if (inRange)
         {
-            if (this.IsCombatMovementPathActive())
+            if (!interaction.CombatMobilityMoveActive)
             {
-                this.mainWindow.MovementAutomation.EnsureStopMovement("MainWindow.NativeCombat (InRange)");
+                if (this.IsCombatMovementPathActive()) this.mainWindow.MovementAutomation.EnsureStopMovement("MainWindow.NativeCombat (InRange)");
+                interaction.NativeCombatMoveActive = false;
+                interaction.NativeCombatMoveDestination = Vector3.Zero;
             }
-
-            interaction.NativeCombatMoveActive = false;
-            interaction.NativeCombatMoveDestination = Vector3.Zero;
-            // Ensure movement is fully stopped before attempting an action to reduce action-fail races
-            this.mainWindow.MovementAutomation.EnsureStopMovement("MainWindow.NativeCombat (InRange) (ensured)");
             if ((DateTime.UtcNow - interaction.LastNativeCombatActionAttemptUtc).TotalSeconds >= NativeCombatActionRetrySeconds
                 && this.TryUseNativeCombatAction(actionChoice.Value.ActionId, focus.Target.GameObjectId))
             {
@@ -382,7 +364,7 @@ internal sealed class NativeCombatService
                 interaction.NativeCombatLastActionLabel = actionChoice.Value.Label;
             }
         }
-        else
+        else if (!interaction.CombatMobilityMoveActive)
         {
             _ = this.TryMoveToNativeCombatTarget(interaction, localPlayer.Position, approachAnchorPosition, desiredRange);
         }
@@ -429,8 +411,6 @@ internal sealed class NativeCombatService
         interaction.NativeCombatLastTargetScore = 0f;
         interaction.NativeCombatMoveDestination = Vector3.Zero;
         this.ResetSharedCombatMobility(interaction, stopMovement: true);
-        this.AppendCombatBackendStopTelemetry(interaction, "Internal", activatedUtc, clearInteraction, statusMessage);
-
         if (!string.IsNullOrWhiteSpace(statusMessage))
         {
             this.SetRouteActionStatus(statusMessage, new Vector4(0.84f, 0.76f, 0.50f, 1f));
@@ -472,13 +452,6 @@ internal sealed class NativeCombatService
 
     private NativeCombatActionChoice? ResolveNativeCombatActionChoice(FateInteractionState interaction, NativeCombatProfile profile, IBattleChara target, int nearbyClusterSize, float distanceToTarget)
     {
-        var inCombat = this.mainWindow.condition[ConditionFlag.InCombat];
-        var canOpen = inCombat || !interaction.LearnedOnlyAttackInCombat;
-        if (!canOpen)
-        {
-            return null;
-        }
-
         if (this.ShouldPreferNativePullAction(interaction, profile, distanceToTarget))
         {
             foreach (var actionId in profile.PullActions)
@@ -556,7 +529,7 @@ internal sealed class NativeCombatService
 
         if (!this.mainWindow.condition[ConditionFlag.InCombat])
         {
-            return !interaction.LearnedOnlyAttackInCombat;
+            return true;
         }
 
         return distanceToTarget > profile.PreferredRange + 1.5f
@@ -566,6 +539,8 @@ internal sealed class NativeCombatService
     internal bool TryMoveToNativeCombatTarget(FateInteractionState interaction, Vector3 playerPosition, Vector3 targetPosition, float desiredRange)
     {
         var approachPoint = this.ResolveNativeCombatApproachPoint(playerPosition, targetPosition, desiredRange);
+        if(this.mainWindow.GetLiveFateByKey(interaction.FateKey) is { } live)
+            approachPoint=FateCombatContinuity.InteriorDestination(approachPoint,live.Position,live.Radius);
         if (this.IsCombatMovementPathActive())
         {
             if (!this.HasCombatMovementDestinationChanged(interaction.NativeCombatMoveDestination, approachPoint, NativeCombatPathRefreshDistance))
@@ -625,7 +600,12 @@ internal sealed class NativeCombatService
 
     internal unsafe bool TrySetNativeCombatTarget(IBattleChara target)
     {
-        if (target.Address == IntPtr.Zero || this.mainWindow.targetManager.Target?.Address == target.Address)
+        if (target.Address == IntPtr.Zero || target.CurrentHp == 0 || !target.IsTargetable)
+        {
+            this.mainWindow.pluginLog?.Warning("Target selection rejected: target address is zero; object={ObjectId}.", target.GameObjectId);
+            return false;
+        }
+        if (this.mainWindow.targetManager.Target?.Address == target.Address)
         {
             return true;
         }
@@ -633,6 +613,7 @@ internal sealed class NativeCombatService
         var targetSystem = TargetSystem.Instance();
         if (targetSystem is null)
         {
+            this.mainWindow.pluginLog?.Warning("Target selection failed: client target system unavailable; object={ObjectId}.", target.GameObjectId);
             return false;
         }
 
@@ -647,8 +628,13 @@ internal sealed class NativeCombatService
 
     internal bool TryUseNativeCombatAction(uint actionId, ulong targetId)
     {
-        return ClientInterop.IsActionReady(ActionType.Action, actionId, targetId)
-            && ClientInterop.UseAction(ActionType.Action, actionId, targetId);
+        // Cooldowns and out-of-range checks are normal gameplay, not failed attempts.
+        if (!ClientInterop.IsActionReady(ActionType.Action, actionId, targetId)) return false;
+        var used = ClientInterop.UseAction(ActionType.Action, actionId, targetId);
+        if (!used) this.mainWindow.pluginLog?.Warning(
+            "Client rejected ready action {ActionId}; target={TargetId}, job={JobId}.",
+            actionId, targetId, this.mainWindow.objectTable.LocalPlayer?.ClassJob.RowId ?? 0);
+        return used;
     }
 
     internal string GetNativeCombatActionLabel(uint actionId)
@@ -672,7 +658,7 @@ internal sealed class NativeCombatService
 
     internal static IReadOnlyDictionary<uint, NativeCombatProfile> CreateNativeCombatProfiles()
     {
-        var profiles = new Dictionary<uint, NativeCombatProfile>();
+        Dictionary<uint, NativeCombatProfile> profiles = [];
 
         AddNativeCombatProfiles(profiles, new NativeCombatProfile("Paladin / Gladiator", [9], [7381], [24], NativeCombatMeleeRange, NativeCombatMeleeAoeRange, 20f), 1u, 19u);
         AddNativeCombatProfiles(profiles, new NativeCombatProfile("Warrior / Marauder", [31], [41], [46], NativeCombatMeleeRange, NativeCombatMeleeAoeRange, 20f), 3u, 21u);

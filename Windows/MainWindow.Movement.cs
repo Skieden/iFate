@@ -1,8 +1,8 @@
-using System.Numerics;
+﻿using System.Numerics;
 using System.Threading;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Game.ClientState.Fates;
 using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.Fates;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.System.Memory;
 using FFXIVClientStructs.FFXIV.Client.System.String;
@@ -151,14 +151,7 @@ public sealed partial class MainWindow
                 "Manual leaves escort and collection targets to you. Nearby only keeps the old click-when-close behavior. Locate, walk, and interact will acquire an event NPC/object inside the live FATE and path over before opening it.");
         }
 
-        var autoLevelSyncAtFates = this.configuration.AutoLevelSyncAtFates;
-        if (ImGui.Checkbox("Auto level sync at FATEs", ref autoLevelSyncAtFates))
-        {
-            var previousValue = this.configuration.AutoLevelSyncAtFates;
-            this.configuration.AutoLevelSyncAtFates = autoLevelSyncAtFates;
-            this.configuration.Save();
-            this.RecordSettingChange("Auto level sync at FATEs", previousValue, autoLevelSyncAtFates, "Automation settings");
-        }
+        ImGui.TextUnformatted("Automatic FATE level sync: always enabled (combat waits for confirmation).");
 
         ImGui.TextColored(
             new Vector4(0.68f, 0.68f, 0.74f, 1f),
@@ -327,6 +320,25 @@ public sealed partial class MainWindow
         ImGui.TextColored(
             new Vector4(0.68f, 0.68f, 0.74f, 1f),
             "Reason: use this to test predictive hazard handling and improved safe-position scoring.");
+
+        var humanizedDodge = this.configuration.EnableHumanizedCombatAvoidance;
+        if (ImGui.Checkbox("Humanized dodge decisions", ref humanizedDodge))
+        {
+            var previousValue = this.configuration.EnableHumanizedCombatAvoidance;
+            this.configuration.EnableHumanizedCombatAvoidance = humanizedDodge;
+            if (humanizedDodge)
+            {
+                this.configuration.EnableCombatAvoidance = true;
+                this.configuration.UseNewAvoidanceSystem = true;
+            }
+
+            this.configuration.Save();
+            this.RecordSettingChange("Humanized dodge decisions", previousValue, humanizedDodge, "Combat settings");
+        }
+
+        ImGui.TextColored(
+            new Vector4(0.68f, 0.68f, 0.74f, 1f),
+            "Reason: adds reaction delay, committed side-steps, small route variation, and less perfect re-pathing.");
     }
     private void DrawRouteMountSelector()
     {

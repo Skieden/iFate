@@ -1,4 +1,4 @@
-namespace iFate.Windows;
+﻿namespace iFate.Windows;
 
 public sealed partial class MainWindow
 {

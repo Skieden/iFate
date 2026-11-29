@@ -1,5 +1,5 @@
+﻿using System.Collections.Generic;
 using System.Numerics;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -42,7 +42,7 @@ namespace iFate.Services
             }
         }
 
-        public List<Vector3> ListWaypoints() => this.movement?.ListWaypoints() ?? new List<Vector3>();
+        public List<Vector3> ListWaypoints() => this.movement?.ListWaypoints() ?? [];
 
         public Task<List<Vector3>>? PathfindCancelable(Vector3 start, Vector3 end, bool flying, CancellationToken cancellationToken)
             => this.movement?.PathfindCancelable(start, end, flying, cancellationToken);

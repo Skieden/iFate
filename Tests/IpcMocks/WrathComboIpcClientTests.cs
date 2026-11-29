@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Reflection;
 using System.Reflection.Emit;
 using iFate.Services;
@@ -124,6 +124,7 @@ namespace iFate.Tests.IpcMocks
 
             // Create the client instance using the internal object+resolver constructor
             var clientInstance = new WrathComboIpcClient(null, () => new object?[] { wrapperType!, configType!, errorType! });
+            Assert.True(clientInstance.IsAvailable()); // Cold call must resolve the method after initialization.
 
             // Do not populate the private pluginInterface field; EnsureLoaded
             // will prefer the Init(ErrorType) overload in test environments.

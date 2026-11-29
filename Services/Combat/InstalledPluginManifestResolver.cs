@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace iFate.Services.Combat;
 
@@ -27,7 +27,7 @@ public sealed class InstalledPluginManifestResolver
             return Array.Empty<CombatBackendInstallation>();
         }
 
-        var results = new List<CombatBackendInstallation>();
+        List<CombatBackendInstallation> results = [];
         foreach (var internalName in internalNames
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Distinct(StringComparer.OrdinalIgnoreCase))

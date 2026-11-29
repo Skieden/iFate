@@ -1,4 +1,4 @@
-namespace iFate.Tests.IpcMocks
+﻿namespace iFate.Tests.IpcMocks
 {
     // Test-local provider that returns subscriber objects (test fakes) for MovementIpc adapter tests.
     internal interface ITestIpcProvider

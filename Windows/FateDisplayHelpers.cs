@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using Dalamud.Game.ClientState.Fates;
 using iFate.Services;
 
@@ -40,7 +40,7 @@ internal static class FateDisplayHelpers
         => FateDisplayMath.NormalizeFateStateLabel(rawLabel, progressPercent, timeRemainingSeconds);
 
     internal static string BuildFateKey(IFate fate)
-        => FateDisplayMath.BuildFateKey(fate.TerritoryType.RowId, fate.Name.ToString(), fate.Level, fate.Position);
+        => FateDisplayMath.BuildFateKey(fate.TerritoryType.RowId, fate.Name.ToString(), fate.Level, fate.Position, fate.FateId);
 
     internal static string NormalizeLookupText(string text)
         => FateDisplayMath.NormalizeLookupText(text);

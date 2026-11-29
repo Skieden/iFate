@@ -39,6 +39,11 @@ jobs:
       - name: Run core tests (Treat warnings as errors)
         run: dotnet test Tests.Core/iFate.Core.Tests.csproj -c Release -p:TreatWarningsAsErrors=true --no-build --verbosity normal
 
+      - name: Prepare official Dalamud dependencies
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/prepare-dalamud-ci.ps1
+
       - name: Build plugin on Windows
         if: runner.os == 'Windows'
         shell: pwsh
@@ -48,7 +53,7 @@ jobs:
           }
           dotnet restore iFate.csproj
           dotnet restore Tests/iFate.Tests.csproj
-          dotnet build iFate.csproj -c Release -p:TreatWarningsAsErrors=true --no-restore
+          dotnet build iFate.csproj -c Release -p:TreatWarningsAsErrors=true -p:RunDalamudPackager=true --no-restore
           ./scripts/check-plugin-package.ps1
           dotnet build Tests/iFate.Tests.csproj -c Release -p:TreatWarningsAsErrors=true --no-restore
           dotnet test Tests/iFate.Tests.csproj -c Release -p:TreatWarningsAsErrors=true --no-build --verbosity normal

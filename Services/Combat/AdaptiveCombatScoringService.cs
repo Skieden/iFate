@@ -9,10 +9,10 @@ internal sealed class AdaptiveCombatScoringService
         var bossModAvailable = context.BossModAvailable;
         var wrathAvailable = context.WrathComboAvailable;
         var rotationAvailable = context.RotationSolverAvailable;
-        var candidates = new List<AdaptiveCombatCandidate>(4);
+        List<AdaptiveCombatCandidate> candidates = [];
 
         var bossModScore = 20;
-        var bossModReasonParts = new List<string>();
+        List<string> bossModReasonParts = [];
         if (context.Behavior is FateBehaviorType.BossCombat or FateBehaviorType.DefenseObjective)
         {
             bossModScore += 35;
@@ -36,56 +36,6 @@ internal sealed class AdaptiveCombatScoringService
             bossModReasonParts.Add("adaptive learning prefers mobs to commit first");
         }
 
-        if (context.BossModTelemetryCount >= context.ContextualTelemetrySampleThreshold && context.BossModTelemetryRate >= 0.0)
-        {
-            if (context.BossModTelemetryRate < context.TelemetryDisableThreshold)
-            {
-                bossModAvailable = false;
-                bossModReasonParts.Add($"start telemetry unreliable ({context.BossModTelemetryRate:0.0}% success)");
-            }
-            else if (context.BossModTelemetryRate < context.TelemetryLowThreshold)
-            {
-                bossModScore -= context.StartTelemetryLowPenalty;
-                bossModReasonParts.Add($"start telemetry low ({context.BossModTelemetryRate:0.0}% success)");
-            }
-            else if (context.BossModTelemetryRate > context.TelemetryHealthyThreshold)
-            {
-                bossModScore += context.StartTelemetryHealthyBonus;
-                bossModReasonParts.Add($"start telemetry healthy ({context.BossModTelemetryRate:0.0}% success)");
-            }
-        }
-
-        if (context.BossModStopTelemetryCount >= context.StopTelemetrySampleThreshold && context.BossModStopTelemetryRate >= 0.0)
-        {
-            if (context.BossModStopTelemetryRate < context.StopTelemetryLowThreshold)
-            {
-                bossModScore -= context.StopTelemetryLowPenalty;
-                bossModReasonParts.Add($"stop success weak ({context.BossModStopTelemetryRate:0.0}% success)");
-            }
-            else if (context.BossModStopTelemetryRate >= context.StopTelemetryHealthyThreshold)
-            {
-                bossModScore += context.StopTelemetryHealthyBonus;
-                bossModReasonParts.Add($"stop success stable ({context.BossModStopTelemetryRate:0.0}% success)");
-            }
-        }
-        if (context.BossModStopCompleteCount >= context.StopTelemetrySampleThreshold
-            && context.BossModStopFailureCount >= context.StopTelemetrySampleThreshold
-            && context.BossModStopCompleteRate >= 0.0
-            && context.BossModStopFailureRate >= 0.0)
-        {
-            var delta = context.BossModStopCompleteRate - context.BossModStopFailureRate;
-            if (delta >= context.StopOutcomeDeltaThreshold)
-            {
-                bossModScore += context.StopOutcomeConfidenceAdjustment;
-                bossModReasonParts.Add($"stop outcome confidence strong (+{delta:0.0})");
-            }
-            else if (delta <= -context.StopOutcomeDeltaThreshold)
-            {
-                bossModScore -= context.StopOutcomeConfidenceAdjustment;
-                bossModReasonParts.Add($"stop outcome confidence weak ({delta:0.0})");
-            }
-        }
-
         candidates.Add(new AdaptiveCombatCandidate(
             CombatEngineKind.BossModReborn,
             bossModScore,
@@ -94,7 +44,7 @@ internal sealed class AdaptiveCombatScoringService
             bossModAvailable && context.BossModReady));
 
         var wrathScore = 18;
-        var wrathReasonParts = new List<string>();
+        List<string> wrathReasonParts = [];
         if (context.Behavior == FateBehaviorType.GenericCombat)
         {
             wrathScore += 20;
@@ -124,65 +74,15 @@ internal sealed class AdaptiveCombatScoringService
             wrathReasonParts.Add("dense target packs reward simple lease handoff");
         }
 
-        if (context.WrathComboTelemetryCount >= context.ContextualTelemetrySampleThreshold && context.WrathComboTelemetryRate >= 0.0)
-        {
-            if (context.WrathComboTelemetryRate < context.TelemetryDisableThreshold)
-            {
-                wrathAvailable = false;
-                wrathReasonParts.Add($"start telemetry unreliable ({context.WrathComboTelemetryRate:0.0}% success)");
-            }
-            else if (context.WrathComboTelemetryRate < context.TelemetryLowThreshold)
-            {
-                wrathScore -= context.StartTelemetryLowPenalty;
-                wrathReasonParts.Add($"start telemetry low ({context.WrathComboTelemetryRate:0.0}% success)");
-            }
-            else if (context.WrathComboTelemetryRate > context.TelemetryHealthyThreshold)
-            {
-                wrathScore += context.StartTelemetryHealthyBonus;
-                wrathReasonParts.Add($"start telemetry healthy ({context.WrathComboTelemetryRate:0.0}% success)");
-            }
-        }
-
-        if (context.WrathComboStopTelemetryCount >= context.StopTelemetrySampleThreshold && context.WrathComboStopTelemetryRate >= 0.0)
-        {
-            if (context.WrathComboStopTelemetryRate < context.StopTelemetryLowThreshold)
-            {
-                wrathScore -= context.StopTelemetryLowPenalty;
-                wrathReasonParts.Add($"stop success weak ({context.WrathComboStopTelemetryRate:0.0}% success)");
-            }
-            else if (context.WrathComboStopTelemetryRate >= context.StopTelemetryHealthyThreshold)
-            {
-                wrathScore += context.StopTelemetryHealthyBonus;
-                wrathReasonParts.Add($"stop success stable ({context.WrathComboStopTelemetryRate:0.0}% success)");
-            }
-        }
-        if (context.WrathComboStopCompleteCount >= context.StopTelemetrySampleThreshold
-            && context.WrathComboStopFailureCount >= context.StopTelemetrySampleThreshold
-            && context.WrathComboStopCompleteRate >= 0.0
-            && context.WrathComboStopFailureRate >= 0.0)
-        {
-            var delta = context.WrathComboStopCompleteRate - context.WrathComboStopFailureRate;
-            if (delta >= context.StopOutcomeDeltaThreshold)
-            {
-                wrathScore += context.StopOutcomeConfidenceAdjustment;
-                wrathReasonParts.Add($"stop outcome confidence strong (+{delta:0.0})");
-            }
-            else if (delta <= -context.StopOutcomeDeltaThreshold)
-            {
-                wrathScore -= context.StopOutcomeConfidenceAdjustment;
-                wrathReasonParts.Add($"stop outcome confidence weak ({delta:0.0})");
-            }
-        }
-
         candidates.Add(new AdaptiveCombatCandidate(
             CombatEngineKind.WrathCombo,
             wrathScore,
             string.Join(", ", wrathReasonParts),
             wrathAvailable,
-            context.WrathComboJobReady && context.WrathComboReady));
+            wrathAvailable && context.WrathComboReady));
 
         var rotationScore = 16;
-        var rotationReasonParts = new List<string>();
+        List<string> rotationReasonParts = [];
         if (context.Behavior == FateBehaviorType.GenericCombat)
         {
             rotationScore += 18;
@@ -212,56 +112,6 @@ internal sealed class AdaptiveCombatScoringService
             rotationReasonParts.Add("learned posture rewards early solver activation");
         }
 
-        if (context.RotationSolverTelemetryCount >= context.ContextualTelemetrySampleThreshold && context.RotationSolverTelemetryRate >= 0.0)
-        {
-            if (context.RotationSolverTelemetryRate < context.TelemetryDisableThreshold)
-            {
-                rotationAvailable = false;
-                rotationReasonParts.Add($"start telemetry unreliable ({context.RotationSolverTelemetryRate:0.0}% success)");
-            }
-            else if (context.RotationSolverTelemetryRate < context.TelemetryLowThreshold)
-            {
-                rotationScore -= context.StartTelemetryLowPenalty;
-                rotationReasonParts.Add($"start telemetry low ({context.RotationSolverTelemetryRate:0.0}% success)");
-            }
-            else if (context.RotationSolverTelemetryRate > context.TelemetryHealthyThreshold)
-            {
-                rotationScore += context.StartTelemetryHealthyBonus;
-                rotationReasonParts.Add($"start telemetry healthy ({context.RotationSolverTelemetryRate:0.0}% success)");
-            }
-        }
-
-        if (context.RotationSolverStopTelemetryCount >= context.StopTelemetrySampleThreshold && context.RotationSolverStopTelemetryRate >= 0.0)
-        {
-            if (context.RotationSolverStopTelemetryRate < context.StopTelemetryLowThreshold)
-            {
-                rotationScore -= context.StopTelemetryLowPenalty;
-                rotationReasonParts.Add($"stop success weak ({context.RotationSolverStopTelemetryRate:0.0}% success)");
-            }
-            else if (context.RotationSolverStopTelemetryRate >= context.StopTelemetryHealthyThreshold)
-            {
-                rotationScore += context.StopTelemetryHealthyBonus;
-                rotationReasonParts.Add($"stop success stable ({context.RotationSolverStopTelemetryRate:0.0}% success)");
-            }
-        }
-        if (context.RotationSolverStopCompleteCount >= context.StopTelemetrySampleThreshold
-            && context.RotationSolverStopFailureCount >= context.StopTelemetrySampleThreshold
-            && context.RotationSolverStopCompleteRate >= 0.0
-            && context.RotationSolverStopFailureRate >= 0.0)
-        {
-            var delta = context.RotationSolverStopCompleteRate - context.RotationSolverStopFailureRate;
-            if (delta >= context.StopOutcomeDeltaThreshold)
-            {
-                rotationScore += context.StopOutcomeConfidenceAdjustment;
-                rotationReasonParts.Add($"stop outcome confidence strong (+{delta:0.0})");
-            }
-            else if (delta <= -context.StopOutcomeDeltaThreshold)
-            {
-                rotationScore -= context.StopOutcomeConfidenceAdjustment;
-                rotationReasonParts.Add($"stop outcome confidence weak ({delta:0.0})");
-            }
-        }
-
         candidates.Add(new AdaptiveCombatCandidate(
             CombatEngineKind.RotationSolverReborn,
             rotationScore,
@@ -270,7 +120,7 @@ internal sealed class AdaptiveCombatScoringService
             rotationAvailable && context.RotationSolverReady));
 
         var nativeScore = 22;
-        var nativeReasonParts = new List<string>();
+        List<string> nativeReasonParts = [];
         if (context.Behavior == FateBehaviorType.GenericCombat)
         {
             nativeScore += 14;

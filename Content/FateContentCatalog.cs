@@ -4,6 +4,25 @@ namespace iFate.Content;
 
 internal static class FateContentCatalog
 {
+    private static readonly IReadOnlyDictionary<string, uint> InventoryItemIds = new Dictionary<string, uint>(StringComparer.Ordinal)
+    {
+        ["tortured_memory"] = 31573u,
+        ["sorrowful_memory"] = 31574u,
+        ["harrowing_memory"] = 31575u,
+        ["bitter_memory"] = 31576u,
+        ["loathsome_memory"] = 32956u,
+        ["haunting_memory"] = 32957u,
+        ["vexatious_memory"] = 32958u,
+        ["bleak_memory"] = 33763u,
+        ["lurid_memory"] = 33764u,
+        ["phantom_azurite"] = 47744u,
+        ["phantom_verdigris"] = 47745u,
+        ["phantom_malachite"] = 47746u,
+        ["phantom_realgar"] = 47747u,
+        ["phantom_caput_mortuum"] = 47748u,
+        ["phantom_orpiment"] = 47749u,
+    };
+
     private static readonly IReadOnlyList<FateZoneContentEntry> Entries = new ReadOnlyCollection<FateZoneContentEntry>(
     [
         ..ArrAtmaCatalog.ToFateEntries(),
@@ -31,19 +50,19 @@ internal static class FateContentCatalog
         new("Zadnor", "Relic", "Resistance: Bleak Memory", "Quest: A Fond Memory", "Northern Plateau skirmishes and critical engagements in Zadnor can award Bleak Memories of the Dying while the quest is active.", "30 needed", "resistance_fond_memory", "bleak_memory", 30, "Memories"),
         new("Zadnor", "Relic", "Resistance: Lurid Memory", "Quest: A Fond Memory", "Northern Plateau skirmishes and critical engagements in Zadnor can award Lurid Memories of the Dying while the quest is active.", "30 needed", "resistance_fond_memory", "lurid_memory", 30, "Memories"),
 
-        new("Lakeland", "Shared FATE", "Shadowbringers zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 60 gold clears.", "66 total for max rank", "shared_fate_shb", "shb_lakeland", 66, "Gold FATEs"),
-        new("Amh Araeng", "Shared FATE", "Shadowbringers zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 60 gold clears.", "66 total for max rank", "shared_fate_shb", "shb_amh_araeng", 66, "Gold FATEs"),
-        new("Il Mheg", "Shared FATE", "Shadowbringers zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 60 gold clears.", "66 total for max rank", "shared_fate_shb", "shb_il_mheg", 66, "Gold FATEs"),
-        new("Kholusia", "Shared FATE", "Shadowbringers zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 60 gold clears.", "66 total for max rank", "shared_fate_shb", "shb_kholusia", 66, "Gold FATEs"),
-        new("The Rak'tika Greatwood", "Shared FATE", "Shadowbringers zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 60 gold clears.", "66 total for max rank", "shared_fate_shb", "shb_raktika", 66, "Gold FATEs"),
-        new("The Tempest", "Shared FATE", "Shadowbringers zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 60 gold clears.", "66 total for max rank", "shared_fate_shb", "shb_tempest", 66, "Gold FATEs"),
+        new("Lakeland", "Shared FATE", "Shadowbringers zone rank", "Bicolor Gemstones", "Rank 2 at 6 total gold clears; Rank 3 at 66 total (60 more).", "66 total for max rank", "shared_fate_shb", "shb_lakeland", 66, "Gold FATEs"),
+        new("Amh Araeng", "Shared FATE", "Shadowbringers zone rank", "Bicolor Gemstones", "Rank 2 at 6 total gold clears; Rank 3 at 66 total (60 more).", "66 total for max rank", "shared_fate_shb", "shb_amh_araeng", 66, "Gold FATEs"),
+        new("Il Mheg", "Shared FATE", "Shadowbringers zone rank", "Bicolor Gemstones", "Rank 2 at 6 total gold clears; Rank 3 at 66 total (60 more).", "66 total for max rank", "shared_fate_shb", "shb_il_mheg", 66, "Gold FATEs"),
+        new("Kholusia", "Shared FATE", "Shadowbringers zone rank", "Bicolor Gemstones", "Rank 2 at 6 total gold clears; Rank 3 at 66 total (60 more).", "66 total for max rank", "shared_fate_shb", "shb_kholusia", 66, "Gold FATEs"),
+        new("The Rak'tika Greatwood", "Shared FATE", "Shadowbringers zone rank", "Bicolor Gemstones", "Rank 2 at 6 total gold clears; Rank 3 at 66 total (60 more).", "66 total for max rank", "shared_fate_shb", "shb_raktika", 66, "Gold FATEs"),
+        new("The Tempest", "Shared FATE", "Shadowbringers zone rank", "Bicolor Gemstones", "Rank 2 at 6 total gold clears; Rank 3 at 66 total (60 more).", "66 total for max rank", "shared_fate_shb", "shb_tempest", 66, "Gold FATEs"),
 
-        new("Labyrinthos", "Shared FATE", "Endwalker zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 60 gold clears.", "66 total for max rank", "shared_fate_ew", "ew_labyrinthos", 66, "Gold FATEs"),
-        new("Thavnair", "Shared FATE", "Endwalker zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 60 gold clears.", "66 total for max rank", "shared_fate_ew", "ew_thavnair", 66, "Gold FATEs"),
-        new("Garlemald", "Shared FATE", "Endwalker zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 60 gold clears.", "66 total for max rank", "shared_fate_ew", "ew_garlemald", 66, "Gold FATEs"),
-        new("Mare Lamentorum", "Shared FATE", "Endwalker zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 60 gold clears.", "66 total for max rank", "shared_fate_ew", "ew_mare", 66, "Gold FATEs"),
-        new("Elpis", "Shared FATE", "Endwalker zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 60 gold clears.", "66 total for max rank", "shared_fate_ew", "ew_elpis", 66, "Gold FATEs"),
-        new("Ultima Thule", "Shared FATE", "Endwalker zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 60 gold clears.", "66 total for max rank", "shared_fate_ew", "ew_ultima_thule", 66, "Gold FATEs"),
+        new("Labyrinthos", "Shared FATE", "Endwalker zone rank", "Bicolor Gemstones", "Rank 2 at 6 total gold clears; Rank 3 at 66 total (60 more).", "66 total for max rank", "shared_fate_ew", "ew_labyrinthos", 66, "Gold FATEs"),
+        new("Thavnair", "Shared FATE", "Endwalker zone rank", "Bicolor Gemstones", "Rank 2 at 6 total gold clears; Rank 3 at 66 total (60 more).", "66 total for max rank", "shared_fate_ew", "ew_thavnair", 66, "Gold FATEs"),
+        new("Garlemald", "Shared FATE", "Endwalker zone rank", "Bicolor Gemstones", "Rank 2 at 6 total gold clears; Rank 3 at 66 total (60 more).", "66 total for max rank", "shared_fate_ew", "ew_garlemald", 66, "Gold FATEs"),
+        new("Mare Lamentorum", "Shared FATE", "Endwalker zone rank", "Bicolor Gemstones", "Rank 2 at 6 total gold clears; Rank 3 at 66 total (60 more).", "66 total for max rank", "shared_fate_ew", "ew_mare", 66, "Gold FATEs"),
+        new("Elpis", "Shared FATE", "Endwalker zone rank", "Bicolor Gemstones", "Rank 2 at 6 total gold clears; Rank 3 at 66 total (60 more).", "66 total for max rank", "shared_fate_ew", "ew_elpis", 66, "Gold FATEs"),
+        new("Ultima Thule", "Shared FATE", "Endwalker zone rank", "Bicolor Gemstones", "Rank 2 at 6 total gold clears; Rank 3 at 66 total (60 more).", "66 total for max rank", "shared_fate_ew", "ew_ultima_thule", 66, "Gold FATEs"),
 
 
         new("Urqopacha", "Relic", "Phantom Weapons: Azurite Demiatma", "Quest: Arcane Artistry", "Dawntrail FATE option for the Penumbrae step. Farm Urqopacha FATEs for Azurite Demiatma, or use Occult Crescent alternatives.", "3 needed", "phantom_penumbrae", "phantom_azurite", 3, "Demiatma"),
@@ -58,12 +77,12 @@ internal static class FateContentCatalog
         new("The Occult Crescent: South Horn", "Relic", "Phantom Weapons: Malachite Demiatma", "Quest: Arcane Artistry", "Occult Crescent route. FATEs and critical encounters in the correct South Horn lanes can award Malachite Demiatma.", "3 needed", "phantom_penumbrae", "phantom_malachite", 3, "Demiatma"),
         new("The Occult Crescent: South Horn", "Relic", "Phantom Weapons: Realgar Demiatma", "Quest: Arcane Artistry", "Occult Crescent route. FATEs and critical encounters in the correct South Horn lanes can award Realgar Demiatma.", "3 needed", "phantom_penumbrae", "phantom_realgar", 3, "Demiatma"),
         new("The Occult Crescent: South Horn", "Relic", "Phantom Weapons: Caput Mortuum Demiatma", "Quest: Arcane Artistry", "Occult Crescent route. FATEs and critical encounters in the correct South Horn lanes can award Caput Mortuum Demiatma.", "3 needed", "phantom_penumbrae", "phantom_caput_mortuum", 3, "Demiatma"),
-        new("The Occult Crescent: South Horn", "Relic", "Phantom Weapons: Orpiment Demiatma", "Quest: Arcane Artistry", "Occult Crescent route. FATEs and critical encounters in the correct South Horn lanes can award Orpiment Demiatma.", "3 needed", "phantom_penumbrae", "phantom_orpiment", 3, "Demiatma"),        new("Urqopacha", "Shared FATE", "Dawntrail zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 20 gold clears, Rank 4 at 40 gold clears.", "66 total for max rank", "shared_fate_dt", "dt_urqopacha", 66, "Gold FATEs"),
-        new("Kozama'uka", "Shared FATE", "Dawntrail zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 20 gold clears, Rank 4 at 40 gold clears.", "66 total for max rank", "shared_fate_dt", "dt_kozamauka", 66, "Gold FATEs"),
-        new("Yak T'el", "Shared FATE", "Dawntrail zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 20 gold clears, Rank 4 at 40 gold clears.", "66 total for max rank", "shared_fate_dt", "dt_yaktel", 66, "Gold FATEs"),
-        new("Shaaloani", "Shared FATE", "Dawntrail zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 20 gold clears, Rank 4 at 40 gold clears.", "66 total for max rank", "shared_fate_dt", "dt_shaaloani", 66, "Gold FATEs"),
-        new("Heritage Found", "Shared FATE", "Dawntrail zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 20 gold clears, Rank 4 at 40 gold clears.", "66 total for max rank", "shared_fate_dt", "dt_heritage_found", 66, "Gold FATEs"),
-        new("Living Memory", "Shared FATE", "Dawntrail zone rank", "Bicolor Gemstones", "Rank 2 at 6 gold clears, Rank 3 at 20 gold clears, Rank 4 at 40 gold clears.", "66 total for max rank", "shared_fate_dt", "dt_living_memory", 66, "Gold FATEs")
+        new("The Occult Crescent: South Horn", "Relic", "Phantom Weapons: Orpiment Demiatma", "Quest: Arcane Artistry", "Occult Crescent route. FATEs and critical encounters in the correct South Horn lanes can award Orpiment Demiatma.", "3 needed", "phantom_penumbrae", "phantom_orpiment", 3, "Demiatma"),        new("Urqopacha", "Shared FATE", "Dawntrail zone rank", "Bicolor Gemstones", "Ranks 2/3/4 at 6/26/66 total gold clears (6/20/40 per rank).", "66 total for max rank", "shared_fate_dt", "dt_urqopacha", 66, "Gold FATEs"),
+        new("Kozama'uka", "Shared FATE", "Dawntrail zone rank", "Bicolor Gemstones", "Ranks 2/3/4 at 6/26/66 total gold clears (6/20/40 per rank).", "66 total for max rank", "shared_fate_dt", "dt_kozamauka", 66, "Gold FATEs"),
+        new("Yak T'el", "Shared FATE", "Dawntrail zone rank", "Bicolor Gemstones", "Ranks 2/3/4 at 6/26/66 total gold clears (6/20/40 per rank).", "66 total for max rank", "shared_fate_dt", "dt_yaktel", 66, "Gold FATEs"),
+        new("Shaaloani", "Shared FATE", "Dawntrail zone rank", "Bicolor Gemstones", "Ranks 2/3/4 at 6/26/66 total gold clears (6/20/40 per rank).", "66 total for max rank", "shared_fate_dt", "dt_shaaloani", 66, "Gold FATEs"),
+        new("Heritage Found", "Shared FATE", "Dawntrail zone rank", "Bicolor Gemstones", "Ranks 2/3/4 at 6/26/66 total gold clears (6/20/40 per rank).", "66 total for max rank", "shared_fate_dt", "dt_heritage_found", 66, "Gold FATEs"),
+        new("Living Memory", "Shared FATE", "Dawntrail zone rank", "Bicolor Gemstones", "Ranks 2/3/4 at 6/26/66 total gold clears (6/20/40 per rank).", "66 total for max rank", "shared_fate_dt", "dt_living_memory", 66, "Gold FATEs")
     ]);
 
     private static readonly IReadOnlyList<FateCampaignSummary> Campaigns = new ReadOnlyCollection<FateCampaignSummary>(
@@ -107,6 +126,22 @@ internal static class FateContentCatalog
 
     public static IReadOnlyList<FateCampaignSummary> CampaignSummaries()
         => Campaigns;
+
+    public static bool TryGetInventoryItemId(string? progressKey, out uint itemId)
+    {
+        if (ArrAtmaCatalog.TryGetItemId(progressKey, out itemId))
+        {
+            return true;
+        }
+
+        if (string.IsNullOrWhiteSpace(progressKey))
+        {
+            itemId = 0u;
+            return false;
+        }
+
+        return InventoryItemIds.TryGetValue(progressKey, out itemId);
+    }
 
     public static string Normalize(string? value)
     {

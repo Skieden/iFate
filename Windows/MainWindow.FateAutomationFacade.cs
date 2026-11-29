@@ -1,4 +1,4 @@
-using System;
+﻿﻿using System;
 using System.Numerics;
 using Dalamud.Game.ClientState.Objects.Types;
 using iFate.Services;
@@ -62,9 +62,9 @@ public sealed partial class MainWindow
         return this.FateAutomation.TryHandleFateTalkPrompt(playerPosition);
     }
 
-    private bool TryInteractWithNearbyFateTarget(Vector3 playerPosition, Dalamud.Game.ClientState.Fates.IFate liveFate, bool preferNpcInteraction)
+    private bool TryInteractWithNearbyFateTarget(Vector3 playerPosition, Dalamud.Game.ClientState.Fates.IFate liveFate)
     {
-        return this.FateAutomation.TryInteractWithNearbyFateTarget(playerPosition, liveFate, preferNpcInteraction);
+        return this.FateAutomation.TryInteractWithNearbyFateTarget(playerPosition, liveFate);
     }
 
     private bool TrySetInteractionTarget(IGameObject target)

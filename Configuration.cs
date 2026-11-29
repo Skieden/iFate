@@ -8,12 +8,33 @@ namespace iFate;
 [Serializable]
 public sealed class Configuration : IPluginConfiguration
 {
-    public int Version { get; set; } = 28;
+    public int Version { get; set; } = 37;
+
+    [Newtonsoft.Json.JsonConverter(typeof(FarmingRunSettingsConverter))]
+    public FarmingRunSettings FarmingRun { get; set; } = new();
+    public bool ManagedFarmingRunWasActive { get; set; }
+    public List<FarmingPlanProfile> FarmingProfiles { get; set; } = [];
+    public Dictionary<ulong, string> CharacterFarmingProfiles { get; set; } = [];
+    public bool AutoApplyCharacterFarmingProfile { get; set; }
+    public InventoryMaintenanceIntent? PendingInventoryMaintenance { get; set; }
+    public string InventoryMaintenanceLastResult { get; set; } = "No inventory maintenance performed.";
+    public ChocoboCompanionSettings ChocoboCompanion { get; set; } = new();
 
     public bool ShowZoneBanner { get; set; } = true;
     public bool EnableDebugDetails { get; set; }
     public bool CompactWindow { get; set; }
     public bool UseControlPanelMode { get; set; }
+    public bool UseFarmingDashboard { get; set; }
+    public bool UseModernWorkspace { get; set; } = true;
+    public string WorkspacePage { get; set; } = "Overview";
+    public bool ShowHudOverlay { get; set; }
+    public FateQuickSort HudFateSort { get; set; } = FateQuickSort.BonusThenTime;
+    public int HudFateLimit { get; set; } = 6;
+    public bool HudShowCompass { get; set; } = true;
+    public bool HudShowCurrency { get; set; } = true;
+    public bool HudForlornAlert { get; set; } = true;
+    public bool HudQuietSpawnAlert { get; set; }
+    public int HudQuietSeconds { get; set; } = 60;
     public bool ShowOnlyBonusFates { get; set; }
     public bool ShowOnlyLikelyBossFates { get; set; }
     public bool ShowOnlyFarmPriority { get; set; }
@@ -23,7 +44,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool EnableSightingsInbox { get; set; } = true;
     public bool EnableSonarRelayIngestion { get; set; } = true;
     public bool EnablePreparationAlerts { get; set; } = true;
-    public CombatEngineKind CombatEngine { get; set; } = CombatEngineKind.BossModReborn;
+    public CombatEngineKind CombatEngine { get; set; } = CombatEngineKind.AdaptiveHybrid;
     public bool EnablePartyAwareRouting { get; set; } = true;
     public bool CopyPinToClipboardOnTrack { get; set; }
     public bool ShowZoneStats { get; set; } = true;
@@ -42,11 +63,16 @@ public sealed class Configuration : IPluginConfiguration
     public string LifestreamCommand { get; set; } = "auto";
     public bool EnableBossModCombatEngine { get; set; } = true;
     public string BossModCombatPresetName { get; set; } = string.Empty;
-    public string BossModAiPresetName { get; set; } = string.Empty;
+    public string BossModRotationPresetName { get; set; } = string.Empty;
     public bool WrathComboIncludeNpcs { get; set; } = true;
     public bool WrathComboOnlyAttackInCombat { get; set; }
     public bool RotationSolverKeepAutoAfterRelease { get; set; }
     public bool EnableCombatMobility { get; set; } = true;
+    public bool StandAndFightAfterRoundup { get; set; } = true;
+    public bool EnableJobAwareCombatPlanning { get; set; } = true;
+    public bool DodgeAreaAttacksWhileHolding { get; set; } = true;
+    public int RoundupMobTargetCount { get; set; } = 5;
+    public GilSessionCounter GilSession { get; set; } = new();
     public bool EnableCombatAvoidance { get; set; } = true;
     public CombatAvoidanceAggressiveness AvoidanceAggressiveness { get; set; } = CombatAvoidanceAggressiveness.Balanced;
     public float AvoidancePredictionSeconds { get; set; } = 2.0f;
@@ -55,12 +81,14 @@ public sealed class Configuration : IPluginConfiguration
     public bool AvoidanceEnableMelee { get; set; } = true;
     public bool AvoidanceDebugOverlay { get; set; } = false;
     public bool UseNewAvoidanceSystem { get; set; } = false;
+    public bool EnableHumanizedCombatAvoidance { get; set; } = true;
     public bool EnableAdaptiveCombatLearning { get; set; } = true;
     public List<RecentFateMemory> RecentSightings { get; set; } = [];
     public List<FateSightingRecord> SightingsInbox { get; set; } = [];
     public List<ZoneSnapshot> ZoneSnapshots { get; set; } = [];
     public List<FateProgressState> FateProgress { get; set; } = [];
     public List<FateCompletionRecord> FateCompletions { get; set; } = [];
+    public List<ZoneRankPaceState> ZoneRankPaces { get; set; } = [];
     public bool AutoTrackFateCampaigns { get; set; } = false;
     public bool EnableContinuousFateAutomation { get; set; }
     public bool PreventAfkWhileAutomating { get; set; } = true;
@@ -69,49 +97,20 @@ public sealed class Configuration : IPluginConfiguration
     public bool EnableRelicBookDialogAutomation { get; set; } = false;
     public bool AutoInteractFateTargets { get; set; } = false;
     public NpcFateActionEngineKind NpcFateActionEngine { get; set; } = NpcFateActionEngineKind.LocateWalkInteract;
-    public bool AutoLevelSyncAtFates { get; set; } = false;
-    public bool EnablePresenceTelemetry { get; set; } = false;
-    // Sightings telemetry (push Sonar-style relay sightings to a collector)
-    public bool EnableSightingsTelemetry { get; set; } = false;
-    public string SightingsTelemetryEndpoint { get; set; } = string.Empty;
-    public string PresenceTelemetryEndpoint { get; set; } = string.Empty;
-    public string SightingsTelemetrySharedSecret { get; set; } = string.Empty;
-
-    public string PresenceTelemetrySharedSecret { get; set; } = string.Empty;
-
-    // On-disk telemetry encryption and retention
-    public bool EncryptOnDiskTelemetry { get; set; } = false;
+    public bool AutoLevelSyncAtFates { get; set; } = true;
+    // On-disk activity journal encryption and retention
     public bool EncryptActivityJournal { get; set; } = false;
-    public bool EncryptCombatTelemetry { get; set; } = false;
     public int ActivityJournalRetentionHours { get; set; } = 12;
 
-    // Encrypted storage for shared secrets (DPAPI). Migration: if plain property is present on load,
-    // it will be encrypted into the Encrypted* property and the plain value cleared.
-    public string EncryptedSightingsTelemetrySharedSecret { get; set; } = string.Empty;
-    public string EncryptedPresenceTelemetrySharedSecret { get; set; } = string.Empty;
-    public int PresenceTelemetryHeartbeatSeconds { get; set; } = 30;
-    public bool PresenceTelemetryShareWorldCoordinates { get; set; }
-    public string PresenceTelemetryInstallationId { get; set; } = string.Empty;
     // Self-audit settings
     public bool EnablePeriodicSelfAudit { get; set; } = false;
     public int SelfAuditIntervalMinutes { get; set; } = 10;
     // IPC preference tuning
     public bool EnableIpcDynamicPreferenceUpdates { get; set; } = true;
     public int IpcPreferenceWeightProbe { get; set; } = 60;
-    public int IpcPreferenceWeightTelemetry { get; set; } = 40;
-    public int AdaptiveCombatContextualTelemetrySampleThreshold { get; set; } = 5;
-    public double AdaptiveCombatTelemetryDisableThreshold { get; set; } = 50.0;
-    public double AdaptiveCombatTelemetryLowThreshold { get; set; } = 60.0;
-    public double AdaptiveCombatTelemetryHealthyThreshold { get; set; } = 85.0;
-    public int AdaptiveCombatStopTelemetrySampleThreshold { get; set; } = 3;
-    public double AdaptiveCombatStopTelemetryLowThreshold { get; set; } = 50.0;
-    public double AdaptiveCombatStopTelemetryHealthyThreshold { get; set; } = 80.0;
     public double AdaptiveCombatStopOutcomeDeltaThreshold { get; set; } = 20.0;
-    public int AdaptiveCombatStartTelemetryLowPenalty { get; set; } = 8;
-    public int AdaptiveCombatStartTelemetryHealthyBonus { get; set; } = 6;
-    public int AdaptiveCombatStopTelemetryLowPenalty { get; set; } = 5;
-    public int AdaptiveCombatStopTelemetryHealthyBonus { get; set; } = 3;
     public int AdaptiveCombatStopOutcomeConfidenceAdjustment { get; set; } = 3;
+    [Newtonsoft.Json.JsonProperty(ObjectCreationHandling = Newtonsoft.Json.ObjectCreationHandling.Replace)]
     public List<string> FateCompletionPatterns { get; set; } = new List<string>
     {
         "(?i)fate.*(complete|completed|has ended|ended|ends)",
@@ -124,7 +123,7 @@ public sealed class Configuration : IPluginConfiguration
     // When true, disable any UI or automated "apply completions" behavior.
     // This is useful for temporarily preventing automatic or manual application
     // of detected FATE completions while debugging or during maintenance.
-    public bool DisableApplyFeature { get; set; } = true;
+    public bool DisableApplyFeature { get; set; } = false;
     public string PreferredGreeting { get; set; } = "Welcome to iFate";
     // Planner integration: store the planner-selected zone id for cross-feature sync
     public string PlannerCurrentZoneId { get; set; } = string.Empty;
@@ -136,21 +135,41 @@ public sealed class Configuration : IPluginConfiguration
     // Optional mapping from Fate progress keys (e.g. "atma_maiden") to
     // inventory item IDs. When present, the plugin will consult the
     // player's inventory to infer progress for those objectives.
-    public Dictionary<string, uint> ProgressKeyToItemId { get; set; } = new Dictionary<string, uint>();
+    public Dictionary<string, uint> ProgressKeyToItemId { get; set; } = [];
     // BookKeyToItemId moved to ARR Books plugin; kept out of iFate config.
 
     [NonSerialized]
     private IDalamudPluginInterface? pluginInterface;
 
-    [NonSerialized]
-    private SecureConfigurationService secureConfiguration = new();
-
     public void Initialize(IDalamudPluginInterface pluginInterface)
     {
         this.pluginInterface = pluginInterface;
-        this.secureConfiguration ??= new SecureConfigurationService();
 
         var shouldSave = false;
+
+        // JSON can contain explicit nulls even for non-nullable properties. Repair
+        // collection roots before migrations or runtime code enumerates them.
+        List<T> RestoreList<T>(List<T>? value)
+        {
+            if (value is null) { shouldSave = true; return []; }
+            shouldSave |= value.RemoveAll(item => item is null) > 0;
+            return value;
+        }
+        this.RecentSightings = RestoreList(this.RecentSightings);
+        this.SightingsInbox = RestoreList(this.SightingsInbox);
+        this.ZoneSnapshots = RestoreList(this.ZoneSnapshots);
+        this.FateProgress = RestoreList(this.FateProgress);
+        this.FateCompletions = RestoreList(this.FateCompletions);
+        this.ZoneRankPaces = RestoreList(this.ZoneRankPaces);
+        this.FarmingProfiles = RestoreList(this.FarmingProfiles).Where(p => !string.IsNullOrWhiteSpace(p.Id)
+            && !string.IsNullOrWhiteSpace(p.Name) && p.PlanJson is { Length: <= 128000 }).Take(30).ToList();
+        this.CharacterFarmingProfiles ??= [];
+        this.LearningDatabase = RestoreList(this.LearningDatabase);
+        this.FateCompletionPatterns = RestoreList(this.FateCompletionPatterns);
+        if (this.FarmingRun is null) { this.FarmingRun = new(); shouldSave = true; }
+        if (this.ChocoboCompanion is null) { this.ChocoboCompanion = new(); shouldSave = true; }
+        if (this.GilSession is null) { this.GilSession = new(); shouldSave = true; }
+        if (this.ProgressKeyToItemId is null) { this.ProgressKeyToItemId = []; shouldSave = true; }
 
         if (this.Version < 6)
         {
@@ -212,7 +231,7 @@ public sealed class Configuration : IPluginConfiguration
         {
             this.EnableBossModCombatEngine = true;
             this.BossModCombatPresetName = this.BossModCombatPresetName?.Trim() ?? string.Empty;
-            this.BossModAiPresetName = this.BossModAiPresetName?.Trim() ?? string.Empty;
+            this.BossModRotationPresetName = this.BossModRotationPresetName?.Trim() ?? string.Empty;
             this.Version = 15;
             shouldSave = true;
         }
@@ -276,46 +295,8 @@ public sealed class Configuration : IPluginConfiguration
 
         if (this.Version < 23)
         {
-            this.PresenceTelemetryEndpoint = string.IsNullOrWhiteSpace(this.PresenceTelemetryEndpoint)
-                ? "http://127.0.0.1:5127"
-                : NormalizePresenceTelemetryEndpoint(this.PresenceTelemetryEndpoint);
-            this.PresenceTelemetrySharedSecret = this.PresenceTelemetrySharedSecret?.Trim() ?? string.Empty;
-            this.PresenceTelemetryHeartbeatSeconds = Math.Clamp(this.PresenceTelemetryHeartbeatSeconds <= 0 ? 30 : this.PresenceTelemetryHeartbeatSeconds, 10, 300);
-            this.PresenceTelemetryInstallationId = CreatePresenceTelemetryInstallationId(this.PresenceTelemetryInstallationId);
             this.Version = 23;
             shouldSave = true;
-        }
-
-        // Migrate plaintext shared secrets into DPAPI-encrypted fields
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(this.SightingsTelemetrySharedSecret) && string.IsNullOrWhiteSpace(this.EncryptedSightingsTelemetrySharedSecret))
-            {
-                var trimmed = this.SightingsTelemetrySharedSecret.Trim();
-                if (this.secureConfiguration.TryProtect(trimmed, out var encrypted)
-                    && !string.IsNullOrWhiteSpace(encrypted))
-                {
-                    this.EncryptedSightingsTelemetrySharedSecret = encrypted;
-                    this.SightingsTelemetrySharedSecret = string.Empty;
-                    shouldSave = true;
-                }
-            }
-
-            if (!string.IsNullOrWhiteSpace(this.PresenceTelemetrySharedSecret) && string.IsNullOrWhiteSpace(this.EncryptedPresenceTelemetrySharedSecret))
-            {
-                var trimmed = this.PresenceTelemetrySharedSecret.Trim();
-                if (this.secureConfiguration.TryProtect(trimmed, out var encrypted)
-                    && !string.IsNullOrWhiteSpace(encrypted))
-                {
-                    this.EncryptedPresenceTelemetrySharedSecret = encrypted;
-                    this.PresenceTelemetrySharedSecret = string.Empty;
-                    shouldSave = true;
-                }
-            }
-        }
-        catch
-        {
-            // If DPAPI operations fail (rare), leave plaintext values as-is to avoid data loss.
         }
 
         if (this.Version < 24)
@@ -353,12 +334,23 @@ public sealed class Configuration : IPluginConfiguration
 
         if (this.Version < 30)
         {
-            // Introduced on-disk telemetry encryption flags and activity journal retention
-            this.EncryptOnDiskTelemetry = false;
             this.EncryptActivityJournal = false;
-            this.EncryptCombatTelemetry = false;
             this.ActivityJournalRetentionHours = 12;
             this.Version = 30;
+            shouldSave = true;
+        }
+
+        if (this.Version < 31)
+        {
+            this.DisableApplyFeature = false;
+            this.Version = 31;
+            shouldSave = true;
+        }
+
+        if (this.Version < 32)
+        {
+            // Upgrading settings must preserve a user's stopped automation state.
+            this.Version = 32;
             shouldSave = true;
         }
 
@@ -382,38 +374,6 @@ public sealed class Configuration : IPluginConfiguration
             shouldSave = true;
         }
 
-        var normalizedPresenceEndpoint = string.IsNullOrWhiteSpace(this.PresenceTelemetryEndpoint)
-            ? string.Empty
-            : NormalizePresenceTelemetryEndpoint(this.PresenceTelemetryEndpoint);
-        if (!string.Equals(this.PresenceTelemetryEndpoint, normalizedPresenceEndpoint, StringComparison.Ordinal))
-        {
-            this.PresenceTelemetryEndpoint = normalizedPresenceEndpoint;
-            shouldSave = true;
-        }
-
-        var normalizedPresenceSecret = this.PresenceTelemetrySharedSecret?.Trim() ?? string.Empty;
-        if (!string.Equals(this.PresenceTelemetrySharedSecret, normalizedPresenceSecret, StringComparison.Ordinal))
-        {
-            this.PresenceTelemetrySharedSecret = normalizedPresenceSecret;
-            shouldSave = true;
-        }
-
-        var normalizedSightingsEndpoint = string.IsNullOrWhiteSpace(this.SightingsTelemetryEndpoint)
-            ? string.Empty
-            : PresenceTelemetryService.NormalizeCollectorEndpoint(this.SightingsTelemetryEndpoint);
-        if (!string.Equals(this.SightingsTelemetryEndpoint, normalizedSightingsEndpoint, StringComparison.Ordinal))
-        {
-            this.SightingsTelemetryEndpoint = normalizedSightingsEndpoint;
-            shouldSave = true;
-        }
-
-        var normalizedSightingsSecret = this.SightingsTelemetrySharedSecret?.Trim() ?? string.Empty;
-        if (!string.Equals(this.SightingsTelemetrySharedSecret, normalizedSightingsSecret, StringComparison.Ordinal))
-        {
-            this.SightingsTelemetrySharedSecret = normalizedSightingsSecret;
-            shouldSave = true;
-        }
-
         var normalizedBossModPreset = this.BossModCombatPresetName?.Trim() ?? string.Empty;
         if (!string.Equals(this.BossModCombatPresetName, normalizedBossModPreset, StringComparison.Ordinal))
         {
@@ -421,24 +381,10 @@ public sealed class Configuration : IPluginConfiguration
             shouldSave = true;
         }
 
-        var normalizedBossModAiPreset = this.BossModAiPresetName?.Trim() ?? string.Empty;
-        if (!string.Equals(this.BossModAiPresetName, normalizedBossModAiPreset, StringComparison.Ordinal))
+        var normalizedBossModRotationPreset = this.BossModRotationPresetName?.Trim() ?? string.Empty;
+        if (!string.Equals(this.BossModRotationPresetName, normalizedBossModRotationPreset, StringComparison.Ordinal))
         {
-            this.BossModAiPresetName = normalizedBossModAiPreset;
-            shouldSave = true;
-        }
-
-        var normalizedHeartbeatSeconds = Math.Clamp(this.PresenceTelemetryHeartbeatSeconds <= 0 ? 30 : this.PresenceTelemetryHeartbeatSeconds, 10, 300);
-        if (this.PresenceTelemetryHeartbeatSeconds != normalizedHeartbeatSeconds)
-        {
-            this.PresenceTelemetryHeartbeatSeconds = normalizedHeartbeatSeconds;
-            shouldSave = true;
-        }
-
-        var installationId = CreatePresenceTelemetryInstallationId(this.PresenceTelemetryInstallationId);
-        if (!string.Equals(this.PresenceTelemetryInstallationId, installationId, StringComparison.Ordinal))
-        {
-            this.PresenceTelemetryInstallationId = installationId;
+            this.BossModRotationPresetName = normalizedBossModRotationPreset;
             shouldSave = true;
         }
 
@@ -448,6 +394,39 @@ public sealed class Configuration : IPluginConfiguration
             this.EnableBossModCombatEngine = canonicalBossModEnabled;
             shouldSave = true;
         }
+
+        if (this.Version < 33)
+        {
+            this.FateCompletionPatterns = this.FateCompletionPatterns.Distinct(StringComparer.Ordinal).ToList();
+            this.Version = 33;
+            shouldSave = true;
+        }
+
+        if (this.Version < 34)
+        {
+            this.ChocoboCompanion ??= new();
+            this.ChocoboCompanion.Stance = this.FarmingRun.ChocoboStance switch
+            { 1 => CompanionStance.Free, 2 => CompanionStance.Defender, 3 => CompanionStance.Attacker, 4 => CompanionStance.Healer, _ => CompanionStance.Automatic };
+            this.Version = 34;
+            shouldSave = true;
+        }
+
+        if (this.Version < 35) { this.UseFarmingDashboard = false; this.UseModernWorkspace = true; this.UseControlPanelMode = false; this.Version = 35; shouldSave = true; }
+        if (this.Version < 36)
+        {
+            this.CombatEngine = CombatEngineKind.AdaptiveHybrid;
+            this.Version = 36;
+            shouldSave = true;
+        }
+        if (this.Version < 37)
+        {
+            this.FarmingRun.TradeThreshold = 1500;
+            this.FarmingRun.StopAfterTrading = false;
+            this.Version = 37;
+            shouldSave = true;
+        }
+
+
 
         if (shouldSave)
         {
@@ -558,93 +537,6 @@ public sealed class Configuration : IPluginConfiguration
         this.pluginInterface?.SavePluginConfig(this);
     }
 
-    private static string NormalizePresenceTelemetryEndpoint(string? endpoint)
-    {
-        var normalized = endpoint?.Trim() ?? string.Empty;
-        return normalized.TrimEnd('/');
-    }
-
-    private static string CreatePresenceTelemetryInstallationId(string? installationId)
-    {
-        var candidate = installationId?.Trim();
-        return Guid.TryParse(candidate, out var parsed)
-            ? parsed.ToString("N")
-            : Guid.NewGuid().ToString("N");
-    }
-
-    // Return decrypted shared secrets (DPAPI) if present. Prefer the encrypted field.
-    public string GetDecryptedPresenceTelemetrySharedSecret()
-    {
-        var enc = this.EncryptedPresenceTelemetrySharedSecret?.Trim();
-        if (!string.IsNullOrEmpty(enc))
-        {
-            if (this.secureConfiguration.TryUnprotect(enc, out var decrypted))
-            {
-                return decrypted;
-            }
-        }
-
-        return this.PresenceTelemetrySharedSecret?.Trim() ?? string.Empty;
-    }
-
-    public string GetDecryptedSightingsTelemetrySharedSecret()
-    {
-        var enc = this.EncryptedSightingsTelemetrySharedSecret?.Trim();
-        if (!string.IsNullOrEmpty(enc))
-        {
-            if (this.secureConfiguration.TryUnprotect(enc, out var decrypted))
-            {
-                return decrypted;
-            }
-        }
-
-        return this.SightingsTelemetrySharedSecret?.Trim() ?? string.Empty;
-    }
-
-    // Set a plaintext shared secret; it will be stored encrypted (DPAPI) and plaintext cleared.
-    public void SetPresenceTelemetrySharedSecretPlaintext(string? plain)
-    {
-        try
-        {
-            var storage = this.CreateSharedSecretStorage(plain);
-            this.EncryptedPresenceTelemetrySharedSecret = storage.Encrypted;
-            this.PresenceTelemetrySharedSecret = storage.Plaintext;
-            this.Save();
-        }
-        catch
-        {
-            // Keep UI flows alive; plaintext fallback above avoids erasing secrets when DPAPI is unavailable.
-        }
-    }
-
-    public void SetSightingsTelemetrySharedSecretPlaintext(string? plain)
-    {
-        try
-        {
-            var storage = this.CreateSharedSecretStorage(plain);
-            this.EncryptedSightingsTelemetrySharedSecret = storage.Encrypted;
-            this.SightingsTelemetrySharedSecret = storage.Plaintext;
-            this.Save();
-        }
-        catch
-        {
-            // Keep UI flows alive; plaintext fallback above avoids erasing secrets when DPAPI is unavailable.
-        }
-    }
-
-    private (string Encrypted, string Plaintext) CreateSharedSecretStorage(string? plain)
-    {
-        var trimmed = plain?.Trim() ?? string.Empty;
-        if (string.IsNullOrEmpty(trimmed))
-        {
-            return (string.Empty, string.Empty);
-        }
-
-        return this.secureConfiguration.TryProtect(trimmed, out var encrypted)
-            && !string.IsNullOrWhiteSpace(encrypted)
-            ? (encrypted, string.Empty)
-            : (string.Empty, trimmed);
-    }
 }
 
 public enum CombatEngineKind
@@ -750,5 +642,16 @@ public sealed class FateCompletionRecord
     public uint TerritoryTypeRowId { get; set; }
     public DateTime CompletedUtc { get; set; }
     public bool Applied { get; set; } = false;
+    public FateCompletionRating Rating { get; set; }
+    public string DetectionSource { get; set; } = string.Empty;
 }
+
+public enum FateCompletionRating
+{
+    Unknown = 0,
+    Bronze = 1,
+    Silver = 2,
+    Gold = 3,
+}
+
 

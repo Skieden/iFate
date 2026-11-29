@@ -7,6 +7,13 @@ namespace iFate.Tests;
 public sealed class CombatConfiguredActivationPlannerServiceTests
 {
     [Fact]
+    public void InternalAlwaysDelegatesToFullRotationSelection()
+    {
+        var plan=new CombatConfiguredActivationPlannerService().Plan(CombatEngineKind.InternalTactical,false,false,false,false);
+        Assert.Equal(CombatActivationDirectiveKind.ActivateAdaptive,plan.Kind);
+    }
+
+    [Fact]
     public void Plan_UsesBossModFallbackWhenEncounterSuppressesBossMod()
     {
         var service = new CombatConfiguredActivationPlannerService();

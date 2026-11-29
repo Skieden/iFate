@@ -30,7 +30,12 @@ public sealed partial class MainWindow
         float ProgressPercent,
         Vector3 Position,
         bool IsNearest,
-        int MinLevel);
+        int MinLevel)
+    {
+        public bool IsWaitingForStart { get; init; }
+        public byte NativeState { get; init; } = 4;
+        public bool CanRoute { get; init; } = true;
+    }
 
     internal sealed record PendingFateChainState(
         string FateKey,
@@ -44,11 +49,6 @@ public sealed partial class MainWindow
         string FateName,
         DateTime ArmedUtc,
         DateTime LastAttemptUtc);
-
-    private sealed record ManualTeleportState(
-        AetheryteRouteHint TeleportHint,
-        DateTime StartedUtc,
-        Vector3 StartPosition);
 
     private sealed record CampaignProgress(int Current, int Target, string ProgressLabel)
     {

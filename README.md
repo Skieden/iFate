@@ -33,13 +33,6 @@ A modern Dalamud starter plugin scaffold for Final Fantasy XIV focused on FATE w
 6. When XIVLauncher is installed under `%APPDATA%/XIVLauncher`, plugin builds also copy `iFate.dll`, `iFate.deps.json`, and `iFate.json` into `%APPDATA%/XIVLauncher/devPlugins/iFate` so the live dev plugin refreshes with the build output.
 7. Use `/ifate` in game to open the control window.
 
-## Live Presence Telemetry
-1. iFate now includes an opt-in presence heartbeat so you can see active plugin users and their current locations on a shared collector.
-2. In the plugin Controls tab, enable `Publish anonymous live presence to a collector`, then set the collector URL.
-3. Each client uses a persisted anonymous install ID. By default the heartbeat includes world, zone, instance, map coordinates, active automation status, and current FATE context. Exact world coordinates stay off unless you explicitly enable them.
-4. If you set a collector shared secret, the plugin sends it in the `X-iFate-Shared-Secret` header for write requests.
-5. Telemetry is disabled by default. If you do not enable it, nothing is published.
-
 ## GitHub Actions Release Flow
 1. The repo now includes `.github/workflows/release.yml`.
 2. It runs on manual dispatch and on tags named `v*`.

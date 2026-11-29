@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -13,9 +13,9 @@ internal sealed class RoutePlannerService
 {
     private readonly MainWindow mainWindow;
 
-    public RoutePlannerService(ServiceContainer services)
+    public RoutePlannerService(MainWindow mainWindow)
     {
-        this.mainWindow = services.GetRequiredService<MainWindow>();
+        this.mainWindow = mainWindow;
     }
 
     internal const string RoutePlannerStateFile = "route-planner-state.json";
@@ -33,6 +33,7 @@ internal sealed class RoutePlannerService
     internal IReadOnlyList<RoutePlannerZoneSummary> routePlannerZoneSummariesCache = [];
     internal string routePlannerZoneSummariesSignature = string.Empty;
     internal bool routePlannerZoneSummariesRefreshInFlight;
+    private bool routePlannerStateReadFailed;
     internal readonly object routePlannerZoneSummariesGate = new();
 
     internal sealed class RoutePlannerZoneProgress
@@ -117,21 +118,26 @@ internal sealed class RoutePlannerService
             var loaded = JsonSerializer.Deserialize<RoutePlannerState>(json);
             if (loaded is null)
             {
-                return;
+                throw new InvalidDataException("Route planner state contains null.");
             }
 
             loaded.ZoneProgress ??= new Dictionary<string, RoutePlannerZoneProgress>(StringComparer.OrdinalIgnoreCase);
+            loaded.ZoneProgress = loaded.ZoneProgress.Where(pair => pair.Value is not null)
+                .GroupBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.First().Value, StringComparer.OrdinalIgnoreCase);
             loaded.Log ??= [];
             this.routePlannerState = loaded;
         }
-        catch
+        catch (Exception ex)
         {
+            this.routePlannerStateReadFailed = true;
+            this.mainWindow.pluginLog?.Warning(ex, "Route planner state could not be loaded; preserving the original file and disabling writes for this session.");
         }
     }
 
     internal void SaveRoutePlannerState()
     {
-        if (this.routePlannerState is null)
+        if (this.routePlannerState is null || this.routePlannerStateReadFailed)
         {
             return;
         }
@@ -142,10 +148,11 @@ internal sealed class RoutePlannerService
             Directory.CreateDirectory(configDir);
             var path = this.GetRoutePlannerStatePath();
             var options = new JsonSerializerOptions { WriteIndented = true };
-            File.WriteAllText(path, JsonSerializer.Serialize(this.routePlannerState, options));
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(this.routePlannerState, options));
         }
-        catch
+        catch (Exception ex)
         {
+            this.mainWindow.pluginLog?.Warning(ex, "Route planner state could not be saved.");
         }
     }
 
@@ -236,11 +243,13 @@ internal sealed class RoutePlannerService
         var signature = string.Join('|', this.mainWindow.visibleFates
             .Select(f => $"{f.TerritoryTypeRowId}:{f.Key}:{f.ProgressPercent:0}:{f.TimeRemainingSeconds}")
             .OrderBy(static x => x, StringComparer.Ordinal));
+        signature += $"|boss={this.routePlannerPrioritizeBoss}|zone={this.mainWindow.clientState.TerritoryType}|"
+            + string.Join('|', this.routePlannerState.ZoneProgress.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(pair => $"{pair.Key}:{pair.Value.Completed}:{pair.Value.ManualSkips}"));
 
         lock (this.routePlannerZoneSummariesGate)
         {
-            if (string.Equals(this.routePlannerZoneSummariesSignature, signature, StringComparison.Ordinal)
-                && this.routePlannerZoneSummariesCache.Count > 0)
+            if (string.Equals(this.routePlannerZoneSummariesSignature, signature, StringComparison.Ordinal))
             {
                 return this.routePlannerZoneSummariesCache;
             }
@@ -334,23 +343,6 @@ internal sealed class RoutePlannerService
         return progress;
     }
 
-    internal int ComputeRoutePlannerZoneScore(
-        int liveFates,
-        int bossLive,
-        int bonusLive,
-        int farmLive,
-        int completed,
-        int manualSkips)
-    {
-        var bossWeight = this.routePlannerPrioritizeBoss ? 140 : 110;
-        return (liveFates * 18)
-            + (bossLive * bossWeight)
-            + (bonusLive * 35)
-            + (farmLive * 30)
-            - (completed * 10)
-            - (manualSkips * 6);
-    }
-
     internal IReadOnlyList<RoutePlannerCandidate> BuildRoutePlannerCandidates()
     {
         var zoneSummaries = this.BuildRoutePlannerZoneSummaries();
@@ -359,7 +351,7 @@ internal sealed class RoutePlannerService
             return [];
         }
 
-        var zoneRank = new Dictionary<uint, int>();
+        Dictionary<uint, int> zoneRank = [];
         for (var index = 0; index < zoneSummaries.Count; index++)
         {
             zoneRank[zoneSummaries[index].TerritoryTypeRowId] = index;
@@ -368,6 +360,7 @@ internal sealed class RoutePlannerService
         var candidates = new List<RoutePlannerCandidate>(this.mainWindow.visibleFates.Count);
         foreach (var fate in this.mainWindow.visibleFates)
         {
+            if (!fate.CanRoute) continue;
             if (this.routePlannerShowOnlyLive
                 && (fate.TimeRemainingSeconds <= 0 || fate.ProgressPercent >= 100f))
             {
@@ -605,7 +598,7 @@ internal sealed class RoutePlannerService
     internal int ComputeRoutePlannerTravelPenalty(RoutePlannerCandidate from, RoutePlannerCandidate to)
     {
         var sameZone = from.Fate.TerritoryTypeRowId == to.Fate.TerritoryTypeRowId;
-        var distanceDelta = Math.Max(0f, to.Fate.Distance - from.Fate.Distance);
+        var distanceDelta = sameZone ? Vector3.Distance(from.Fate.Position, to.Fate.Position) : 0f;
         var distancePenalty = (int)MathF.Min(90f, distanceDelta * 3.25f);
         if (sameZone)
         {

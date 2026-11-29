@@ -1,4 +1,4 @@
-namespace iFate.Content;
+﻿namespace iFate.Content;
 
 internal static class ArrAtmaCatalog
 {

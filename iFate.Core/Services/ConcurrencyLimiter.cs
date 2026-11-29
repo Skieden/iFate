@@ -26,12 +26,13 @@ public static class ConcurrencyLimiter
 
     public static async Task<IDisposable> AcquireAsync(CancellationToken ct = default)
     {
-        if (limiter is null)
+        var semaphore = Volatile.Read(ref limiter);
+        if (semaphore is null)
         {
             return NullDisposable.Instance;
         }
-        await limiter.WaitAsync(ct).ConfigureAwait(false);
-        return new Releaser(limiter);
+        await semaphore.WaitAsync(ct).ConfigureAwait(false);
+        return new Releaser(semaphore);
     }
 
     private sealed class Releaser : IDisposable

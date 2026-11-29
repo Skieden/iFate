@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using static iFate.Windows.FateDisplayHelpers;
 
 namespace iFate.Windows;
@@ -18,7 +18,9 @@ public sealed partial class MainWindow
             return this.ResolveFateModule(visible);
         }
 
-        return this.ResolveStableFateModule(territoryTypeRowId, fateName, IsLikelyBossFate(fateName));
+        var live = this.GetLiveFateByKey(fateKey);
+        var boss = FateDisplayMath.IsBossObjectiveIcon(live?.GameData.ValueNullable?.Icon ?? 0) || IsLikelyBossFate(fateName);
+        return this.ResolveStableFateModule(territoryTypeRowId, fateName, boss);
     }
 
     private FateModuleResolution ResolveStableFateModule(uint territoryTypeRowId, string fateName, bool isLikelyBoss)
@@ -50,7 +52,7 @@ public sealed partial class MainWindow
 
     private string BuildArrivalAutomationSummary()
     {
-        var parts = new List<string>();
+        List<string> parts = [];
 
         if (this.configuration.AutoAcceptFateDialogs)
         {
@@ -85,30 +87,6 @@ public sealed partial class MainWindow
             NpcFateActionEngineKind.LocateWalkInteract => "Locate, walk, and interact",
             _ => "Manual",
         };
-
-    private FateModuleContext BuildFateModuleContext(
-        string fateKey,
-        uint territoryTypeRowId,
-        string fateName,
-        Vector3 destination,
-        float distance,
-        float progressPercent,
-        long timeRemainingSeconds,
-        bool hasBonus,
-        bool isLikelyBoss,
-        bool isFarmPriority)
-        => new(
-            fateKey,
-            territoryTypeRowId,
-            fateName,
-            TokenizeFateName(fateName),
-            destination,
-            distance,
-            progressPercent,
-            timeRemainingSeconds,
-            hasBonus,
-            isLikelyBoss,
-            isFarmPriority);
 
     private IReadOnlyList<string> TokenizeFateName(string fateName)
     {

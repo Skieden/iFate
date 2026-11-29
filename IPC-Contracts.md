@@ -86,11 +86,11 @@ This document lists known IPC channels, expected signatures, publishers, consume
   - Consumers: `MovementIpc.AbortLifestream`
   - Tests: none
 
-- **BossMod.* (presets / AI / active module queries)**
+- **BossMod.* (presets / rotation presets / active module queries)**
   - Example channels: `BossMod.Presets.SetActive`, `BossMod.Presets.GetActive`, `BossMod.AI.SetPreset`, `BossMod.AI.GetPreset`, `BossMod.HasActiveModule`, `BossMod.ActiveModuleName`
   - Publisher: `BossMod Reborn` plugin
   - Consumers: `BossModIpcClient` (various `Try*` methods)
-  - Tests: many combat tests reference BossMod behaviours (see `Tests/*Combat*.cs`) — coverage focuses on high-level combat flows and telemetry rather than raw IPC invocation tests.
+  - Tests: many combat tests reference BossMod behaviours (see `Tests/*Combat*.cs`) — coverage focuses on high-level combat flows rather than raw IPC invocation tests.
 
 - **RotationSolverReborn.* (dynamic)**
   - Example channels: `RotationSolverReborn.Test`, `RotationSolverReborn.ChangeOperatingMode`
@@ -99,7 +99,6 @@ This document lists known IPC channels, expected signatures, publishers, consume
   - Tests: some combat/backends tests assume mode switching; no direct IPC invocation tests
 
 - **WrathCombo.* (reflection wrapper)**
-  - Telemetry labels: `WrathCombo.RegisterForLease`, `WrathCombo.ReleaseControl`, `WrathCombo.GetAutoRotationState`, `WrathCombo.SetAutoRotationState`, `WrathCombo.SetConfig.<Option>`
   - Publisher: `WrathCombo.API` (external) — accessed via reflection-based wrapper
   - Consumers: `WrathComboIpcClient`
   - Tests: none; client is guarded by `EnsureLoaded()` checks
@@ -111,4 +110,4 @@ Notes and next actions:
 - Current quick gaps: most `vnavmesh` query/invoke channels (NearestPoint, PointOnFloor, PathfindCancelable), `Lifestream.*`, and many BossMod/RotationSolver/WrathCombo invocation flows lack focused unit tests that assert argument/return marshaling.
 - Next recommended tests: add small unit tests for `vnavmesh.Path.MoveTo`, `vnavmesh.Nav.PathfindCancelable` (task-returning), and a BossMod preset set/get roundtrip using the fake subscriber types in `Tests/IpcMocks`.
 
-Generated: automated snapshot by Copilot agent on 2026-05-12
+

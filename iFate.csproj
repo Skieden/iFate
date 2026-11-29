@@ -1,4 +1,5 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <ItemGroup><EmbeddedResource Include="CHANGELOG.md" LogicalName="iFate.ReleaseNotes" /><EmbeddedResource Include="Resources/FarmingLanguages/*.json" /><EmbeddedResource Include="Resources/Notices/*.txt" /><None Update="Resources/Notices/*.txt" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
@@ -16,19 +17,20 @@
     <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
     <AssemblyName>iFate</AssemblyName>
     <RootNamespace>iFate</RootNamespace>
-    <Version>0.2.6-beta</Version>
+    <Version>1.9.0-beta</Version>
     <Author>Shi</Author>
     <Name>iFate</Name>
     <InternalName>iFate</InternalName>
-    <AssemblyVersion>0.2.6.0</AssemblyVersion>
-    <Description>A modern Dalamud FATE companion focused on discovery, routing, and zone awareness.</Description>
+    <AssemblyVersion>1.9.0.0</AssemblyVersion>
+    <Description>FATE routing, target pursuit, RSR combat coordination, companion upkeep and zone progression in one workspace.</Description>
     <Punchline>Track FATE activity with a cleaner in-game workflow.</Punchline>
-    <RepoUrl>https://example.com/replace-with-your-repo</RepoUrl>
+    <RepoUrl>https://github.com/Skieden/iFate</RepoUrl>
     <Tags>fate;tracker;ui;open-world</Tags>
     <CategoryTags>ui</CategoryTags>
     <DalamudApiLevel>15</DalamudApiLevel>
     <CanUnloadAsync>true</CanUnloadAsync>
     <AcceptsFeedback>true</AcceptsFeedback>
+    <Changelog>Fix aetheryte coordinates and teleport arrival checks; stop owned paths before casting, prevent duplicate teleport dispatch, bound stalled navigation, preserve journal records without Base64 exception storms, and fix installer packaging/helper lifecycle. Retain release history.</Changelog>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
   <PropertyGroup Condition="'$(APPDATA)' != ''">
@@ -119,74 +121,27 @@
     <Error Text="Dalamud dependencies were not found. Set DALAMUD_HOME to a Dalamud API 15 directory containing Dalamud.dll, FFXIVClientStructs.dll, Lumina.dll, and the related runtime assemblies before building iFate.csproj. Core/runtime/test projects can still build without this." />
   </Target>
   <ItemGroup>
-    <PackageReference Update="DotNet.ReproducibleBuilds" Version="2.0.2" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="7.0.0" />
+    <PackageReference Update="DotNet.ReproducibleBuilds" Version="2.0.5" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="iFate.Core\iFate.Core.csproj" />
     <ProjectReference Include="iFate.Runtime\iFate.Runtime.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="images\icon.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="assets\ifate-icon.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
   <ItemGroup>
-    <Compile Remove="Services\IIpcProvider.cs" />
-    <Compile Remove="Services\INavMovementIpc.cs" />
-    <Compile Remove="Services\IPluginLogProxy.cs" />
-    <Compile Remove="Services\IpcResult.cs" />
-    <Compile Remove="Services\NavigationRecovery.cs" />
-    <Compile Remove="Services\VectorExtensions.cs" />
-    <Compile Remove="Services\DefaultPluginLogAdapter.cs" />
-    <Compile Remove="Services\PostFateMountManager.cs" />
-    <Compile Remove="Services\RuntimeDiagnostics.cs" />
-    <Compile Remove="Services\ConcurrencyLimiter.cs" />
-    <Compile Remove="Services\TelemetryEncryption.cs" />
-    <Compile Remove="Services\ITeleportController.cs" />
-    <Compile Remove="Services\TelepoAdapter.cs" />
-    <Compile Remove="Services\IpcTelemetry.cs" />
-    <Compile Remove="Services\ActivityJournal.cs" />
-    <Compile Remove="Services\Persistence\CombatTelemetryStore.cs" />
-    <Compile Remove="Services\Persistence\CombatLearningStore.cs" />
-    <Compile Remove="Services\PublicTeleportTypes.cs" />
-    <Compile Remove="Services\TeleportState.cs" />
-    <Compile Remove="Services\TeleportOrchestrator.cs" />
-    <Compile Remove="Services\TeleportManager.cs" />
-    <Compile Remove="Services\TeleportController.cs" />
-    <Compile Remove="Services\LeveAutomationHelper.cs" />
-    <Compile Remove="Services\DefaultIpcProvider.cs" />
-    <Compile Remove="Services\IpcSubscriberHelper.cs" />
-    <Compile Remove="Services\WrathComboIpcClient.cs" />
-    <Compile Remove="Services\Combat\CombatBackendKind.cs" />
-    <Compile Remove="Services\Combat\CombatBackendCapability.cs" />
-    <Compile Remove="Services\Combat\CombatBackendInstallation.cs" />
-    <Compile Remove="Services\Combat\CombatBackendStatus.cs" />
-    <Compile Remove="Services\Combat\CombatBackendInvocationKind.cs" />
     <Compile Remove="iFate.Core\**\*.cs" />
     <Compile Remove="iFate.Runtime\**\*.cs" />
     <Compile Remove="iFate.Runtime.DevStubs\**\*.cs" />
     <Compile Remove="_upstream_questionable\**\*.cs" />
   </ItemGroup>
-  <Target Name="DeployDalamudDevPlugin" AfterTargets="Build" DependsOnTargets="DefaultDalamudPackagerDebug;DefaultDalamudPackagerRelease" Condition="'$(RunDalamudPackager)' == 'true' and '$(DalamudDevPluginDir)' != '' and Exists('$(DalamudDevPluginRoot)')">
-    <MakeDir Directories="$(DalamudDevPluginDir)" />
-    <ItemGroup>
-      <DalamudDevPluginPayload Include="$(OutputPath)$(AssemblyName).dll" Condition="Exists('$(OutputPath)$(AssemblyName).dll')" />
-      <DalamudDevPluginPayload Include="$(OutputPath)$(AssemblyName).deps.json" Condition="Exists('$(OutputPath)$(AssemblyName).deps.json')" />
-      <DalamudDevPluginPayload Include="$(OutputPath)$(InternalName).json" Condition="Exists('$(OutputPath)$(InternalName).json')" />
-    </ItemGroup>
-    <ItemGroup>
-      <Compile Include="Services\INavMovementIpc.cs" />
-      <Compile Include="Services\NavMovementIpcAdapter.cs" />
-      <Compile Include="Services\NavigationRecovery.cs" />
-    </ItemGroup>
-    <Copy SourceFiles="@(DalamudDevPluginPayload)" DestinationFolder="$(DalamudDevPluginDir)" SkipUnchangedFiles="false" Condition="'@(DalamudDevPluginPayload)' != ''" />
-  </Target>
-  <!--
-    Dev convenience: always copy only the built plugin DLL into the Dalamud dev plugin directory
-    when `$(DalamudDevPluginDir)` is defined. This ensures the dev install is updated on every build.
-  -->
-  <Target Name="CopyDllToDalamudDev" AfterTargets="Build" Condition="'$(DalamudDevPluginDir)' != ''">
+  <!-- Dev deployment is explicit: ordinary builds never update a live plugin folder. -->
+  <Target Name="CopyDllToDalamudDev" AfterTargets="Build" Condition="'$(EnableDalamudDevDeployment)' == 'true' and '$(DalamudDevPluginDir)' != ''">
     <Message Text="Copying iFate dev payload to $(DalamudDevPluginDir)" Importance="High" />
     <MakeDir Directories="$(DalamudDevPluginDir)" Condition="!Exists('$(DalamudDevPluginDir)')" />
     <ItemGroup>
@@ -199,11 +154,21 @@
     <Copy SourceFiles="@(DevPayload)" DestinationFolder="$(DalamudDevPluginDir)" SkipUnchangedFiles="false" Condition="'@(DevPayload)' != ''" />
   </Target>
   <!-- Exclude development-only source trees from the plugin build. -->
+  <Target Name="IncludeLocalPluginIcon" AfterTargets="DefaultDalamudPackagerRelease" Condition="Exists('$(OutputPath)iFate/latest.zip')">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/scripts/include-plugin-icon.ps1&quot; -PackagePath &quot;$(MSBuildProjectDirectory)/$(OutputPath)iFate/latest.zip&quot; -IconPath &quot;$(MSBuildProjectDirectory)/images/icon.png&quot;" />
+  </Target>
   <ItemGroup>
     <Compile Remove="_upstream_questionable\**\*.cs" />
     <Compile Remove="gbr_decompiled\**\*.cs" />
     <Compile Remove="third_party_sources\**\*.cs" />
     <Compile Remove="Tests\**\*.cs" />
     <Compile Remove="Tests.Core\**\*.cs" />
+    <Compile Remove="installer\**\*.cs" />
+    <Compile Remove="artifacts\**\*.cs;backups\**\*.cs" />
   </ItemGroup>
 </Project>
+
+
+
+
+

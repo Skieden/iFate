@@ -1,6 +1,6 @@
-using System;
-using Xunit;
+﻿using System;
 using iFate.Services;
+using Xunit;
 
 namespace iFate.Tests.IpcMocks
 {

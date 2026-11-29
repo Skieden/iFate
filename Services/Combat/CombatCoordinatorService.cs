@@ -89,7 +89,7 @@ internal sealed class CombatCoordinatorService
         {
             CombatEngineKind.AdaptiveHybrid => "iFate Adaptive",
             CombatEngineKind.InternalTactical => "iFate Internal",
-            CombatEngineKind.BossModReborn => "BossMod Reborn",
+            CombatEngineKind.BossModReborn => "BossMod",
             CombatEngineKind.WrathCombo => "Wrath Combo",
             CombatEngineKind.RotationSolverReborn => "Rotation Solver Reborn",
             _ => "Manual",
@@ -146,10 +146,7 @@ internal sealed class CombatCoordinatorService
 
     public IReadOnlyList<CombatBackendInvocationPlan> BuildBossModFallbackSequence(bool holdRotationSolverActivation)
     {
-        var plans = new List<CombatBackendInvocationPlan>(3)
-        {
-            this.BuildBackendInvocationPlan(CombatEngineKind.InternalTactical, allowOverride: true),
-        };
+        List<CombatBackendInvocationPlan> plans = [];
 
         if (!holdRotationSolverActivation)
         {

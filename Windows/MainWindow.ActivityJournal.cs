@@ -1,4 +1,4 @@
-using Dalamud.Bindings.ImGui;
+﻿using Dalamud.Bindings.ImGui;
 using iFate.Services;
 
 namespace iFate.Windows;
@@ -12,9 +12,6 @@ public sealed partial class MainWindow
 
     private void RecordAutomatedActivity(string area, string action, string? detail = null, string? fateKey = null, string? fateName = null)
         => this.RecordActivity(ActivityJournalOrigin.Automated, area, action, detail, fateKey, fateName);
-
-    private void RecordSystemActivity(string area, string action, string? detail = null, string? fateKey = null, string? fateName = null)
-        => this.RecordActivity(ActivityJournalOrigin.System, area, action, detail, fateKey, fateName);
 
     internal void RecordActivity(ActivityJournalOrigin origin, string area, string action, string? detail = null, string? fateKey = null, string? fateName = null)
     {

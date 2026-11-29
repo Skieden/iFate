@@ -67,7 +67,7 @@ public sealed partial class MainWindow
         {
             var recentWindow = TimeSpan.FromMinutes(30);
             var cutoff = DateTime.UtcNow - recentWindow;
-            var activity = this.activityJournal.GetSnapshot();
+            var activity = this.activityJournal.GetSnapshot().Where(entry => entry.TimestampUtc >= cutoff).ToArray();
             var recentAttempts = activity.Count(e => string.Equals(e.Action, "MovementRecoveryAttempt", StringComparison.Ordinal));
             var recentSucceeded = activity.Count(e => string.Equals(e.Action, "MovementRecoverySucceeded", StringComparison.Ordinal));
             if (recentAttempts > 0 || recentSucceeded > 0)
@@ -158,7 +158,7 @@ public sealed partial class MainWindow
         ImGui.TextColored(overallColor, $"Detected integrations: {integrationCount}/5");
 
         ImGui.TextColored(bossModAvailable ? green : neutral,
-            $"BossMod: {(bossModAvailable ? "Detected" : "Not detected")}  |  Preset {(this.bossModIpc.SupportsPresetControl() ? "Yes" : "No")}  |  AI preset {(this.bossModIpc.SupportsAiPresetControl() ? "Yes" : "No")}  |  Active module {(this.bossModIpc.SupportsActiveModuleQueries() ? "Yes" : "No")}");
+            $"BossMod: {(bossModAvailable ? "Detected" : "Not detected")}  |  Preset {(this.bossModIpc.SupportsPresetControl() ? "Yes" : "No")}  |  Rotation preset {(this.bossModIpc.SupportsRotationPresetControl() ? "Yes" : "No")}  |  Active module {(this.bossModIpc.SupportsActiveModuleQueries() ? "Yes" : "No")}");
 
         ImGui.TextColored(wrathAvailable ? green : neutral,
             $"Wrath Combo: {(wrathAvailable ? "Detected" : "Not detected")}  |  Lease {(this.wrathComboIpc.SupportsLeaseControl() ? "Yes" : "No")}  |  Auto state {(this.wrathComboIpc.SupportsAutoRotationStateControl() ? "Yes" : "No")}  |  Job ready {(this.wrathComboIpc.SupportsJobReadinessControl() ? "Yes" : "No")}");
@@ -189,10 +189,7 @@ public sealed partial class MainWindow
         ImGui.TextColored(vnavmeshAvailable && vnavmeshReady ? green : amber, $"Required: vnavmesh {(vnavmeshAvailable ? (vnavmeshReady ? "ready" : "detected but not ready") : "not detected")}");
         ImGui.TextColored(lifestreamAvailable ? green : amber, $"Recommended: Lifestream {(lifestreamAvailable ? "detected" : "not detected")}");
 
-        var bossModStatus = bossModAvailable ? "detected" : "not detected";
-        var wrathStatus = wrathAvailable ? "detected" : "not detected";
-        var rotationStatus = rotationAvailable ? "detected" : "not detected";
-        ImGui.TextColored((bossModAvailable || wrathAvailable || rotationAvailable) ? green : neutral, $"Optional combat helpers: BossMod {bossModStatus} | Wrath Combo {wrathStatus} | Rotation Solver {rotationStatus}");
+        this.DrawCombatBackendCompatibilitySummary();
 
         var sonarEnabled = this.configuration.EnableSonarRelayIngestion;
         ImGui.TextColored(sonarEnabled ? green : neutral, $"Optional intel feed: Sonar relay {(sonarEnabled ? "enabled in iFate config" : "disabled in iFate config")}");
@@ -200,7 +197,7 @@ public sealed partial class MainWindow
         var conflictRisk = wrathAvailable && rotationAvailable;
         ImGui.TextColored(conflictRisk ? amber : neutral, conflictRisk
             ? "Notes: Wrath Combo and Rotation Solver are both present; keep one primary combat backend profile active per job."
-            : "Notes: No major plugin conflicts detected from current integrations.");
+            : "No simultaneous Wrath Combo / Rotation Solver installation detected.");
     }
 
     private void DrawActivityJournalPanel()
@@ -209,7 +206,7 @@ public sealed partial class MainWindow
         var entries = this.activityJournal.GetSnapshot();
 
         ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Activity journal");
-        ImGui.TextWrapped("Manual interventions, automation stage changes, route/status updates, mapped-completion work, and mirrored trace/diagnostic details are recorded here and appended to the session journal file. Entries older than 12 hours are filtered out and pruned automatically.");
+        ImGui.TextWrapped($"Manual interventions, automation stage changes, route/status updates, mapped-completion work, and mirrored trace/diagnostic details are recorded here and appended to the session journal file. Entries older than {this.configuration.ActivityJournalRetentionHours} hours are filtered out and pruned automatically.");
 
         var summaryColor = summary.ManualCount > 0
             ? GetActivityOriginColor(ActivityJournalOrigin.Manual)
@@ -329,17 +326,10 @@ public sealed partial class MainWindow
 
         var healthLevel = "Healthy";
         var healthColor = green;
-        if (retryPending || (this.presenceTelemetryService is { } p && p.GetStatus().Enabled && !p.GetStatus().PublishedOnline))
+        if (retryPending)
         {
             healthLevel = "Degraded";
             healthColor = amber;
-        }
-
-        if ((this.presenceTelemetryService is { } p2 && !string.IsNullOrWhiteSpace(p2.GetStatus().LastError))
-            || (this.sightingsTelemetryService is { } s2 && !string.IsNullOrWhiteSpace(s2.GetFlushStatus().LastFlushError)))
-        {
-            healthLevel = "Unhealthy";
-            healthColor = red;
         }
 
         ImGui.TextColored(healthColor, $"Overall health: {healthLevel}");
@@ -359,52 +349,6 @@ public sealed partial class MainWindow
                 ? $"Backoff: retry in {retrySeconds:0.0}s (attempt {this.MovementAutomation.deferredRouteRetryCount})"
                 : "Backoff: no deferred retry pending.");
 
-        if (this.presenceTelemetryService is { } presenceService)
-        {
-            var status = presenceService.GetStatus();
-            var presenceColor = !string.IsNullOrWhiteSpace(status.LastError)
-                ? red
-                : status.PublishedOnline
-                    ? green
-                    : status.Enabled && status.CollectorConfigured
-                        ? amber
-                        : neutral;
-            ImGui.TextColored(presenceColor, $"Presence: {status.Status}");
-
-            if (status.LastSuccessUtc is { } successUtc)
-            {
-                ImGui.TextColored(neutral, $"Presence last success: {FormatPresenceTelemetryAge(successUtc)} ago");
-            }
-            else if (status.LastAttemptUtc is { } attemptUtc)
-            {
-                ImGui.TextColored(neutral, $"Presence last attempt: {FormatPresenceTelemetryAge(attemptUtc)} ago");
-            }
-        }
-
-        if (this.sightingsTelemetryService is { } sightingsService)
-        {
-            var flush = sightingsService.GetFlushStatus();
-            var queueColor = flush.QueueLength == 0
-                ? green
-                : flush.QueueLength < flush.FlushThreshold
-                    ? amber
-                    : red;
-            var flushColor = flush.FlushInProgress ? amber : neutral;
-
-            ImGui.TextColored(queueColor, $"Sightings queue: {flush.QueueLength} item{(flush.QueueLength == 1 ? string.Empty : "s")} (threshold {flush.FlushThreshold})");
-            ImGui.TextColored(flushColor, $"Sightings flush: {(flush.FlushInProgress ? "In progress" : "Idle")}");
-            ImGui.TextColored(neutral, $"Sightings totals: enqueued {flush.TotalEnqueued} | publish failures {flush.TotalPublishFailures} | requeues {flush.TotalRequeues} | persist failures {flush.TotalPersistFailures}");
-
-            if (flush.LastFlushSuccessUtc != DateTime.MinValue)
-            {
-                ImGui.TextColored(neutral, $"Sightings last flush success: {FormatPresenceTelemetryAge(flush.LastFlushSuccessUtc)} ago");
-            }
-
-            if (!string.IsNullOrWhiteSpace(flush.LastFlushError))
-            {
-                ImGui.TextColored(red, $"Sightings last flush error: {flush.LastFlushError}");
-            }
-        }
     }
 
     private string BuildRuntimeHealthSnapshotText(
@@ -425,42 +369,6 @@ public sealed partial class MainWindow
                 ? $"Backoff: retry in {retrySeconds:0.0}s (attempt {this.MovementAutomation.deferredRouteRetryCount})"
                 : "Backoff: none",
         };
-
-        if (this.presenceTelemetryService is { } presenceService)
-        {
-            var status = presenceService.GetStatus();
-            lines.Add($"Presence: {status.Status}");
-            if (status.LastSuccessUtc is { } successUtc)
-            {
-                lines.Add($"Presence last success: {FormatPresenceTelemetryAge(successUtc)} ago");
-            }
-            else if (status.LastAttemptUtc is { } attemptUtc)
-            {
-                lines.Add($"Presence last attempt: {FormatPresenceTelemetryAge(attemptUtc)} ago");
-            }
-
-            if (!string.IsNullOrWhiteSpace(status.LastError))
-            {
-                lines.Add($"Presence error: {status.LastError}");
-            }
-        }
-
-        if (this.sightingsTelemetryService is { } sightingsService)
-        {
-            var flush = sightingsService.GetFlushStatus();
-            lines.Add($"Sightings queue: {flush.QueueLength} (threshold {flush.FlushThreshold})");
-            lines.Add($"Sightings flush: {(flush.FlushInProgress ? "In progress" : "Idle")}");
-            lines.Add($"Sightings totals: enqueued {flush.TotalEnqueued} | publish failures {flush.TotalPublishFailures} | requeues {flush.TotalRequeues} | persist failures {flush.TotalPersistFailures}");
-            if (flush.LastFlushSuccessUtc != DateTime.MinValue)
-            {
-                lines.Add($"Sightings last flush success: {FormatPresenceTelemetryAge(flush.LastFlushSuccessUtc)} ago");
-            }
-
-            if (!string.IsNullOrWhiteSpace(flush.LastFlushError))
-            {
-                lines.Add($"Sightings flush error: {flush.LastFlushError}");
-            }
-        }
 
         return string.Join(Environment.NewLine, lines);
     }

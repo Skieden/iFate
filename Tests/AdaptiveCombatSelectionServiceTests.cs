@@ -1,4 +1,4 @@
-using iFate;
+﻿using iFate;
 using iFate.Services.Combat;
 using Xunit;
 

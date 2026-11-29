@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Threading;
@@ -15,22 +15,29 @@ namespace iFate.Tests.IpcMocks
             var start = new Vector3(1f, 2f, 3f);
             var end = new Vector3(4f, 5f, 6f);
             var called = false;
+            var receivedFlying = false;
+            CancellationToken receivedToken = default;
 
             var subscriber = new PathfindCancelableSubscriber((s, e, f, ct) =>
             {
                 called = true;
+                receivedFlying = f;
+                receivedToken = ct;
                 var list = new List<Vector3> { s, e };
                 return Task.FromResult(list);
             });
 
             var provider = new LocalProvider(subscriber, "vnavmesh.Nav.PathfindCancelable");
             var mi = new iFate.MovementIpc(provider, null);
+            using var cancellationSource = new CancellationTokenSource();
 
-            var task = mi.PathfindCancelable(start, end, true, CancellationToken.None);
+            var task = mi.PathfindCancelable(start, end, true, cancellationSource.Token);
             Assert.NotNull(task);
             var result = await task!;
 
             Assert.True(called);
+            Assert.True(receivedFlying);
+            Assert.Equal(cancellationSource.Token, receivedToken);
             Assert.Equal(2, result.Count);
             Assert.Equal(start, result[0]);
             Assert.Equal(end, result[1]);

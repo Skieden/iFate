@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 
 namespace iFate.Services.Combat;
 
@@ -8,16 +8,21 @@ namespace iFate.Services.Combat;
 /// </summary>
 internal sealed class SafeZoneCache
 {
+    private const int MaximumEntries = 2048;
     private readonly Dictionary<(long, long), SafeZoneCacheEntry> cache = new();
     private readonly float cellSize;
     private readonly TimeSpan entryLifetime;
+    private readonly Func<DateTime> utcNow;
     private Vector3 lastPlayerPosition = Vector3.Zero;
     private DateTime lastInvalidationCheck = DateTime.MinValue;
 
-    public SafeZoneCache(float cellSize = 2.0f, float entryLifetimeSeconds = 1.0f)
+    public SafeZoneCache(float cellSize = 2.0f, float entryLifetimeSeconds = 1.0f, Func<DateTime>? utcNow = null)
     {
+        if (!float.IsFinite(cellSize) || cellSize <= 0) throw new ArgumentOutOfRangeException(nameof(cellSize));
+        if (!float.IsFinite(entryLifetimeSeconds) || entryLifetimeSeconds <= 0) throw new ArgumentOutOfRangeException(nameof(entryLifetimeSeconds));
         this.cellSize = cellSize;
         this.entryLifetime = TimeSpan.FromSeconds(entryLifetimeSeconds);
+        this.utcNow = utcNow ?? (() => DateTime.UtcNow);
     }
 
     /// <summary>
@@ -38,12 +43,13 @@ internal sealed class SafeZoneCache
         dangerValue = 0f;
         var key = GetCellKey(position, this.cellSize);
 
-        if (this.cache.TryGetValue(key, out var entry) && entry.IsValid)
+        if (this.cache.TryGetValue(key, out var entry) && this.utcNow() - entry.ComputedAt < this.entryLifetime)
         {
             dangerValue = entry.DangerValue;
             return true;
         }
 
+        this.cache.Remove(key);
         return false;
     }
 
@@ -52,12 +58,19 @@ internal sealed class SafeZoneCache
     /// </summary>
     public void CacheDangerValue(Vector3 position, float dangerValue)
     {
+        if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z) || !float.IsFinite(dangerValue)) return;
         var key = GetCellKey(position, this.cellSize);
+        if (this.cache.Count >= MaximumEntries)
+        {
+            this.InvalidateStaleEntries();
+            if (this.cache.Count >= MaximumEntries && !this.cache.ContainsKey(key))
+                this.cache.Remove(this.cache.MinBy(entry => entry.Value.ComputedAt).Key);
+        }
         this.cache[key] = new SafeZoneCacheEntry
         {
             Position = position,
             DangerValue = dangerValue,
-            ComputedAt = DateTime.UtcNow
+            ComputedAt = this.utcNow()
         };
     }
 
@@ -79,13 +92,14 @@ internal sealed class SafeZoneCache
     /// </summary>
     public void Update(Vector3 playerPosition, bool forceInvalidate = false)
     {
-        var now = DateTime.UtcNow;
+        var now = this.utcNow();
 
         // Throttle invalidation checks
         if ((now - this.lastInvalidationCheck).TotalMilliseconds < 100 && !forceInvalidate)
             return;
 
         this.lastInvalidationCheck = now;
+        this.InvalidateStaleEntries();
 
         // Invalidate if player moved significantly (increased from 1.0f to 2.0f)
         var playerMoved = Vector3.DistanceSquared(playerPosition, this.lastPlayerPosition) > 4.0f;
@@ -102,7 +116,7 @@ internal sealed class SafeZoneCache
     public void InvalidateNear(Vector3 position, float radius)
     {
         var radiusSquared = radius * radius;
-        var keysToRemove = new List<(long, long)>();
+        List<(long, long)> keysToRemove = [];
 
         foreach (var kvp in this.cache)
         {
@@ -133,7 +147,8 @@ internal sealed class SafeZoneCache
     public CacheStatistics GetStatistics()
     {
         var total = this.cache.Count;
-        var valid = this.cache.Values.Count(e => e.IsValid);
+        var now = this.utcNow();
+        var valid = this.cache.Values.Count(e => now - e.ComputedAt < this.entryLifetime);
         var hitRate = total > 0 ? (float)valid / total : 0f;
 
         return new CacheStatistics(total, valid, hitRate);
@@ -141,9 +156,9 @@ internal sealed class SafeZoneCache
 
     private void InvalidateStaleEntries()
     {
-        var now = DateTime.UtcNow;
+        var now = this.utcNow();
         var staleKeys = this.cache
-            .Where(kvp => now - kvp.Value.ComputedAt > this.entryLifetime)
+            .Where(kvp => now - kvp.Value.ComputedAt >= this.entryLifetime)
             .Select(kvp => kvp.Key)
             .ToList();
 

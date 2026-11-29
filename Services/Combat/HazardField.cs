@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Plugin.Services;
 
@@ -140,7 +140,7 @@ internal sealed class HazardField
         IEnumerable<IBattleChara> nearbyTargets,
         float predictionWindow)
     {
-        var hazards = new List<HazardSnapshot>();
+        List<HazardSnapshot> hazards = [];
         var localPlayer = this.objectTable.LocalPlayer;
         var localPlayerId = localPlayer?.GameObjectId ?? 0;
 
@@ -157,8 +157,8 @@ internal sealed class HazardField
                 }
             }
 
-            // TODO: Add ground effect detection
-            // TODO: Add cast prediction based on recent history
+            // Known limitation: this hazard field currently models active casts only.
+            // Ground effects and history-based cast prediction require action/map data that is not wired here yet.
         }
 
         return hazards;
@@ -175,8 +175,7 @@ internal sealed class HazardField
         var actionId = target.CastActionId;
         var isTargetingPlayer = target.CastTargetObjectId == localPlayerId;
 
-        // Determine shape based on action ID ranges or known patterns
-        // This is simplified - would need action data for accurate shapes
+        // Heuristic fallback until action data is available for exact telegraph shapes.
         var shape = GuessHazardShape(actionId);
         var radius = GuessHazardRadius(actionId);
 
@@ -185,7 +184,7 @@ internal sealed class HazardField
         if (target.CastTargetObjectId != 0)
         {
             var castTarget = this.objectTable.SearchById(target.CastTargetObjectId);
-            if (castTarget != null)
+            if (castTarget is not null)
             {
                 targetLocation = castTarget.Position;
             }
@@ -231,21 +230,21 @@ internal sealed class HazardField
 
     private static float CalculateConeDistance(Vector3 position, HazardSnapshot hazard)
     {
-        // Simplified - would need proper cone intersection
+        // Heuristic fallback until cast rotation and cone angle data are available.
         var distToOrigin = Vector3.Distance(position, hazard.Origin);
         return distToOrigin - hazard.Radius;
     }
 
     private static float CalculateLineDistance(Vector3 position, HazardSnapshot hazard)
     {
-        // Simplified - would need proper line segment distance
+        // Heuristic fallback until cast rotation and line width data are available.
         var distToOrigin = Vector3.Distance(position, hazard.Origin);
         return distToOrigin - hazard.Radius;
     }
 
     private static HazardShape GuessHazardShape(uint actionId)
     {
-        // Simplified heuristics - would need action database
+        // Heuristic fallback until action data is available for exact telegraph shapes.
         return actionId switch
         {
             > 10000 => HazardShape.Circle, // Most enemy casts are circles

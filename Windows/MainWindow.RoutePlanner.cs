@@ -1,4 +1,4 @@
-using System;
+﻿﻿using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -122,34 +122,32 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (!ImGui.BeginChild("RoutePlannerService.RoutePlannerZoneSummaryChild", new Vector2(0, 340f), true))
+        if (ImGui.BeginChild("RoutePlannerService.RoutePlannerZoneSummaryChild", new Vector2(0, 340f), true))
         {
-            return;
-        }
-
-        foreach (var summary in zoneSummaries)
-        {
-            var isCurrent = string.Equals(this.RoutePlanner.routePlannerState?.CurrentZoneName, summary.ZoneName, StringComparison.OrdinalIgnoreCase);
-            var zoneColor = isCurrent ? new Vector4(0.44f, 0.86f, 0.58f, 1f) : new Vector4(0.92f, 0.92f, 0.92f, 1f);
-            ImGui.TextColored(zoneColor, isCurrent ? $"{summary.ZoneName} (planner current)" : summary.ZoneName);
-            ImGui.TextColored(
-                GetRoutePlannerScoreColor(summary.ZoneScore),
-                $"Score {summary.ZoneScore}  |  Live {summary.LiveFates}/{summary.TotalFates}  |  Boss {summary.BossLive}  |  Bonus {summary.BonusLive}  |  Farm {summary.FarmLive}");
-            ImGui.TextColored(
-                new Vector4(0.68f, 0.68f, 0.74f, 1f),
-                $"Completed {summary.Completed}  |  Manual skips {summary.ManualSkips}");
-
-            if (ImGui.SmallButton($"Set current##RoutePlannerZoneSet_{summary.TerritoryTypeRowId}"))
+            foreach (var summary in zoneSummaries)
             {
-                this.RoutePlanner.routePlannerState!.CurrentZoneName = summary.ZoneName;
-                this.RoutePlanner.routePlannerSelectedZoneName = summary.ZoneName;
-                this.configuration.PlannerCurrentZoneId = summary.TerritoryTypeRowId.ToString();
-                this.configuration.Save();
-                this.RoutePlanner.AddRoutePlannerLog($"Planner zone set to {summary.ZoneName}.");
-                this.RoutePlanner.SaveRoutePlannerState();
-            }
+                var isCurrent = string.Equals(this.RoutePlanner.routePlannerState?.CurrentZoneName, summary.ZoneName, StringComparison.OrdinalIgnoreCase);
+                var zoneColor = isCurrent ? new Vector4(0.44f, 0.86f, 0.58f, 1f) : new Vector4(0.92f, 0.92f, 0.92f, 1f);
+                ImGui.TextColored(zoneColor, isCurrent ? $"{summary.ZoneName} (planner current)" : summary.ZoneName);
+                ImGui.TextColored(
+                    GetRoutePlannerScoreColor(summary.ZoneScore),
+                    $"Score {summary.ZoneScore}  |  Live {summary.LiveFates}/{summary.TotalFates}  |  Boss {summary.BossLive}  |  Bonus {summary.BonusLive}  |  Farm {summary.FarmLive}");
+                ImGui.TextColored(
+                    new Vector4(0.68f, 0.68f, 0.74f, 1f),
+                    $"Completed {summary.Completed}  |  Manual skips {summary.ManualSkips}");
 
-            ImGui.Separator();
+                if (ImGui.SmallButton($"Set current##RoutePlannerZoneSet_{summary.TerritoryTypeRowId}"))
+                {
+                    this.RoutePlanner.routePlannerState!.CurrentZoneName = summary.ZoneName;
+                    this.RoutePlanner.routePlannerSelectedZoneName = summary.ZoneName;
+                    this.configuration.PlannerCurrentZoneId = summary.TerritoryTypeRowId.ToString();
+                    this.configuration.Save();
+                    this.RoutePlanner.AddRoutePlannerLog($"Planner zone set to {summary.ZoneName}.");
+                    this.RoutePlanner.SaveRoutePlannerState();
+                }
+
+                ImGui.Separator();
+            }
         }
 
         ImGui.EndChild();
@@ -164,95 +162,93 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (!ImGui.BeginChild("RoutePlannerCandidatesChild", new Vector2(0, 340f), true))
+        if (ImGui.BeginChild("RoutePlannerCandidatesChild", new Vector2(0, 340f), true))
         {
-            return;
-        }
-
-        var maxRows = Math.Min(40, candidates.Count);
-        for (var index = 0; index < maxRows; index++)
-        {
-            var candidate = candidates[index];
-            var fate = candidate.Fate;
-            var zoneName = this.GetZoneName(fate.TerritoryTypeRowId) ?? fate.ZoneName;
-            var rowColor = index == 0
-                ? new Vector4(0.44f, 0.86f, 0.58f, 1f)
-                : new Vector4(0.92f, 0.92f, 0.92f, 1f);
-            ImGui.TextColored(rowColor, $"#{index + 1}  {fate.Name}");
-            ImGui.TextColored(
-                GetRoutePlannerScoreColor(candidate.Score),
-                $"{zoneName}  |  score {candidate.Score}  |  {fate.ProgressLabel}  |  {fate.TimeRemainingLabel}  |  {fate.DistanceLabel}");
-            ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), candidate.Reason);
-
-            if (ImGui.SmallButton($"Track##RoutePlannerTrack_{fate.Key}_{index}"))
+            var maxRows = Math.Min(40, candidates.Count);
+            for (var index = 0; index < maxRows; index++)
             {
-                this.SelectTrackedFate(
-                    fate,
-                    ActivityJournalOrigin.Manual,
-                    "Route planner",
-                    "Tracked FATE from redesigned planner");
-                this.RoutePlanner.AddRoutePlannerLog($"Tracked {fate.Name} ({zoneName}).");
-                this.RoutePlanner.SaveRoutePlannerState();
-            }
+                var candidate = candidates[index];
+                var fate = candidate.Fate;
+                var zoneName = this.GetZoneName(fate.TerritoryTypeRowId) ?? fate.ZoneName;
+                var rowColor = index == 0
+                    ? new Vector4(0.44f, 0.86f, 0.58f, 1f)
+                    : new Vector4(0.92f, 0.92f, 0.92f, 1f);
+                ImGui.TextColored(rowColor, $"#{index + 1}  {fate.Name}");
+                ImGui.TextColored(
+                    GetRoutePlannerScoreColor(candidate.Score),
+                    $"{zoneName}  |  score {candidate.Score}  |  {fate.ProgressLabel}  |  {fate.TimeRemainingLabel}  |  {fate.DistanceLabel}");
+                ImGui.TextColored(new Vector4(0.84f, 0.76f, 0.50f, 1f), candidate.Reason);
 
-            ImGui.SameLine();
-            if (ImGui.SmallButton($"Complete##RoutePlannerComplete_{fate.Key}_{index}"))
-            {
-                var progress = this.RoutePlanner.GetOrCreateRoutePlannerZoneProgress(zoneName);
-                progress.Completed++;
-                progress.LastUpdatedUtc = DateTime.UtcNow;
-                this.RoutePlanner.AddRoutePlannerLog($"Marked completion in {zoneName}: {fate.Name}.");
-                this.RoutePlanner.SaveRoutePlannerState();
-            }
+                if (ImGui.SmallButton($"Track##RoutePlannerTrack_{fate.Key}_{index}"))
+                {
+                    this.SelectTrackedFate(
+                        fate,
+                        ActivityJournalOrigin.Manual,
+                        "Route planner",
+                        "Tracked FATE from redesigned planner");
+                    this.RoutePlanner.AddRoutePlannerLog($"Tracked {fate.Name} ({zoneName}).");
+                    this.RoutePlanner.SaveRoutePlannerState();
+                }
 
-            ImGui.SameLine();
-            if (ImGui.SmallButton($"Skip##RoutePlannerSkip_{fate.Key}_{index}"))
-            {
-                var progress = this.RoutePlanner.GetOrCreateRoutePlannerZoneProgress(zoneName);
-                progress.ManualSkips++;
-                progress.LastUpdatedUtc = DateTime.UtcNow;
-                this.RoutePlanner.AddRoutePlannerLog($"Skipped {fate.Name} in {zoneName}.");
-                this.RoutePlanner.SaveRoutePlannerState();
-            }
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"Complete##RoutePlannerComplete_{fate.Key}_{index}"))
+                {
+                    var progress = this.RoutePlanner.GetOrCreateRoutePlannerZoneProgress(zoneName);
+                    progress.Completed++;
+                    progress.LastUpdatedUtc = DateTime.UtcNow;
+                    this.RoutePlanner.AddRoutePlannerLog($"Marked completion in {zoneName}: {fate.Name}.");
+                    this.RoutePlanner.SaveRoutePlannerState();
+                }
 
-            ImGui.SameLine();
-            if (candidate.HasMapLink && ImGui.SmallButton($"Map##RoutePlannerMap_{fate.Key}_{index}"))
-            {
-                var mapLink = new MapLinkPayload(
-                    fate.TerritoryTypeRowId,
-                    candidate.MapId,
-                    candidate.MapCoordinates.X,
-                    candidate.MapCoordinates.Y,
-                    0f);
-                this.gameGui.OpenMapWithMapLink(mapLink);
-                this.RoutePlanner.AddRoutePlannerLog($"Opened map for {fate.Name}.");
-                this.RoutePlanner.SaveRoutePlannerState();
-            }
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"Skip##RoutePlannerSkip_{fate.Key}_{index}"))
+                {
+                    var progress = this.RoutePlanner.GetOrCreateRoutePlannerZoneProgress(zoneName);
+                    progress.ManualSkips++;
+                    progress.LastUpdatedUtc = DateTime.UtcNow;
+                    this.RoutePlanner.AddRoutePlannerLog($"Skipped {fate.Name} in {zoneName}.");
+                    this.RoutePlanner.SaveRoutePlannerState();
+                }
 
-            ImGui.SameLine();
-            if (ImGui.SmallButton($"Set zone##RoutePlannerSetZone_{fate.Key}_{index}"))
-            {
-                this.RoutePlanner.routePlannerState!.CurrentZoneName = zoneName;
-                this.RoutePlanner.routePlannerSelectedZoneName = zoneName;
-                this.configuration.PlannerCurrentZoneId = fate.TerritoryTypeRowId.ToString();
-                this.configuration.Save();
-                this.RoutePlanner.AddRoutePlannerLog($"Planner zone set to {zoneName} from candidate.");
-                this.RoutePlanner.SaveRoutePlannerState();
-            }
+                ImGui.SameLine();
+                if (candidate.HasMapLink && ImGui.SmallButton($"Map##RoutePlannerMap_{fate.Key}_{index}"))
+                {
+                    var mapLink = new MapLinkPayload(
+                        fate.TerritoryTypeRowId,
+                        candidate.MapId,
+                        candidate.MapCoordinates.X,
+                        candidate.MapCoordinates.Y,
+                        0f);
+                    this.gameGui.OpenMapWithMapLink(mapLink);
+                    this.RoutePlanner.AddRoutePlannerLog($"Opened map for {fate.Name}.");
+                    this.RoutePlanner.SaveRoutePlannerState();
+                }
 
-            if (this.RoutePlanner.routePlannerAutoSyncPlannerZone
-                && index == 0
-                && !string.Equals(this.RoutePlanner.routePlannerState?.CurrentZoneName, zoneName, StringComparison.OrdinalIgnoreCase))
-            {
-                this.RoutePlanner.routePlannerState!.CurrentZoneName = zoneName;
-                this.RoutePlanner.routePlannerSelectedZoneName = zoneName;
-                this.configuration.PlannerCurrentZoneId = fate.TerritoryTypeRowId.ToString();
-                this.configuration.Save();
-                this.RoutePlanner.AddRoutePlannerLog($"Auto-synced planner zone to {zoneName}.");
-                this.RoutePlanner.SaveRoutePlannerState();
-            }
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"Set zone##RoutePlannerSetZone_{fate.Key}_{index}"))
+                {
+                    this.RoutePlanner.routePlannerState!.CurrentZoneName = zoneName;
+                    this.RoutePlanner.routePlannerSelectedZoneName = zoneName;
+                    this.configuration.PlannerCurrentZoneId = fate.TerritoryTypeRowId.ToString();
+                    this.configuration.Save();
+                    this.RoutePlanner.AddRoutePlannerLog($"Planner zone set to {zoneName} from candidate.");
+                    this.RoutePlanner.SaveRoutePlannerState();
+                }
 
-            ImGui.Separator();
+                if (this.RoutePlanner.routePlannerAutoSyncPlannerZone
+                    && index == 0
+                    && !string.Equals(this.RoutePlanner.routePlannerState?.CurrentZoneName, zoneName, StringComparison.OrdinalIgnoreCase))
+                {
+                    this.RoutePlanner.routePlannerState!.CurrentZoneName = zoneName;
+                    this.RoutePlanner.routePlannerSelectedZoneName = zoneName;
+                    this.configuration.PlannerCurrentZoneId = fate.TerritoryTypeRowId.ToString();
+                    this.configuration.Save();
+                    this.RoutePlanner.AddRoutePlannerLog($"Auto-synced planner zone to {zoneName}.");
+                    this.RoutePlanner.SaveRoutePlannerState();
+                }
+
+                ImGui.Separator();
+            }
         }
 
         ImGui.EndChild();
@@ -267,50 +263,48 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (!ImGui.BeginChild("RoutePlannerRoutePlansChild", new Vector2(0, 240f), true))
+        if (ImGui.BeginChild("RoutePlannerRoutePlansChild", new Vector2(0, 240f), true))
         {
-            return;
-        }
-
-        for (var planIndex = 0; planIndex < plans.Count; planIndex++)
-        {
-            var plan = plans[planIndex];
-            ImGui.TextColored(
-                planIndex == 0 ? new Vector4(0.44f, 0.86f, 0.58f, 1f) : new Vector4(0.92f, 0.92f, 0.92f, 1f),
-                $"Route #{planIndex + 1}: {plan.Summary}");
-
-            for (var stepIndex = 0; stepIndex < plan.Steps.Count; stepIndex++)
+            for (var planIndex = 0; planIndex < plans.Count; planIndex++)
             {
-                var step = plan.Steps[stepIndex];
-                var fate = step.Candidate.Fate;
-                var zoneName = this.GetZoneName(fate.TerritoryTypeRowId) ?? fate.ZoneName;
+                var plan = plans[planIndex];
                 ImGui.TextColored(
-                    new Vector4(0.84f, 0.76f, 0.50f, 1f),
-                    $"  {stepIndex + 1}. {fate.Name} [{zoneName}] score {step.AdjustedScore} (travel -{step.TravelPenalty}, zone -{step.ZonePenalty}, chain +{step.ChainBonus})");
-            }
+                    planIndex == 0 ? new Vector4(0.44f, 0.86f, 0.58f, 1f) : new Vector4(0.92f, 0.92f, 0.92f, 1f),
+                    $"Route #{planIndex + 1}: {plan.Summary}");
 
-            var topStep = plan.Steps[0];
-            if (ImGui.SmallButton($"Track Route Start##RoutePlannerRouteTrack_{planIndex}"))
-            {
-                this.SelectTrackedFate(
-                    topStep.Candidate.Fate,
-                    ActivityJournalOrigin.Manual,
-                    "Route planner",
-                    "Tracked route-start FATE from multi-hop planner");
-                this.RoutePlanner.AddRoutePlannerLog($"Tracked route #{planIndex + 1} start: {topStep.Candidate.Fate.Name}.");
-                this.RoutePlanner.SaveRoutePlannerState();
-            }
+                for (var stepIndex = 0; stepIndex < plan.Steps.Count; stepIndex++)
+                {
+                    var step = plan.Steps[stepIndex];
+                    var fate = step.Candidate.Fate;
+                    var zoneName = this.GetZoneName(fate.TerritoryTypeRowId) ?? fate.ZoneName;
+                    ImGui.TextColored(
+                        new Vector4(0.84f, 0.76f, 0.50f, 1f),
+                        $"  {stepIndex + 1}. {fate.Name} [{zoneName}] score {step.AdjustedScore} (travel -{step.TravelPenalty}, zone -{step.ZonePenalty}, chain +{step.ChainBonus})");
+                }
 
-            ImGui.SameLine();
-            if (ImGui.SmallButton($"Copy Route##RoutePlannerRouteCopy_{planIndex}"))
-            {
-                var routeText = string.Join(" -> ", plan.Steps.Select(step => step.Candidate.Fate.Name));
-                ImGui.SetClipboardText(routeText);
-                this.RoutePlanner.AddRoutePlannerLog($"Copied route #{planIndex + 1}: {routeText}.");
-                this.RoutePlanner.SaveRoutePlannerState();
-            }
+                var topStep = plan.Steps[0];
+                if (ImGui.SmallButton($"Track Route Start##RoutePlannerRouteTrack_{planIndex}"))
+                {
+                    this.SelectTrackedFate(
+                        topStep.Candidate.Fate,
+                        ActivityJournalOrigin.Manual,
+                        "Route planner",
+                        "Tracked route-start FATE from multi-hop planner");
+                    this.RoutePlanner.AddRoutePlannerLog($"Tracked route #{planIndex + 1} start: {topStep.Candidate.Fate.Name}.");
+                    this.RoutePlanner.SaveRoutePlannerState();
+                }
 
-            ImGui.Separator();
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"Copy Route##RoutePlannerRouteCopy_{planIndex}"))
+                {
+                    var routeText = string.Join(" -> ", plan.Steps.Select(step => step.Candidate.Fate.Name));
+                    ImGui.SetClipboardText(routeText);
+                    this.RoutePlanner.AddRoutePlannerLog($"Copied route #{planIndex + 1}: {routeText}.");
+                    this.RoutePlanner.SaveRoutePlannerState();
+                }
+
+                ImGui.Separator();
+            }
         }
 
         ImGui.EndChild();
@@ -324,20 +318,18 @@ public sealed partial class MainWindow
         }
 
         ImGui.TextColored(new Vector4(0.95f, 0.82f, 0.42f, 1f), "Planner log");
-        if (!ImGui.BeginChild("RoutePlannerLogChild", new Vector2(0, 180f), true))
+        if (ImGui.BeginChild("RoutePlannerLogChild", new Vector2(0, 180f), true))
         {
-            return;
-        }
-
-        if (this.RoutePlanner.routePlannerState.Log.Count == 0)
-        {
-            ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), "No planner actions yet.");
-        }
-        else
-        {
-            foreach (var entry in this.RoutePlanner.routePlannerState.Log)
+            if (this.RoutePlanner.routePlannerState.Log.Count == 0)
             {
-                ImGui.TextUnformatted(entry);
+                ImGui.TextColored(new Vector4(0.68f, 0.68f, 0.74f, 1f), "No planner actions yet.");
+            }
+            else
+            {
+                foreach (var entry in this.RoutePlanner.routePlannerState.Log)
+                {
+                    ImGui.TextUnformatted(entry);
+                }
             }
         }
 
