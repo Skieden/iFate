@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+    <IsTestProject>true</IsTestProject>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <DalamudTestLibPath Condition="'$(DALAMUD_HOME)' != '' and Exists('$(DALAMUD_HOME)\Dalamud.dll')">$(DALAMUD_HOME)\</DalamudTestLibPath>
+    <DalamudTestLibPath Condition="'$(DalamudTestLibPath)' == '' and '$(DalamudHooksRoot)' != '' and Exists('$(DalamudHooksRoot)\$(DalamudHookVersion)\Dalamud.dll')">$(DalamudHooksRoot)\$(DalamudHookVersion)\</DalamudTestLibPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\iFate.csproj" Aliases="global,iFatePlugin" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DalamudTestLibPath)' != ''">
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(DalamudTestLibPath)Newtonsoft.Json.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="Dalamud">
+      <HintPath>$(DalamudTestLibPath)Dalamud.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="Dalamud.Common">
+      <HintPath>$(DalamudTestLibPath)Dalamud.Common.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="Dalamud.Bindings.ImGui">
+      <HintPath>$(DalamudTestLibPath)Dalamud.Bindings.ImGui.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="Lumina">
+      <HintPath>$(DalamudTestLibPath)Lumina.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="Lumina.Excel">
+      <HintPath>$(DalamudTestLibPath)Lumina.Excel.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="FFXIVClientStructs">
+      <HintPath>$(DalamudTestLibPath)FFXIVClientStructs.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="IpcIntegration\**\*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.analyzers" Version="2.3.0" PrivateAssets="all" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+  </ItemGroup>
+</Project>

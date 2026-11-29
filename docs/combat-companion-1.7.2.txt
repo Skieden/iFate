@@ -1,0 +1,60 @@
+iFate 1.7.2-beta — combat, companion, landing and zone-rank changes
+
+Compatibility verified 2026-11-25 against installed binaries and local game data:
+Dalamud 15.0.4.1 / API 15; SDK Dalamud.NET.Sdk 15.0.0; .NET 10.
+Rotation Solver 7.5.8.11: RotationSolver.Engine.Data.StateCommandType : byte.
+Legacy RotationSolver.Basic.Data.StateCommandType remains supported.
+RotationSolverReborn.ChangeOperatingMode(StateCommandType) -> void.
+Henched is enum value 5; Manual is 3. Both set IsManual; Henched sets IsHenched.
+Focused mode delegates rotation execution while iFate selects the hard target.
+RotationSolverReborn.TriggerSpecialStateWithDuration(SpecialCommandType, float) -> void;
+SpecialCommandType now also lives in RotationSolver.Engine.Data.
+RotationSolverReborn.ActionUpdater.NextActionChanged broadcasts uint action IDs.
+An accepted mode IPC call is a handoff acknowledgement, never proof of action execution.
+
+vnavmesh 1.2.3.15:
+vnavmesh.Nav.IsReady() -> bool;
+vnavmesh.Path.IsRunning() -> bool; vnavmesh.Path.Stop() -> void;
+vnavmesh.SimpleMove.PathfindInProgress() -> bool;
+vnavmesh.SimpleMove.PathfindAndMoveTo(Vector3, bool) -> Task<bool>;
+vnavmesh.Query.Mesh.NearestPoint(Vector3, float horizontalExtent, float verticalExtent) -> Vector3?;
+vnavmesh.Query.Mesh.PointOnFloor(Vector3, bool allowUnlandable, float horizontalExtent) -> Vector3?.
+The existing PointOnFloor adapter's parameter named verticalSearch is actually the provider's horizontal extent.
+
+FFXIVClientStructs bundled with Dalamud 15.0.4.1:
+UIState.Instance()->Buddy.CompanionInfo: Companion (BuddyMember*), TimeLeft (float), ActiveCommand (byte).
+BuddyMember.CurrentHealth and EntityId identify a living companion.
+UIState.IsUnlockLinkUnlocked(uint) -> bool.
+ActionManager.GetActionStatus(ActionType, uint, ulong, bool, bool, uint*) -> uint.
+ActionManager.UseAction(ActionType, uint, ulong, uint, UseActionMode, uint, bool*) -> bool.
+InventoryManager.GetInventoryItemCount(uint, bool, bool, bool, short) -> int (optional parameters supplied by installed wrapper).
+No structure offsets added; generated typed wrappers are used.
+Local Item sheet: 4868 Gysahl Greens; 30 minutes per serving, maximum 60 minutes.
+Local BuddyAction sheet: Free 4, Defender 5, Attacker 6, Healer 7; UnlockLink 18.
+ActionType.BuddyAction = 6; ActionType.Item = 2.
+BossModReborn 7.5.8.6 FateUtils also uses companion native duration and Greens; iFate disables the owned helper track when managing the companion itself.
+
+Confirmed failure: installed RSR moved StateCommandType and SpecialCommandType from Basic.Data to Engine.Data. Old resolver could not construct the mode subscriber despite Test IPC being available. Live logs showed repeated activation failure every two seconds while already InCombat.
+Other source defects: universal 30y initial approach, InCombat pursuit early return, four-second stationary-player reset, separate centroid-based pursuit, fixed pack target cap, and native Monk action competing with the rotation backend.
+
+Configuration schema 34 migrates the existing stance and preserves unrelated settings. Companion management is enabled by default. Maximum three unconfirmed item requests per zone/restart, 15s confirmation window, at least 30s request spacing. Confirmation requires the actual native remaining duration to rise. Stock warning uses persistent plugin logging. No new purchasing or gil spending is implemented.
+
+Shared FATE overview: current rank/max, ranks remaining, current rank's gold-clear progress, remaining gold clears, progress bar, next-rank ETA. Confirmed achievement progress is used. ETA requires two observed gold-progress increments and at least one minute in the current zone; it includes waiting/travel time. SHB/EW cumulative thresholds: 6,66. DT: 6,26,66.
+
+Landing: five seconds without >=0.5y positional progress triggers a bounded alternate landing search. Candidates must have a landable floor and nearby ground mesh inside the FATE. Up to eight recovery rounds; safety stop if no point works. Existing arrival logic resumes after landing/dismount.
+
+Idle appearance: 10% overall opacity; full opacity while hovered or actively using widgets/popups, with a 600ms interaction grace. Implemented through existing appearance push/pop hooks; no simulated UI input.
+
+Runtime evidence: pluginConfigs/iFate/combat-runtime.json updates every five seconds while the runtime is ready. Includes position, target, target HP, range, navigation, handoff armed state, next reported action, gathering and companion state. Do not interpret handoff armed or next reported action as actual action execution.
+
+Known validation limits: in-game rotations, actual enmity of each gathered enemy, environmental landing safety, companion consumption and stance success must be observed in a live loaded plugin. No complete limited-job rotation support is claimed. Existing live runtime integration smoke test is explicitly skipped by its source. Positional optimization and line-of-sight recovery are not fully implemented by this change.
+
+FINAL 1.7.2 CHANGES (supersede earlier descriptions):
+Rank data now uses IAddonLifecycle PostSetup/PostRefresh for FateProgress and IClientState.TerritoryChanged. FarmingRankProgress installs NO native hook, polls NO native state and sends NO periodic achievement requests. AgentFateProgress.Tabs[].Zones[] supplies typed TerritoryTypeId, CurrentRank, MaxRank, FateProgress and NeededFates. Open Shared FATE once to populate confirmed data. The old ReceiveAchievementProgress hook was identified in the 13:01 CLR FailFast crash and removed.
+RSR ChangeOperatingModeWithOverrides(StateCommandType, TargetHostileType, SettingOverride, SettingOverride, SettingOverride) is verified on installed 7.5.8.11. iFate requests Manual, AllTargetsCanAttack, TargetFreely ForceOff, AutoOffAfterCombat ForceOff, friendly NPC healing UseSetting. Legacy providers fall back to Manual.
+Retaliation retains attacking hostiles until death and suspends gathering. Combat adoption prevents an active FATE from being ignored when the player is attacked before arrival automation completes. In-range hold now also suppresses repeated navigation requests to nearly identical sub-yard points.
+The separate Farming dashboard is removed from reachable UI. Configuration schema 35 selects the main workspace. Native low-level rank hook lifetime is no longer a concern because that hook does not exist in the final binary.
+One legacy duplicate was unloaded and removed to backup. The final plugin contains no reflective duplicate-unload code; the operation was performed once. One main dev instance remains.
+Dedicated 512x512 icon is at images/icon.png, generated by scripts/make-ifate-icon.ps1. The release ZIP includes it, enforced by the package smoke check. Release notes are updated in the main workspace and CHANGELOG.md.
+Final automated results: 384 passed (222 core, 162 plugin); Release build 0 warnings, 0 errors. Runtime coupling and package checks pass.
+Live caveat: pre-final-adjustment logs show player approach, combat, successive target replacement, changing enemy HP and RSR actions. Latest final in-range micro-path suppression awaits another encounter after the character changed to zone 1191. Companion was already active in Healer stance and Greens stayed at 533; new summon/renewal was not forced or claimed. Five-second failed-landing recovery and large uncapped pulls have automated/policy coverage but not complete live field coverage.

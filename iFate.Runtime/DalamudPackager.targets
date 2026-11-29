@@ -1,0 +1,3 @@
+<!-- Local stub to disable default DalamudPackager invocation during local builds. -->
+<Project>
+</Project>

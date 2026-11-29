@@ -1,0 +1,59 @@
+name: CI - Build and Test (Treat Warnings As Errors)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore core projects
+        run: |
+          dotnet restore iFate.Core/iFate.Core.csproj
+          dotnet restore Tests.Core/iFate.Core.Tests.csproj
+
+      - name: Build core projects (Treat warnings as errors)
+        run: |
+          dotnet build iFate.Core/iFate.Core.csproj -c Release -p:TreatWarningsAsErrors=true --no-restore
+          dotnet build Tests.Core/iFate.Core.Tests.csproj -c Release -p:TreatWarningsAsErrors=true --no-restore
+
+      - name: Guard runtime-coupled tests
+        shell: pwsh
+        run: ./scripts/check-runtime-test-coupling.ps1
+
+      - name: Run core tests (Treat warnings as errors)
+        run: dotnet test Tests.Core/iFate.Core.Tests.csproj -c Release -p:TreatWarningsAsErrors=true --no-build --verbosity normal
+
+      - name: Prepare official Dalamud dependencies
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/prepare-dalamud-ci.ps1
+
+      - name: Build plugin on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not $env:DALAMUD_HOME -or -not (Test-Path (Join-Path $env:DALAMUD_HOME 'Dalamud.dll'))) {
+            Write-Error "DALAMUD_HOME must point at a Dalamud runtime containing Dalamud.dll before plugin build/tests can run."
+          }
+          dotnet restore iFate.csproj
+          dotnet restore Tests/iFate.Tests.csproj
+          dotnet build iFate.csproj -c Release -p:TreatWarningsAsErrors=true -p:RunDalamudPackager=true --no-restore
+          ./scripts/check-plugin-package.ps1
+          dotnet build Tests/iFate.Tests.csproj -c Release -p:TreatWarningsAsErrors=true --no-restore
+          dotnet test Tests/iFate.Tests.csproj -c Release -p:TreatWarningsAsErrors=true --no-build --verbosity normal

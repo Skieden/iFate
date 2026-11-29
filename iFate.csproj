@@ -1,0 +1,174 @@
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <ItemGroup><EmbeddedResource Include="CHANGELOG.md" LogicalName="iFate.ReleaseNotes" /><EmbeddedResource Include="Resources/FarmingLanguages/*.json" /><EmbeddedResource Include="Resources/Notices/*.txt" /><None Update="Resources/Notices/*.txt" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+    <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
+    <GenerateAssemblyVersionAttribute>true</GenerateAssemblyVersionAttribute>
+    <GenerateAssemblyFileVersionAttribute>true</GenerateAssemblyFileVersionAttribute>
+    <GenerateAssemblyInformationalVersionAttribute>true</GenerateAssemblyInformationalVersionAttribute>
+    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
+    <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
+    <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
+    <AssemblyName>iFate</AssemblyName>
+    <RootNamespace>iFate</RootNamespace>
+    <Version>1.9.0-beta</Version>
+    <Author>Shi</Author>
+    <Name>iFate</Name>
+    <InternalName>iFate</InternalName>
+    <AssemblyVersion>1.9.0.0</AssemblyVersion>
+    <Description>FATE routing, target pursuit, RSR combat coordination, companion upkeep and zone progression in one workspace.</Description>
+    <Punchline>Track FATE activity with a cleaner in-game workflow.</Punchline>
+    <RepoUrl>https://github.com/Skieden/iFate</RepoUrl>
+    <Tags>fate;tracker;ui;open-world</Tags>
+    <CategoryTags>ui</CategoryTags>
+    <DalamudApiLevel>15</DalamudApiLevel>
+    <CanUnloadAsync>true</CanUnloadAsync>
+    <AcceptsFeedback>true</AcceptsFeedback>
+    <Changelog>Fix aetheryte coordinates and teleport arrival checks; stop owned paths before casting, prevent duplicate teleport dispatch, bound stalled navigation, preserve journal records without Base64 exception storms, and fix installer packaging/helper lifecycle. Retain release history.</Changelog>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(APPDATA)' != ''">
+    <DalamudDevPluginRoot>$(APPDATA)\XIVLauncher</DalamudDevPluginRoot>
+    <DalamudDevPluginDir>$(DalamudDevPluginRoot)\devPlugins\$(InternalName)\</DalamudDevPluginDir>
+  </PropertyGroup>
+  <PropertyGroup>
+    <DalamudLibPath Condition="'$(DALAMUD_HOME)' != '' and Exists('$(DALAMUD_HOME)\Dalamud.dll')">$(DALAMUD_HOME)\</DalamudLibPath>
+    <DalamudLibPath Condition="'$(DalamudHooksRoot)' != '' and Exists('$(DalamudHooksRoot)\$(DalamudHookVersion)\Dalamud.dll') and ('$(DalamudLibPath)' == '' or !Exists('$(DalamudLibPath)Dalamud.dll'))">$(DalamudHooksRoot)\$(DalamudHookVersion)\</DalamudLibPath>
+    <DalamudLibPath Condition="'$(DalamudHooksRoot)' != '' and Exists('$(DalamudHooksRoot)\Dev\Dalamud.dll') and ('$(DalamudLibPath)' == '' or !Exists('$(DalamudLibPath)Dalamud.dll'))">$(DalamudHooksRoot)\Dev\</DalamudLibPath>
+    <DalamudLibPath Condition="'$(DalamudHooksRoot)' != '' and Exists('$(DalamudHooksRoot)\dev\Dalamud.dll') and ('$(DalamudLibPath)' == '' or !Exists('$(DalamudLibPath)Dalamud.dll'))">$(DalamudHooksRoot)\dev\</DalamudLibPath>
+    <_DalamudDepsPresent>false</_DalamudDepsPresent>
+    <_DalamudDepsPresent Condition="'$(DalamudLibPath)' != '' and Exists('$(DalamudLibPath)Dalamud.dll') and Exists('$(DalamudLibPath)Dalamud.Common.dll') and Exists('$(DalamudLibPath)Dalamud.Bindings.ImGui.dll') and Exists('$(DalamudLibPath)Dalamud.Bindings.ImPlot.dll') and Exists('$(DalamudLibPath)Dalamud.Bindings.ImGuizmo.dll') and Exists('$(DalamudLibPath)FFXIVClientStructs.dll') and Exists('$(DalamudLibPath)InteropGenerator.Runtime.dll') and Exists('$(DalamudLibPath)Lumina.dll') and Exists('$(DalamudLibPath)Lumina.Excel.dll') and Exists('$(DalamudLibPath)Newtonsoft.Json.dll') and Exists('$(DalamudLibPath)Serilog.dll') and Exists('$(DalamudLibPath)Microsoft.Extensions.ObjectPool.dll') and Exists('$(DalamudLibPath)Reloaded.Hooks.Definitions.dll') and Exists('$(DalamudLibPath)Mono.Cecil.dll')">true</_DalamudDepsPresent>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_DalamudDepsPresent)' == 'true'">
+    <Reference Remove="Dalamud" />
+    <Reference Remove="Dalamud.Common" />
+    <Reference Remove="Dalamud.Bindings.ImGui" />
+    <Reference Remove="Dalamud.Bindings.ImPlot" />
+    <Reference Remove="Dalamud.Bindings.ImGuizmo" />
+    <Reference Remove="Lumina" />
+    <Reference Remove="Lumina.Excel" />
+    <Reference Remove="FFXIVClientStructs" />
+    <Reference Remove="InteropGenerator.Runtime" />
+    <Reference Remove="Reloaded.Hooks.Definitions" />
+    <Reference Remove="Serilog" />
+    <Reference Remove="Newtonsoft.Json" />
+    <Reference Remove="Mono.Cecil" />
+    <Reference Remove="Microsoft.Extensions.ObjectPool" />
+    <Reference Include="Dalamud">
+      <HintPath>$(DalamudLibPath)Dalamud.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Dalamud.Common">
+      <HintPath>$(DalamudLibPath)Dalamud.Common.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Dalamud.Bindings.ImGui">
+      <HintPath>$(DalamudLibPath)Dalamud.Bindings.ImGui.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Dalamud.Bindings.ImPlot">
+      <HintPath>$(DalamudLibPath)Dalamud.Bindings.ImPlot.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Dalamud.Bindings.ImGuizmo">
+      <HintPath>$(DalamudLibPath)Dalamud.Bindings.ImGuizmo.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Lumina">
+      <HintPath>$(DalamudLibPath)Lumina.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Lumina.Excel">
+      <HintPath>$(DalamudLibPath)Lumina.Excel.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="FFXIVClientStructs">
+      <HintPath>$(DalamudLibPath)FFXIVClientStructs.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="InteropGenerator.Runtime">
+      <HintPath>$(DalamudLibPath)InteropGenerator.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Reloaded.Hooks.Definitions">
+      <HintPath>$(DalamudLibPath)Reloaded.Hooks.Definitions.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Serilog">
+      <HintPath>$(DalamudLibPath)Serilog.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(DalamudLibPath)Newtonsoft.Json.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Mono.Cecil">
+      <HintPath>$(DalamudLibPath)Mono.Cecil.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Microsoft.Extensions.ObjectPool">
+      <HintPath>$(DalamudLibPath)Microsoft.Extensions.ObjectPool.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+  <Target Name="RequireDalamudDependencies" BeforeTargets="CoreCompile" Condition="'$(_DalamudDepsPresent)' != 'true'">
+    <Error Text="Dalamud dependencies were not found. Set DALAMUD_HOME to a Dalamud API 15 directory containing Dalamud.dll, FFXIVClientStructs.dll, Lumina.dll, and the related runtime assemblies before building iFate.csproj. Core/runtime/test projects can still build without this." />
+  </Target>
+  <ItemGroup>
+    <PackageReference Update="DotNet.ReproducibleBuilds" Version="2.0.5" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="iFate.Core\iFate.Core.csproj" />
+    <ProjectReference Include="iFate.Runtime\iFate.Runtime.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="images\icon.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="assets\ifate-icon.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="iFate.Core\**\*.cs" />
+    <Compile Remove="iFate.Runtime\**\*.cs" />
+    <Compile Remove="iFate.Runtime.DevStubs\**\*.cs" />
+    <Compile Remove="_upstream_questionable\**\*.cs" />
+  </ItemGroup>
+  <!-- Dev deployment is explicit: ordinary builds never update a live plugin folder. -->
+  <Target Name="CopyDllToDalamudDev" AfterTargets="Build" Condition="'$(EnableDalamudDevDeployment)' == 'true' and '$(DalamudDevPluginDir)' != ''">
+    <Message Text="Copying iFate dev payload to $(DalamudDevPluginDir)" Importance="High" />
+    <MakeDir Directories="$(DalamudDevPluginDir)" Condition="!Exists('$(DalamudDevPluginDir)')" />
+    <ItemGroup>
+      <DevPayload Include="$(OutputPath)$(AssemblyName).dll" Condition="Exists('$(OutputPath)$(AssemblyName).dll')" />
+      <DevPayload Include="$(OutputPath)$(AssemblyName).deps.json" Condition="Exists('$(OutputPath)$(AssemblyName).deps.json')" />
+      <DevPayload Include="$(OutputPath)$(InternalName).json" Condition="Exists('$(OutputPath)$(InternalName).json')" />
+      <DevPayload Include="$(OutputPath)$(InternalName)\latest.zip" Condition="Exists('$(OutputPath)$(InternalName)\latest.zip')" />
+      <DevPayload Include="@(ReferenceCopyLocalPaths)" />
+    </ItemGroup>
+    <Copy SourceFiles="@(DevPayload)" DestinationFolder="$(DalamudDevPluginDir)" SkipUnchangedFiles="false" Condition="'@(DevPayload)' != ''" />
+  </Target>
+  <!-- Exclude development-only source trees from the plugin build. -->
+  <Target Name="IncludeLocalPluginIcon" AfterTargets="DefaultDalamudPackagerRelease" Condition="Exists('$(OutputPath)iFate/latest.zip')">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/scripts/include-plugin-icon.ps1&quot; -PackagePath &quot;$(MSBuildProjectDirectory)/$(OutputPath)iFate/latest.zip&quot; -IconPath &quot;$(MSBuildProjectDirectory)/images/icon.png&quot;" />
+  </Target>
+  <ItemGroup>
+    <Compile Remove="_upstream_questionable\**\*.cs" />
+    <Compile Remove="gbr_decompiled\**\*.cs" />
+    <Compile Remove="third_party_sources\**\*.cs" />
+    <Compile Remove="Tests\**\*.cs" />
+    <Compile Remove="Tests.Core\**\*.cs" />
+    <Compile Remove="installer\**\*.cs" />
+    <Compile Remove="artifacts\**\*.cs;backups\**\*.cs" />
+  </ItemGroup>
+</Project>
+
+
+
+
+

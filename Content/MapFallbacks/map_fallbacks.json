@@ -1,0 +1,10 @@
+{
+  "fallbacks": [
+    {
+      "territoryTypeRowId": 0,
+      "mapId": 0,
+      "file": "",
+      "notes": "Add entries mapping territory and map ids to filenames in this folder (optional)."
+    }
+  ]
+}

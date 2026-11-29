@@ -1,0 +1,67 @@
+name: Build Release Artifacts
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Prepare official Dalamud dependencies
+        shell: pwsh
+        run: ./scripts/prepare-dalamud-ci.ps1
+      - name: Read and validate release version
+        id: version
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content iFate.csproj -Raw
+          $version = @($project.Project.PropertyGroup.Version | Where-Object { $_ })[0].Trim()
+          if (!$version) { throw 'Missing project version.' }
+          if ($env:GITHUB_REF -like 'refs/tags/*' -and $env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag does not match project version.' }
+          "version=$version" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
+      - name: Restore, build and test
+        shell: pwsh
+        run: |
+          dotnet restore iFate.sln
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./scripts/check-runtime-test-coupling.ps1
+          dotnet build iFate.sln -c Release -p:Platform=x64 -warnaserror -p:RunDalamudPackager=true --no-restore
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet test iFate.sln -c Release -p:Platform=x64 --no-build --no-restore
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./scripts/check-plugin-package.ps1
+      - name: Publish and verify portable installer
+        shell: pwsh
+        run: |
+          dotnet publish installer/iFate.Installer.csproj -c Release -o artifacts/installer
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./artifacts/installer/Install-iFate.exe --verify-package
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Stage release assets and retained notes
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          New-Item -ItemType Directory -Force artifacts/release | Out-Null
+          Copy-Item bin/Release/iFate/latest.zip "artifacts/release/iFate-$env:RELEASE_VERSION.zip"
+          Copy-Item artifacts/installer/Install-iFate.exe artifacts/release/Install-iFate.exe
+          Copy-Item CHANGELOG.md artifacts/release/release-notes.md
+          Get-ChildItem artifacts/release -File | Get-FileHash -Algorithm SHA256 | Format-Table -AutoSize | Out-String -Width 250 | Set-Content artifacts/release/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iFate-release-${{ steps.version.outputs.version }}
+          path: artifacts/release/*
+          if-no-files-found: error
+      - name: Publish tagged release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: iFate v${{ steps.version.outputs.version }}
+          body_path: artifacts/release/release-notes.md
+          files: artifacts/release/*

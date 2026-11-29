@@ -1,0 +1,27 @@
+{
+  "Author": "Shi",
+  "Name": "iFate",
+  "InternalName": "iFate",
+  "AssemblyVersion": "1.9.0.0",
+  "DalamudApiLevel": 15,
+  "Punchline": "One workspace for FATE tracking, planning and farming.",
+  "Description": "FATE routing, target pursuit, RSR combat coordination, companion upkeep and zone progression in one workspace.",
+  "RepoUrl": "https://github.com/Skieden/iFate",
+  "ApplicableVersion": "any",
+  "Tags": [
+    "fate",
+    "tracker",
+    "ui",
+    "open-world",
+    "relics",
+    "dawntrail"
+  ],
+  "CategoryTags": [
+    "utility",
+    "ui"
+  ],
+  "AcceptsFeedback": true,
+  "CanUnloadAsync": true,
+  "IconUrl": "http://127.0.0.1:45973/icon.png",
+  "Changelog": "Independent AutoFateGrind comparison fixes: keep fighting when pulled outside the FATE ring, single movement owner under BossMod with iFate's FATE preset, automation no longer limited by list filters, game-data follow-up FATE waits, public BossMod IPC, run-level no-progress watchdog, FATE-NPC-only interaction and language-independent prompts. Retain release history."
+}
