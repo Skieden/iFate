@@ -38,8 +38,7 @@ public sealed partial class MainWindow
             + (subtitle.Length == 0 ? 0 : 3 + DashboardTextHeight(subtitle, width - (this.UseLcars ? 48 : 56)));
     private string FarmingDockStatus()
     {
-        var external = this.GetExternalFarmingOwner();
-        return external.Length > 0 ? $"{external} is running; stop that run before starting iFate." : this.farmingRun is not null ? this.farmingRunStatus : this.configuration.EnableContinuousFateAutomation ? "Continuous farming is active." : "Choose a goal and zones, then start when ready.";
+        return this.farmingRun is not null ? this.farmingRunStatus : this.configuration.EnableContinuousFateAutomation ? "Continuous farming is active." : "Choose a goal and zones, then start when ready.";
     }
     private float FarmingDockHeight(float width)
     {

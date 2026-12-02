@@ -19,7 +19,7 @@ public sealed partial class MainWindow
     private bool continuousFateSessionArmed;
     private void TryHandleGemstoneCap()
     {
-        if (this.YieldFarmingToExternalController() || !this.clientState.IsLoggedIn || this.objectTable.LocalPlayer is null) return;
+        if (!this.clientState.IsLoggedIn || this.objectTable.LocalPlayer is null) return;
         if (this.GetBicolorGemstoneCount() < BicolorGemstoneFarmingCap) return;
         if (this.farmingRun is null && this.configuration.EnableContinuousFateAutomation) this.StartFarmingRun();
     }
@@ -68,7 +68,6 @@ public sealed partial class MainWindow
     }
     private void TryMaintainContinuousFateAutomation()
     {
-        if (this.YieldFarmingToExternalController()) return;
         if (!this.ManagedRunAllowsNewFate()) return;
         if ((!this.configuration.EnableContinuousFateAutomation
                 && !this.continuousFateSessionArmed)
@@ -283,13 +282,6 @@ public sealed partial class MainWindow
         if (enabled)
         {
             if (!this.RequireTextAdvanceForAutomation()) return;
-            if (this.GetExternalFarmingOwner() is { Length: > 0 } owner)
-            {
-                this.YieldFarmingToExternalController();
-                this.farmingRunStatus = $"Stop {owner}'s farming run before starting iFate.";
-                this.ShowToast(this.farmingRunStatus, 5000);
-                return;
-            }
             if (!this.configuration.UseNavigation)
             {
                 if (this.configuration.EnableContinuousFateAutomation)
